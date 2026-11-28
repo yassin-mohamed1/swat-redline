@@ -155,7 +155,10 @@ test("disciplinary embeds use English branding and warning titles with Arabic fi
   assert.ok(api.includes('name: "الإجراء التأديبي"'));
   assert.ok(api.includes('footer: { text: "S.W.A.T. REDLINE • DISCIPLINARY & COMPLIANCE" }'));
   assert.match(api, /function buildAutomaticAttendanceAnnouncement\(/);
-  assert.match(api, /process\.env\["DISCORD_DISCIPLINARY_IMAGE_" \+ \(action === "dismissal" \? "FIRED" : "WARNING_" \+ level\) \+ "_URL"\]/);
+  assert.match(api, /disciplinaryWarning1ImageUrl/);
+  assert.match(api, /disciplinaryWarning2ImageUrl/);
+  assert.match(api, /disciplinaryDismissalImageUrl/);
+  assert.match(api, /await sendAnnouncement\(cfg,await buildAutomaticAttendanceAnnouncement\(/);
 });
 
 test("warnings page follows the existing Arabic and English portal switch", async () => {
