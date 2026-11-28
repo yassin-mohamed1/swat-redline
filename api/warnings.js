@@ -584,12 +584,14 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
   if(discordUserId===process.env.DISCORD_OWNER_ID)return {skipped:"protected_owner"};
   const targetName=discordName(target);
   const targetProfile={id:discordUserId,name:targetName,avatarUrl:discordAvatarUrl(target,cfg.guildId)};
-  const reason=manualOverride
-    ?(actionType==="dismissal"?"الفصل بعد تفعيل مرحلة الغياب يدويًا من إدارة البصمة (21 يومًا).":"عدم تسجيل الحضور اليومي لمدة "+absenceDays+" يومًا — تفعيل إداري لمرحلة الغياب.")
-    :stage===1?"عدم تسجيل الحضور اليومي لمدة 7 أيام متتالية.":stage===2?"عدم تسجيل الحضور اليومي لمدة 14 يومًا متتالية.":"الفصل التلقائي بسبب عدم تسجيل الحضور اليومي لمدة 21 يومًا متتالية.";
+  const reason=stage===1
+    ?"عدم تسجيل الحضور اليومي لمدة 7 أيام متتالية."
+    :stage===2
+      ?"عدم تسجيل الحضور اليومي لمدة 14 يومًا متتالية."
+      :"الفصل بسبب عدم تسجيل الحضور اليومي لمدة 21 يومًا متتالية.";
   const details=manualOverride
-    ?"تم تفعيل هذه المرحلة يدويًا من لوحة البصمة لهذا العضو فقط بقرار إداري، واعتُبر شرط الغياب لهذه المرحلة مستوفى ("+absenceDays+" يومًا). لم يتم تعديل سجل الحضور أو تاريخ آخر بصمة. آخر بصمة فعلية مسجلة: "+(manualOverride.lastAttendanceAt?formatRiyadhDate(manualOverride.lastAttendanceAt):"لا توجد بصمة سابقة مسجلة")+"."
-    :"آخر بصمة/بداية احتساب الغياب: "+formatRiyadhDate(absenceStartedAt)+". مدة الغياب المحسوبة: "+absenceDays+" يومًا. الإجراء صادر تلقائيًا من نظام البصمة اليومية في S.W.A.T. REDLINE.";
+    ?"تم إصدار هذا الإجراء من زر المرحلة التالية في سجل البصمة اليومية لهذا العضو فقط. اعتُبرت مرحلة الغياب مستوفاة بقرار إداري دون تعديل سجل الحضور أو تاريخ آخر بصمة. آخر بصمة فعلية مسجلة: "+(manualOverride.lastAttendanceAt?formatRiyadhDate(manualOverride.lastAttendanceAt):"لا توجد بصمة سابقة مسجلة")+"."
+    :"آخر بصمة/بداية احتساب الغياب: "+formatRiyadhDate(absenceStartedAt)+". مدة الغياب المحسوبة: "+absenceDays+" يومًا. الإجراء صادر من نظام البصمة اليومية في S.W.A.T. REDLINE.";
   let dmAllowed=false,dmStatus="skipped",dmError=null;
   try{dmAllowed=await memberPrivateNotificationsEnabled(cfg,discordUserId);}
   catch(error){
