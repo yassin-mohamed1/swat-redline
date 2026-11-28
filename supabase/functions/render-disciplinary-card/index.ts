@@ -1,4 +1,6 @@
 import { initWasm, Resvg } from "https://esm.sh/@resvg/resvg-wasm@2.6.2";
+import { decode as decodeWebp } from "https://unpkg.com/@jsquash/webp@1.5.0?module";
+import { encode as encodePng } from "https://unpkg.com/@jsquash/png@3.1.1?module";
 
 const WASM_URL = "https://unpkg.com/@resvg/resvg-wasm@2.6.2/index_bg.wasm";
 const FONT_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf";
@@ -122,6 +124,27 @@ async function fetchImage(url, role, maxBytes) {
   return { bytes, mime };
 }
 
+async function normalizeTemplateForResvg(template) {
+  if (template.mime !== "image/webp") return template;
+  const source = template.bytes.buffer.slice(
+    template.bytes.byteOffset,
+    template.bytes.byteOffset + template.bytes.byteLength
+  );
+  const decoded = await decodeWebp(source);
+  if (!decoded || !Number.isInteger(decoded.width) || !Number.isInteger(decoded.height) ||
+      decoded.width < 1 || decoded.height < 1 || decoded.width > 6000 ||
+      decoded.height > 6000 || decoded.width * decoded.height > 18000000) {
+    throw new Error("template_webp_dimensions_invalid");
+  }
+  const encoded = await encodePng(decoded);
+  const bytes = new Uint8Array(encoded);
+  if (!bytes.length || bytes.length > MAX_TEMPLATE_BYTES ||
+      bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47) {
+    throw new Error("template_webp_conversion_failed");
+  }
+  return { bytes, mime: "image/png" };
+}
+
 async function getTemplate(url) {
   if (templateCache.has(url)) return templateCache.get(url);
   const pending = fetchImage(url, "template", MAX_TEMPLATE_BYTES);
@@ -203,9 +226,9 @@ function buildCardSvg(template, avatar, name, design) {
   const safeColor = /^#[0-9a-f]{6}$/i.test(nameLayer.color) ? nameLayer.color : "#f1f3f4";
   return '<svg xmlns="http://www.w3.org/2000/svg" width="' + WIDTH + '" height="' + HEIGHT +
     '" viewBox="0 0 ' + WIDTH + " " + HEIGHT + '">' +
-    avatarMarkup +
     '<image href="data:' + template.mime + ';base64,' + toBase64(template.bytes) +
     '" x="0" y="0" width="' + WIDTH + '" height="' + HEIGHT + '" preserveAspectRatio="none"/>' +
+    avatarMarkup +
     '<text x="' + number(nameLayer.x + 1) + '" y="' + number(nameLayer.y + 2) +
     '" font-family="Noto Sans Arabic" font-size="' + number(nameLayer.size) +
     '" font-weight="800" text-anchor="' + anchor + '" dominant-baseline="central" direction="' +
@@ -250,7 +273,7 @@ async function renderCard(input, supabaseUrl, serviceKey) {
   if (!Object.prototype.hasOwnProperty.call(TYPE_SETTINGS, cardType)) throw new Error("card_type_invalid");
   const memberName = String(input.member_name || "").slice(0, 100);
   const settings = await loadSettings(supabaseUrl, serviceKey, cardType);
-  const template = await getTemplate(settings.templateUrl);
+  const template = await normalizeTemplateForResvg(await getTemplate(settings.templateUrl));
   let avatar = null;
   if (input.avatar_url) {
     const avatarUrl = validateImageUrl(input.avatar_url, "avatar", new URL(supabaseUrl).origin);
