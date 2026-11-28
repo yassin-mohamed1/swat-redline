@@ -271,7 +271,9 @@ async function loadSettings(supabaseUrl, serviceKey, cardType) {
 function staticDiscordAvatarUrl(value) {
   try {
     const url = new URL(String(value || ""));
-    url.pathname = url.pathname.replace(/\\.gif$/i, ".png");
+    if (url.pathname.toLowerCase().endsWith(".gif")) {
+      url.pathname = url.pathname.slice(0, -4) + ".png";
+    }
     return url.toString();
   } catch {
     return "";
@@ -280,14 +282,14 @@ function staticDiscordAvatarUrl(value) {
 
 function defaultDiscordAvatarUrl(discordUserId) {
   const id = String(discordUserId || "");
-  if (!/^\\d{15,22}$/.test(id)) return "";
+  if (!/^[0-9]{15,22}$/.test(id)) return "";
   const index = Number((BigInt(id) >> 22n) % 6n);
   return "https://cdn.discordapp.com/embed/avatars/" + index + ".png";
 }
 
 async function storedMemberAvatarUrl(supabaseUrl, serviceKey, discordUserId) {
   const id = String(discordUserId || "");
-  if (!/^\\d{15,22}$/.test(id)) return "";
+  if (!/^[0-9]{15,22}$/.test(id)) return "";
   const query = new URLSearchParams({
     discord_user_id: "eq." + id,
     select: "avatar_url",
