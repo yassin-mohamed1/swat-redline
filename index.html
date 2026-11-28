@@ -5371,6 +5371,7 @@ function loadMessageCardTemplateImage(type=activeMessageCardType){
 function drawMessageCard(context,template,avatar,name,design){
  const photo=design.photo;
  context.clearRect(0,0,1672,941);
+ context.drawImage(template,0,0,1672,941);
  if(avatar){
   const iw=avatar.naturalWidth||avatar.width,ih=avatar.naturalHeight||avatar.height;
   const base=Math.max(photo.width/iw,photo.height/ih)*photo.zoom;
@@ -5379,7 +5380,6 @@ function drawMessageCard(context,template,avatar,name,design){
   const dy=photo.y+(photo.height-dh)/2+(photo.cropY/100)*photo.height;
   context.save();context.beginPath();context.rect(photo.x,photo.y,photo.width,photo.height);context.clip();context.drawImage(avatar,dx,dy,dw,dh);context.restore();
  }else{context.fillStyle="#090b0f";context.fillRect(photo.x,photo.y,photo.width,photo.height);}
- context.drawImage(template,0,0,1672,941);
  const layer=design.name;
  context.save();context.textAlign=layer.align||"center";context.textBaseline="middle";
  context.font="800 "+layer.size+"px '"+layer.fontFamily+"'";
@@ -5390,6 +5390,7 @@ function drawMessageCard(context,template,avatar,name,design){
  if(label!==original)label+='…';
  context.strokeText(label,layer.x,layer.y,maxWidth);context.fillText(label,layer.x,layer.y,maxWidth);context.restore();
 }
+
 async function drawMessageCardCanvas(canvas,memberName,avatarUrl,type=activeMessageCardType){
  const template=await loadMessageCardTemplateImage(type);
  const asset=messageCardAssets[type];
