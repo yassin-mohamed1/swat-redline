@@ -11,6 +11,12 @@ for (const file of ["index.html", "swat-redline-logo.svg", "bot-command-center.h
 await copyFile(new URL("../assets/unit-operator-template.png", import.meta.url), new URL("unit-operator-template.png", output));
 await copyFile(new URL("../bot/welcome-nameplate.jpg", import.meta.url), new URL("welcome-nameplate.jpg", output));
 
+const portalHtml = await readFile(new URL("../index.html", import.meta.url));
+await writeFile(
+  new URL("../cloudflare/index-html-source.js", import.meta.url),
+  `export const portalHtmlGzipBase64 = ${JSON.stringify(gzipSync(portalHtml, { level: 9 }).toString("base64"))};\\n`,
+);
+
 const welcomeApp = await readFile(new URL("../bot-command-center-app.js", import.meta.url));
 const welcomeHtml = await readFile(new URL("../bot-command-center.html", import.meta.url));
 await writeFile(
