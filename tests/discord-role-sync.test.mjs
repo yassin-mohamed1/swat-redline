@@ -111,3 +111,17 @@ test("Discord role scan remains manual-only and its cursor is private", async ()
   assert.match(migration, /REVOKE ALL PRIVILEGES .* FROM PUBLIC, anon, authenticated/);
   assert.match(migration, /GRANT SELECT, INSERT, UPDATE .* TO service_role/);
 });
+
+
+test("restored S.W.A.T. role clears dismissed state and restarts attendance without deleting history", async () => {
+  const migration = await readFile(new URL("../supabase/migrations/20261128210000_swat_reactivation_resets_dismissal_and_attendance.sql", import.meta.url), "utf8");
+  const warnings = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
+  assert.match(migration, /CREATE TRIGGER reset_disciplinary_state_on_swat_reactivation/);
+  assert.match(migration, /NEW\.is_active IS TRUE/);
+  assert.match(migration, /NEW\.is_banned IS FALSE/);
+  assert.match(migration, /status = 'dismissed'/);
+  assert.match(migration, /warning_level = 0/);
+  assert.match(migration, /attendance_restarted_at := now\(\)/);
+  assert.match(warnings, /attendance_restarted_at/);
+  assert.doesNotMatch(migration, /DELETE FROM public\.disciplinary_actions/i);
+});
