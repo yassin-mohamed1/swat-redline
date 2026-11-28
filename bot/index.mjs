@@ -339,8 +339,9 @@ async function handleVoiceStateUpdate(oldState, newState) {
   if (!leaseHealthy || stopping || newState.guild?.id !== config.guildId) return;
   if (oldState.channelId !== newState.channelId) void guildLogs.voiceStateUpdated(oldState, newState);
   if (!newState.channelId || newState.channelId === oldState.channelId) return;
+
   const userId = String(newState.id || newState.member?.id || "");
-  if (!/^\d{15,22}$/.test(userId)) return;
+  if (!/^\d{15,22}$/.test(userId) || newState.member?.user?.bot === true) return;
 
   if (isTargetVoiceEntry({
     userId,
@@ -350,7 +351,7 @@ async function handleVoiceStateUpdate(oldState, newState) {
     oldChannelId: oldState.channelId,
     newChannelId: newState.channelId
   })) {
-    const enteredAt = new Date(newState.joinedTimestamp || Date.now());
+    const enteredAt = new Date();
     const channelName = newState.channel?.name ||
       newState.guild.channels.cache.get(newState.channelId)?.name ||
       "روم صوتي";
@@ -366,13 +367,10 @@ async function handleVoiceStateUpdate(oldState, newState) {
     }
   }
 
-  // Preserve the existing attendance behavior, which excludes the AFK channel.
-  if (newState.channelId === newState.guild.afkChannelId) return;
+  // Voice verification is based on the event itself, not on role-name matching or member-cache state.
+  // All guild voice channels, including AFK and channel switches, count as an entry event.
+  const joinedAt = new Date();
   try {
-    let member = newState.member || newState.guild.members.cache.get(userId);
-    if (!member) member = await newState.guild.members.fetch(userId).catch(() => null);
-    if (!member || ![...swatRoleIds].some(roleId => member.roles.cache.has(roleId))) return;
-    const joinedAt = new Date(newState.joinedTimestamp || Date.now());
     const record = await repository.recordAttendanceVoiceJoinEvent(userId, newState.channelId, joinedAt);
     if (record?.recorded) safeLog("info", "attendance_voice_event_recorded", {
       userId,
