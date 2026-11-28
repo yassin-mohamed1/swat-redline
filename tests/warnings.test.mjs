@@ -769,21 +769,43 @@ test("Discord avatar fallback accepts numeric member IDs and converts animated G
 });
 
 
-test("attendance warning buttons open the shared warnings composer rather than posting a separate attendance action", async () => {
+test("attendance warning buttons issue the next warning directly and never navigate to the warnings page", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
   const start = html.indexOf("async function advanceAttendanceDiscipline");
   const end = html.indexOf("function renderAttendanceRows", start);
   const handler = html.slice(start, end);
-  assert.ok(handler.includes("go('warnings')"));
-  assert.ok(handler.includes("showWarningView('create')"));
-  assert.ok(handler.includes("setWarningSource('manual')"));
-  assert.ok(handler.includes("memberIdInput.value=id"));
-  assert.ok(handler.includes("levelSelect.value=String(stage)"));
-  assert.ok(handler.includes("reasonInput.focus()"));
-  assert.ok(!handler.includes("fetch('/api/warnings'"));
-  assert.ok(!api.includes('body.action === "advance_attendance_discipline"'));
-  assert.ok(api.includes('body.action === "issue" ? "warning"'));
+  assert.match(handler, /action:'advance_attendance_discipline'/);
+  assert.match(handler, /fetch\('\/api\/warnings'/);
+  assert.doesNotMatch(handler, /go\(['"]warnings['"]\)|showWarningView\(['"]create['"]\)|warningReason/);
+  assert.match(api, /body\.action === "advance_attendance_discipline"/);
+  assert.match(api, /begin_attendance_discipline_override/);
+  assert.match(api, /applyAutomaticAttendanceAction\(/);
+  assert.match(api, /renderDisciplinaryCard\(/);
+  assert.match(api, /manual_attendance_stage_override/);
+});
+
+test("voice-missing notices wait 24 full hours after the fingerprint and voice joins match across midnight", async () => {
+  const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
+  const bot = await readFile(new URL("../bot/index.mjs", import.meta.url), "utf8");
+  const sql = await readFile(new URL("../supabase/migrations/20261128231248_voice_attendance_24_hour_window.sql", import.meta.url), "utf8");
+  const queryStart = api.indexOf("const voiceCutoff");
+  const queryEnd = api.indexOf("const voiceResponse", queryStart);
+  const query = api.slice(queryStart, queryEnd);
+  assert.match(query, /Date\.now\(\) - 24 \* 60 \* 60 \* 1000/);
+  assert.match(query, /first_seen_at: "lte\." \+ voiceCutoff/);
+  assert.doesNotMatch(query, /attendance_date: "lt\."/);
+  assert.match(api, /خلال 24 ساعة كاملة من وقت البصمة/);
+  const voiceStart = bot.indexOf("async function handleVoiceStateUpdate");
+  const voiceEnd = bot.indexOf("async function handleLeaveRequestButton", voiceStart);
+  const voiceHandler = bot.slice(voiceStart, voiceEnd);
+  assert.match(voiceHandler, /recordAttendanceVoiceJoinEvent/);
+  assert.match(voiceHandler, /const joinedAt = new Date\(\)/);
+  assert.doesNotMatch(voiceHandler, /guild\.afkChannelId/);
+  assert.doesNotMatch(voiceHandler, /member\.roles\.cache\.has/);
+  assert.match(sql, /NEW\.joined_at <= first_seen_at \+ interval '24 hours'/);
+  assert.match(sql, /joined_at <= NEW\.first_seen_at \+ interval '24 hours'/);
+  assert.doesNotMatch(sql, /attendance_date = NEW\.attendance_date/);
 });
 
 test("warning card renderer paints the saved template before the member photo so the photo remains visible", async () => {
