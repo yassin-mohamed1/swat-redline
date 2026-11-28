@@ -734,14 +734,14 @@ test("attendance absence baseline restarts after S.W.A.T. reactivation without d
 test("disciplinary card renderer converts saved WebP templates to PNG and layers the member photo above them", async () => {
   const renderer = await readFile(new URL("../supabase/functions/render-disciplinary-card/index.ts", import.meta.url), "utf8");
   const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
-  assert.match(renderer, /@jsquash\\/webp@1\\.5\\.0/);
-  assert.match(renderer, /@jsquash\\/png@3\\.1\\.1/);
-  assert.match(renderer, /normalizeTemplateForResvg/);
-  assert.match(renderer, /template\\.mime !== "image\\/webp"/);
-  assert.match(renderer, /return \\{ bytes, mime: "image\\/png" \\}/);
+  assert.ok(renderer.includes("https://unpkg.com/@jsquash/webp@1.5.0?module"));
+  assert.ok(renderer.includes("https://unpkg.com/@jsquash/png@3.1.1?module"));
+  assert.ok(renderer.includes("normalizeTemplateForResvg"));
+  assert.ok(renderer.includes('template.mime !== "image/webp"'));
+  assert.ok(renderer.includes('return { bytes, mime: "image/png" }'));
   const svgBuilder = renderer.slice(renderer.indexOf("function buildCardSvg"), renderer.indexOf("async function loadSettings"));
-  assert.ok(svgBuilder.indexOf("template.mime") < svgBuilder.indexOf("avatarMarkup"));
+  assert.ok(svgBuilder.indexOf("toBase64(template.bytes)") < svgBuilder.indexOf("avatarMarkup +"));
   const attendance = api.slice(api.indexOf("async function applyAutomaticAttendanceAction"), api.indexOf("async function processAttendanceAdminNotifications"));
   assert.ok(attendance.includes("const cardImageBytes=await renderDisciplinaryCard(cfg,targetProfile,cardType)"));
-  assert.doesNotMatch(attendance, /cardImageBytes=null[\\s\\S]{0,250}catch\\(error\\)[\\s\\S]{0,250}sendAnnouncement/);
+  assert.ok(!attendance.includes("cardImageBytes=null"));
 });
