@@ -757,3 +757,13 @@ test("disciplinary card rendering always normalizes and resolves the member avat
   assert.ok(renderer.includes('role === "avatar" ? "image/png,image/jpeg,image/webp"'));
   assert.ok(api.includes("discord_user_id: targetProfile.id"));
 });
+
+
+test("Discord avatar fallback accepts numeric member IDs and converts animated GIF avatar URLs to static PNG", async () => {
+  const renderer = await readFile(new URL("../supabase/functions/render-disciplinary-card/index.ts", import.meta.url), "utf8");
+  assert.ok(renderer.includes('url.pathname.toLowerCase().endsWith(".gif")'));
+  assert.ok(renderer.includes('url.pathname.slice(0, -4) + ".png"'));
+  assert.ok(renderer.includes('if (!/^[0-9]{15,22}$/.test(id)) return ""'));
+  assert.ok(renderer.includes("storedMemberAvatarUrl(input"));
+  assert.ok(renderer.includes("defaultDiscordAvatarUrl(discordUserId)"));
+});
