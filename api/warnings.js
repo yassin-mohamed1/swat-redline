@@ -627,7 +627,7 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
     }
   }
   let channelMessage;
-  try{channelMessage=await sendAnnouncement(cfg,buildAutomaticAttendanceAnnouncement(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId);}
+  try{channelMessage=await sendAnnouncement(cfg,await buildAutomaticAttendanceAnnouncement(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId);}
   catch(error){
     let rollbackFailed=false;try{await restoreMemberRoles(cfg,discordUserId,roleResult.originalRoles);}catch{rollbackFailed=true;}
     if(dmResult){try{await deleteDirectNotice(cfg,dmResult);}catch{}}
@@ -1169,12 +1169,25 @@ function buildDisciplinaryEmbed(action, level, target, reason, details, actor, a
     timestamp: new Date().toISOString()
   };
 }
-function buildAutomaticAttendanceAnnouncement(action, level, target, reason, details, actor, actionId, expiresAt) {
+function automaticAttendanceImageUrl(action, level) {
+  const key = action === "dismissal" ? "disciplinaryDismissalImageUrl"
+    : Number(level) === 1 ? "disciplinaryWarning1ImageUrl" : "disciplinaryWarning2ImageUrl";
+  return loadAutomaticAttendanceImageUrl(key);
+}
+async function loadAutomaticAttendanceImageUrl(key) {
+  const query = new URLSearchParams({ select: "key,value", key: "eq." + key, limit: "1" });
+  const response = await fetch(process.env.SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/site_settings?" + query, {
+    headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + process.env.SUPABASE_SERVICE_ROLE_KEY }
+  });
+  if (!response.ok) throw new Error("disciplinary_image_setting_lookup_failed");
+  const rows = await response.json();
+  const value = rows[0]?.value;
+  return typeof value === "string" && /^https:\/\//i.test(value.trim()) ? value.trim() : null;
+}
+async function buildAutomaticAttendanceAnnouncement(action, level, target, reason, details, actor, actionId, expiresAt) {
   const embed = buildDisciplinaryEmbed(action, level, target, reason, details, actor, actionId, expiresAt);
-  const imageUrl = process.env["DISCORD_DISCIPLINARY_IMAGE_" + (action === "dismissal" ? "FIRED" : "WARNING_" + level) + "_URL"];
-  if (typeof imageUrl === "string" && /^https:\/\//i.test(imageUrl.trim())) {
-    embed.image = { url: imageUrl.trim() };
-  }
+  const imageUrl = await automaticAttendanceImageUrl(action, level);
+  if (imageUrl) embed.image = { url: imageUrl };
   return embed;
 }
 function disciplinaryNoticeEmbed(action, level, target, reason, details, actor, actionId, expiresAt) {
