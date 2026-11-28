@@ -3962,30 +3962,37 @@ function attendanceStageDisabledReason(member,stage){
  return '';
 }
 async function advanceAttendanceDiscipline(discordUserId){
- if(!currentCanManageWarnings){toast('تقديم مرحلة الغياب متاح للإدارة فقط.');return;}
+ if(!currentCanManageWarnings){toast('إصدار التحذيرات متاح للإدارة فقط.');return;}
  const id=String(discordUserId||''),member=attendanceData.members.find(item=>String(item.discord_user_id)===id);
  if(!member)return;
  const currentLevel=member.warning_status==='dismissed'?3:Number(member.warning_level||0),stage=currentLevel+1;
  const disabledReason=attendanceStageDisabledReason(member,stage);
  if(disabledReason){toast(disabledReason);return;}
  if(attendanceStageAdvanceBusy.has(id))return;
- const english=currentPortalLanguage()==='en',duration=stage*7;
- const actionLabel=english?(['','Warning 1','Warning 2','Dismissal'][stage]):attendanceStageLabel(stage);
- const confirmation=english
-  ?`Confirm ${actionLabel} for ${member.display_name||member.username||id}? This applies the ${duration}-day absence stage to this member only, without changing attendance records or the last stamp date.`
-  :'تأكيد تنفيذ '+actionLabel+' للعضو '+(member.display_name||member.username||id)+'؟ سيطبق النظام مرحلة غياب '+duration+' يومًا لهذا العضو فقط، من دون تغيير سجل الحضور أو تاريخ آخر بصمة.';
- if(!confirm(confirmation))return;
+ if(![1,2,3].includes(stage)){toast('لا توجد مرحلة تالية متاحة لهذا العضو.');return;}
  attendanceStageAdvanceBusy.add(id);renderAttendanceRows();
  try{
-  const response=await fetch('/api/warnings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'advance_attendance_discipline',discord_user_id:id,stage,request_id:crypto.randomUUID()})});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok||!data.ok)throw new Error(data.error||'تعذّر تنفيذ مرحلة الغياب.');
-  if(data.duplicate)toast(english?'This action is already recorded.':'هذا الإجراء مسجل بالفعل.');
-  else if(data.dm_status==='failed')toast(english?`${actionLabel} completed and posted to the warning channel, but the DM could not be sent.`:'تم تنفيذ '+actionLabel+' وتحديث الرتب ونشر إعلان التحذيرات، لكن تعذّر إرسال الخاص.');
-  else if(data.dm_status==='skipped')toast(english?`${actionLabel} completed and the member's DM preference was respected.`:'تم تنفيذ '+actionLabel+' ونشر الإعلان، مع احترام إعدادات الرسائل الخاصة للعضو.');
-  else toast(english?`${actionLabel} completed and announced.`:'تم تنفيذ '+actionLabel+' ونشر الإعلان بنجاح.');
-  await renderAttendance();
- }catch(error){toast(error.message||'تعذّر تنفيذ مرحلة الغياب.');}
+  go('warnings');
+  showWarningView('create');
+  setWarningSource('manual');
+  await renderWarnings();
+  while(warningLoadBusy)await new Promise(resolve=>setTimeout(resolve,40));
+  const memberIdInput=document.getElementById('warningManualId');
+  const levelSelect=document.getElementById('warningLevelSelect');
+  const reasonInput=document.getElementById('warningReason');
+  const detailsInput=document.getElementById('warningDetails');
+  const status=document.getElementById('warningActionStatus');
+  if(!memberIdInput||!levelSelect||!reasonInput)throw new Error('تعذّر فتح نموذج التحذيرات.');
+  memberIdInput.value=id;
+  levelSelect.value=String(stage);
+  reasonInput.value='';
+  if(detailsInput)detailsInput.value='';
+  refreshWarningForm();
+  if(status)status.textContent='تم اختيار '+(member.display_name||member.username||id)+' من سجل البصمة. اكتب سبب الإجراء ثم اضغط زر إصدار التحذير هنا.';
+  reasonInput.focus();
+  reasonInput.scrollIntoView({behavior:'smooth',block:'center'});
+  toast('تم فتح نموذج التحذيرات للعضو. اكتب السبب لإكمال الإصدار من نفس النظام.');
+ }catch(error){toast(error.message||'تعذّر فتح نموذج التحذيرات.');}
  finally{attendanceStageAdvanceBusy.delete(id);renderAttendanceRows();}
 }
 function renderAttendanceRows(){
@@ -5628,7 +5635,7 @@ async function submitWarningAction(action){
  const status=document.getElementById('warningActionStatus');if(status)status.textContent=action==='dismiss'?'جارٍ تجهيز بطاقة FIRED ثم تنفيذ قرار الفصل...':'جارٍ تجهيز بطاقة '+(level===1?'WARNING 1':'WARNING 2')+' ثم تنفيذ الإجراء...';
  try{
   const cardType=action==='dismiss'?'dismissal':level===1?'warning1':'warning2';
-  const imageData=await createMessageCardDataUrl(id,cardType,action==='dismiss');
+  const imageData=await createMessageCardDataUrl(id,cardType,true);
   const payload={action,discord_user_id:id,warning_level:level,reason,details,request_id:crypto.randomUUID(),...(imageData?{image_data:imageData,card_type:cardType}:{})};
   const response=await fetch('/api/warnings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const data=await response.json().catch(()=>({}));
