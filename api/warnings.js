@@ -477,7 +477,6 @@ async function listAttendanceDashboard(cfg) {
     let displayDaysSinceLast = daysSinceLast;
     const manualOverride = manualOverrideById.get(id);
     const overrideAtMs = Date.parse(manualOverride?.completed_at || "");
-    const lastAttendanceMs = last ? Date.parse(last.first_seen_at || "") : NaN;
     if (!isAttendanceExempt && !isOnApprovedLeave && Number.isFinite(overrideAtMs) &&
         overrideAtMs >= baselineMs &&
         (!Number.isFinite(lastAttendanceMs) || lastAttendanceMs <= overrideAtMs)) {
