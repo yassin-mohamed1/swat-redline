@@ -409,6 +409,23 @@ test("automatic attendance discipline reuses the existing warning ladder at 7, 1
   assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.attendance_discipline_claims/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.claim_swat_attendance_discipline/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.complete_swat_attendance_discipline/);
+
+
+test("attendance stage button sends the official warning directly without navigating to the warnings page", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
+  const buttonHandler = html.slice(html.indexOf("async function advanceAttendanceDiscipline"), html.indexOf("function renderAttendanceRows()", html.indexOf("async function advanceAttendanceDiscipline")));
+  assert.match(buttonHandler, /action:'advance_attendance_discipline'/);
+  assert.match(buttonHandler, /fetch\('\/api\/warnings'/);
+  assert.doesNotMatch(buttonHandler, /go\(['"]warnings['"]\)|showWarningView|submitWarning/);
+  assert.match(api, /body\.action === "advance_attendance_discipline"/);
+  assert.match(api, /applyAutomaticAttendanceAction\(/);
+  assert.match(api, /await sendDirectNotice/);
+  assert.match(api, /await sendAnnouncement/);
+  assert.match(api, /updateMemberRoles\(cfg,discordUserId,level,actionType==="dismissal"\)/);
+  assert.match(api, /زر المرحلة التالية في سجل البصمة اليومية/);
+});
+
   const guardMigration = await readFile(new URL("../supabase/migrations/20261110180500_guard_attendance_discipline_until_production.sql", import.meta.url), "utf8");
   assert.match(guardMigration, /enabled boolean NOT NULL DEFAULT false/);
   assert.match(guardMigration, /'status','disabled'/);
