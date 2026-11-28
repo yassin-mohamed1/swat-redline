@@ -745,3 +745,15 @@ test("disciplinary card renderer converts saved WebP templates to PNG and layers
   assert.ok(attendance.includes("const cardImageBytes=await renderDisciplinaryCard(cfg,targetProfile,cardType)"));
   assert.ok(!attendance.includes("cardImageBytes=null"));
 });
+
+
+test("disciplinary card rendering always normalizes and resolves the member avatar from Discord or the saved staff profile", async () => {
+  const renderer = await readFile(new URL("../supabase/functions/render-disciplinary-card/index.ts", import.meta.url), "utf8");
+  const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
+  assert.ok(renderer.includes("const avatar = await loadMemberAvatar(input, supabaseUrl, serviceKey)"));
+  assert.ok(renderer.includes("normalizeImageForResvg(image)"));
+  assert.ok(renderer.includes('select: "avatar_url"'));
+  assert.ok(renderer.includes("defaultDiscordAvatarUrl(discordUserId)"));
+  assert.ok(renderer.includes('role === "avatar" ? "image/png,image/jpeg,image/webp"'));
+  assert.ok(api.includes("discord_user_id: targetProfile.id"));
+});
