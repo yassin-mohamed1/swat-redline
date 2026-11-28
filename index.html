@@ -3973,7 +3973,9 @@ async function advanceAttendanceDiscipline(discordUserId){
  const actionLabel=english?(['','Warning 1','Warning 2','Dismissal'][stage]):attendanceStageLabel(stage);
  attendanceStageAdvanceBusy.add(id);renderAttendanceRows();
  try{
-  const response=await fetch('/api/warnings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'advance_attendance_discipline',discord_user_id:id,stage,request_id:crypto.randomUUID()})});
+  const cardType=stage===1?'warning1':stage===2?'warning2':'dismissal';
+  const imageData=await createMessageCardDataUrl(id,cardType,true);
+  const response=await fetch('/api/warnings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'advance_attendance_discipline',discord_user_id:id,stage,request_id:crypto.randomUUID(),card_type:cardType,image_data:imageData})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.ok)throw new Error(data.error||'تعذّر تنفيذ مرحلة الغياب.');
   if(data.duplicate)toast(english?'This action is already recorded.':'هذا الإجراء مسجل بالفعل.');
