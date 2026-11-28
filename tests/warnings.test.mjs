@@ -729,3 +729,19 @@ test("attendance absence baseline restarts after S.W.A.T. reactivation without d
   assert.doesNotMatch(migration, /DELETE FROM public\.disciplinary_actions/i);
   assert.doesNotMatch(migration, /DELETE FROM public\.attendance_records/i);
 });
+
+
+test("disciplinary card renderer converts saved WebP templates to PNG and layers the member photo above them", async () => {
+  const renderer = await readFile(new URL("../supabase/functions/render-disciplinary-card/index.ts", import.meta.url), "utf8");
+  const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
+  assert.match(renderer, /@jsquash\\/webp@1\\.5\\.0/);
+  assert.match(renderer, /@jsquash\\/png@3\\.1\\.1/);
+  assert.match(renderer, /normalizeTemplateForResvg/);
+  assert.match(renderer, /template\\.mime !== "image\\/webp"/);
+  assert.match(renderer, /return \\{ bytes, mime: "image\\/png" \\}/);
+  const svgBuilder = renderer.slice(renderer.indexOf("function buildCardSvg"), renderer.indexOf("async function loadSettings"));
+  assert.ok(svgBuilder.indexOf("template.mime") < svgBuilder.indexOf("avatarMarkup"));
+  const attendance = api.slice(api.indexOf("async function applyAutomaticAttendanceAction"), api.indexOf("async function processAttendanceAdminNotifications"));
+  assert.ok(attendance.includes("const cardImageBytes=await renderDisciplinaryCard(cfg,targetProfile,cardType)"));
+  assert.doesNotMatch(attendance, /cardImageBytes=null[\\s\\S]{0,250}catch\\(error\\)[\\s\\S]{0,250}sendAnnouncement/);
+});
