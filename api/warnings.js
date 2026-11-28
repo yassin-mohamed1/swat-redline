@@ -643,7 +643,7 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
     }
   }
   let channelMessage;
-  try{const cardType=actionType==="dismissal"?"dismissal":level===1?"warning1":"warning2";const cardImageBytes=await renderDisciplinaryCard(cfg,targetProfile,cardType);channelMessage=await sendAnnouncement(cfg,announcementEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId,cardImageBytes,cardType);}
+  try{const cardType=actionType==="dismissal"?"dismissal":level===1?"warning1":"warning2";const cardImageBytes=manualOverride?.cardImageBytes||await renderDisciplinaryCard(cfg,targetProfile,cardType);channelMessage=await sendAnnouncement(cfg,announcementEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId,cardImageBytes,cardType);}
   catch(error){
     let rollbackFailed=false;try{await restoreMemberRoles(cfg,discordUserId,roleResult.originalRoles);}catch{rollbackFailed=true;}
     if(dmResult){try{await deleteDirectNotice(cfg,dmResult);}catch{}}
@@ -2675,6 +2675,16 @@ export default async function handler(req, res) {
           !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
         return json(res, 400, { error: "بيانات العضو أو مرحلة الغياب غير صحيحة." });
       }
+      const cardType = stage === 1 ? "warning1" : stage === 2 ? "warning2" : "dismissal";
+      let cardImageBytes;
+      if (body.card_type !== cardType) {
+        return json(res, 400, { error: "نوع قالب البطاقة لا يطابق مرحلة الإجراء." });
+      }
+      try {
+        cardImageBytes = decodeMessageCardImage(body.image_data);
+      } catch (error) {
+        return json(res, error.status || 400, { error: error.message || "تعذّر تجهيز صورة العضو في بطاقة التحذير." });
+      }
       if (targetId === process.env.DISCORD_OWNER_ID) {
         return json(res, 403, { error: "لا يمكن اتخاذ إجراء تأديبي ضد المالك المحمي." });
       }
@@ -2714,7 +2724,7 @@ export default async function handler(req, res) {
         action = await applyAutomaticAttendanceAction(
           cfg, actor, targetId, stage, stage * 7,
           latestStamp?.first_seen_at || new Date().toISOString(),
-          { requestId, lastAttendanceAt: latestStamp?.first_seen_at || null }
+          { requestId, lastAttendanceAt: latestStamp?.first_seen_at || null, cardImageBytes }
         );
       } catch (error) {
         const detail = String(error.detail || "");
