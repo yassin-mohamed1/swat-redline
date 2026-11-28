@@ -769,21 +769,31 @@ test("Discord avatar fallback accepts numeric member IDs and converts animated G
 });
 
 
-test("attendance warning buttons issue the next warning directly and never navigate to the warnings page", async () => {
+test("attendance warning buttons use the shared member-photo composer and send the rendered PNG to the direct action", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
   const start = html.indexOf("async function advanceAttendanceDiscipline");
   const end = html.indexOf("function renderAttendanceRows", start);
   const handler = html.slice(start, end);
+  assert.match(handler, /createMessageCardDataUrl\(id,cardType,true\)/);
+  assert.match(handler, /image_data:imageData/);
+  assert.match(handler, /card_type:cardType/);
   assert.match(handler, /action:'advance_attendance_discipline'/);
   assert.match(handler, /fetch\('\/api\/warnings'/);
   assert.doesNotMatch(handler, /go\(['"]warnings['"]\)|showWarningView\(['"]create['"]\)|warningReason/);
-  assert.match(api, /body\.action === "advance_attendance_discipline"/);
+  const actionStart = api.indexOf('if (body.action === "advance_attendance_discipline")');
+  const actionEnd = api.indexOf("const actionType = body.action ===", actionStart);
+  const action = api.slice(actionStart, actionEnd);
+  assert.match(action, /decodeMessageCardImage\(body\.image_data\)/);
+  assert.match(action, /cardImageBytes \}/);
+  const helperStart = api.indexOf("async function applyAutomaticAttendanceAction");
+  const helperEnd = api.indexOf("async function processAttendanceAdminNotifications", helperStart);
+  const helper = api.slice(helperStart, helperEnd);
+  assert.match(helper, /manualOverride\?\.cardImageBytes\|\|await renderDisciplinaryCard/);
   assert.match(api, /begin_attendance_discipline_override/);
-  assert.match(api, /applyAutomaticAttendanceAction\(/);
-  assert.match(api, /renderDisciplinaryCard\(/);
   assert.match(api, /manual_attendance_stage_override/);
 });
+
 
 test("voice-missing notices wait 24 full hours after the fingerprint and voice joins match across midnight", async () => {
   const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
