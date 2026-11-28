@@ -764,6 +764,6 @@ test("Discord avatar fallback accepts numeric member IDs and converts animated G
   assert.ok(renderer.includes('url.pathname.toLowerCase().endsWith(".gif")'));
   assert.ok(renderer.includes('url.pathname.slice(0, -4) + ".png"'));
   assert.ok(renderer.includes('if (!/^[0-9]{15,22}$/.test(id)) return ""'));
-  assert.ok(renderer.includes("storedMemberAvatarUrl(input"));
+  assert.ok(renderer.includes("const storedUrl = await storedMemberAvatarUrl(supabaseUrl, serviceKey, discordUserId)"));
   assert.ok(renderer.includes("defaultDiscordAvatarUrl(discordUserId)"));
 });
