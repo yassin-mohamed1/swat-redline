@@ -709,3 +709,23 @@ test("automatic attendance uses the saved WARNING 1, WARNING 2 and FIRED card te
   assert.match(renderer, /941/);
   assert.match(api, /warningValidityDays\(level\)\s*\*\s*86400000/);
 });
+
+
+test("attendance absence baseline restarts after S.W.A.T. reactivation without deleting old stamps", async () => {
+  const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../supabase/migrations/20261128210000_swat_reactivation_resets_dismissal_and_attendance.sql", import.meta.url), "utf8");
+  const dashboardStart = api.indexOf("async function listAttendanceDashboard");
+  const dashboardEnd = api.indexOf("async function isAttendanceExempt", dashboardStart);
+  const dashboard = api.slice(dashboardStart, dashboardEnd);
+  assert.ok(dashboard.includes("attendance_restarted_at"));
+  assert.ok(dashboard.includes("Math.max("));
+  assert.ok(dashboard.includes('"staff_reactivation"'));
+  assert.ok(dashboard.includes("overrideAtMs >= baselineMs"));
+  assert.match(migration, /OLD\.is_active IS DISTINCT FROM TRUE/);
+  assert.match(migration, /NEW\.discord_roles[\s\S]*1561561038263029900/);
+  assert.match(migration, /warning_level = 0/);
+  assert.match(migration, /status = 'active'/);
+  assert.match(migration, /is_archived = false/);
+  assert.doesNotMatch(migration, /DELETE FROM public\.disciplinary_actions/i);
+  assert.doesNotMatch(migration, /DELETE FROM public\.attendance_records/i);
+});
