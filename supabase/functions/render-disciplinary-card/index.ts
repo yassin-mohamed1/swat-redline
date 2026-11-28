@@ -109,7 +109,7 @@ function validateImageUrl(value, role, supabaseOrigin) {
 
 async function fetchImage(url, role, maxBytes) {
   const response = await fetch(url, {
-    headers: { Accept: "image/png,image/jpeg,image/webp,image/gif" },
+    headers: { Accept: role === "avatar" ? "image/png,image/jpeg,image/webp" : "image/png,image/jpeg,image/webp,image/gif" },
     signal: AbortSignal.timeout(15000)
   });
   if (!response.ok) throw new Error(role + "_fetch_failed_" + response.status);
@@ -124,7 +124,7 @@ async function fetchImage(url, role, maxBytes) {
   return { bytes, mime };
 }
 
-async function normalizeTemplateForResvg(template) {
+async function normalizeImageForResvg(template) {
   if (template.mime !== "image/webp") return template;
   const source = template.bytes.buffer.slice(
     template.bytes.byteOffset,
@@ -134,13 +134,13 @@ async function normalizeTemplateForResvg(template) {
   if (!decoded || !Number.isInteger(decoded.width) || !Number.isInteger(decoded.height) ||
       decoded.width < 1 || decoded.height < 1 || decoded.width > 6000 ||
       decoded.height > 6000 || decoded.width * decoded.height > 18000000) {
-    throw new Error("template_webp_dimensions_invalid");
+    throw new Error("image_webp_dimensions_invalid");
   }
   const encoded = await encodePng(decoded);
   const bytes = new Uint8Array(encoded);
   if (!bytes.length || bytes.length > MAX_TEMPLATE_BYTES ||
       bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47) {
-    throw new Error("template_webp_conversion_failed");
+    throw new Error("image_webp_conversion_failed");
   }
   return { bytes, mime: "image/png" };
 }
@@ -268,17 +268,77 @@ async function loadSettings(supabaseUrl, serviceKey, cardType) {
   };
 }
 
+function staticDiscordAvatarUrl(value) {
+  try {
+    const url = new URL(String(value || ""));
+    url.pathname = url.pathname.replace(/\\.gif$/i, ".png");
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
+
+function defaultDiscordAvatarUrl(discordUserId) {
+  const id = String(discordUserId || "");
+  if (!/^\\d{15,22}$/.test(id)) return "";
+  const index = Number((BigInt(id) >> 22n) % 6n);
+  return "https://cdn.discordapp.com/embed/avatars/" + index + ".png";
+}
+
+async function storedMemberAvatarUrl(supabaseUrl, serviceKey, discordUserId) {
+  const id = String(discordUserId || "");
+  if (!/^\\d{15,22}$/.test(id)) return "";
+  const query = new URLSearchParams({
+    discord_user_id: "eq." + id,
+    select: "avatar_url",
+    limit: "1"
+  });
+  const response = await fetch(supabaseUrl + "/rest/v1/staff_profiles?" + query.toString(), {
+    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) {
+    console.warn("Disciplinary card stored-avatar lookup failed:", response.status);
+    return "";
+  }
+  const rows = await response.json();
+  return staticDiscordAvatarUrl(rows?.[0]?.avatar_url || "");
+}
+
+async function loadMemberAvatar(input, supabaseUrl, serviceKey) {
+  const discordUserId = String(input.discord_user_id || "");
+  const origin = new URL(supabaseUrl).origin;
+  const storedUrl = await storedMemberAvatarUrl(supabaseUrl, serviceKey, discordUserId);
+  const candidates = [
+    staticDiscordAvatarUrl(input.avatar_url),
+    storedUrl,
+    defaultDiscordAvatarUrl(discordUserId)
+  ].filter(Boolean);
+  const uniqueCandidates = [...new Set(candidates)];
+  let lastError = null;
+  for (const candidate of uniqueCandidates) {
+    try {
+      const url = validateImageUrl(candidate, "avatar", origin);
+      const image = await fetchImage(url, "avatar", MAX_AVATAR_BYTES);
+      const normalized = await normalizeImageForResvg(image);
+      if (!normalized || !normalized.bytes?.length) throw new Error("avatar_image_empty");
+      console.info("Disciplinary card avatar ready:", normalized.mime, normalized.bytes.length);
+      return normalized;
+    } catch (error) {
+      lastError = error;
+      console.warn("Disciplinary card avatar source failed:", String(error?.message || "unknown").slice(0, 100));
+    }
+  }
+  throw new Error("avatar_image_unavailable:" + String(lastError?.message || "no_valid_avatar").slice(0, 90));
+}
+
 async function renderCard(input, supabaseUrl, serviceKey) {
   const cardType = String(input.card_type || "");
   if (!Object.prototype.hasOwnProperty.call(TYPE_SETTINGS, cardType)) throw new Error("card_type_invalid");
   const memberName = String(input.member_name || "").slice(0, 100);
   const settings = await loadSettings(supabaseUrl, serviceKey, cardType);
-  const template = await normalizeTemplateForResvg(await getTemplate(settings.templateUrl));
-  let avatar = null;
-  if (input.avatar_url) {
-    const avatarUrl = validateImageUrl(input.avatar_url, "avatar", new URL(supabaseUrl).origin);
-    avatar = await fetchImage(avatarUrl, "avatar", MAX_AVATAR_BYTES);
-  }
+  const template = await normalizeImageForResvg(await getTemplate(settings.templateUrl));
+  const avatar = await loadMemberAvatar(input, supabaseUrl, serviceKey);
   const assets = await getRendererAssets();
   const svg = buildCardSvg(template, avatar, memberName, settings.design);
   const renderer = new Resvg(svg, {
