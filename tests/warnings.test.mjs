@@ -804,3 +804,16 @@ test("standard WARNING 1, WARNING 2 and FIRED actions all require a composed car
   assert.ok(api.includes("targetId, cardImageBytes, cardType"));
   assert.ok(html.includes("createMessageCardDataUrl(id,cardType,true)"));
 });
+
+
+test("Cloudflare Worker serves the built portal HTML with the shared warning form and image fix", async () => {
+  const worker = await readFile(new URL("../cloudflare/worker.js", import.meta.url), "utf8");
+  const builder = await readFile(new URL("../scripts/build-cloudflare.mjs", import.meta.url), "utf8");
+  const generated = await readFile(new URL("../cloudflare/index-html-source.js", import.meta.url), "utf8");
+  assert.ok(worker.includes('from "./index-html-source.js"'));
+  assert.ok(worker.includes('url.pathname === "/" || url.pathname === "/index.html"'));
+  assert.ok(worker.includes("await getPortalHtml()"));
+  assert.ok(builder.includes("gzipSync(portalHtml"));
+  assert.ok(builder.includes("portalHtmlGzipBase64"));
+  assert.ok(generated.includes("portalHtmlGzipBase64"));
+});
