@@ -736,7 +736,7 @@ test("disciplinary card renderer converts saved WebP templates to PNG and layers
   const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
   assert.ok(renderer.includes("https://unpkg.com/@jsquash/webp@1.5.0?module"));
   assert.ok(renderer.includes("https://unpkg.com/@jsquash/png@3.1.1?module"));
-  assert.ok(renderer.includes("normalizeTemplateForResvg"));
+  assert.ok(renderer.includes("normalizeImageForResvg"));
   assert.ok(renderer.includes('template.mime !== "image/webp"'));
   assert.ok(renderer.includes('return { bytes, mime: "image/png" }'));
   const svgBuilder = renderer.slice(renderer.indexOf("function buildCardSvg"), renderer.indexOf("async function loadSettings"));
