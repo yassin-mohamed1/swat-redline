@@ -12,6 +12,7 @@ import sharedState from "../api/state.js";
 import userNotifications from "../api/user/notifications.js";
 import warnings from "../api/warnings.js";
 import { welcomeAppGzipBase64, welcomeHtmlGzipBase64 } from "./welcome-app-source.js";
+import { portalHtmlGzipBase64 } from "./index-html-source.js";
 
 const API_ROUTES = new Map([
   ["/api/admin/media", adminMedia],
@@ -69,6 +70,16 @@ const RESIGNATION_UI_PATCH = [
   " if(typeof originalOpen==='function')window.openResignationCardEditor=async function(){const result=await originalOpen.apply(this,arguments);const input=document.getElementById('resignationTemplateFile');let note=document.getElementById('resignationTemplateSavedStatus');if(input&&input.parentElement){if(!note){note=document.createElement('div');note.id='resignationTemplateSavedStatus';note.className='muted';note.setAttribute('aria-live','polite');input.insertAdjacentElement('afterend',note);}note.textContent=typeof resignationTemplateUrl!=='undefined'&&resignationTemplateUrl?'✅ القالب المحفوظ موجود وتم تحميله. حقل اختيار الملف يظل فارغًا طبيعيًا؛ لا تحتاج لإعادة رفع القالب.':'لا يوجد قالب محفوظ حاليًا. اختر ملف PNG لرفعه وحفظه.';}return result;};",
   "})();"
 ].join("\n");
+let portalHtmlPromise = null;
+async function getPortalHtml() {
+  if (!portalHtmlPromise) {
+    const compressed = Uint8Array.from(atob(portalHtmlGzipBase64), (character) => character.charCodeAt(0));
+    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+    portalHtmlPromise = new Response(stream).text();
+  }
+  return portalHtmlPromise;
+}
+
 const welcomeSourceCache = new Map();
 function getWelcomeSource(name) {
   if (!welcomeSourceCache.has(name)) {
@@ -195,6 +206,14 @@ function createNodeResponse() {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if ((url.pathname === "/" || url.pathname === "/index.html") && ["GET", "HEAD"].includes(request.method)) {
+      return new Response(request.method === "HEAD" ? null : await getPortalHtml(), {
+        headers: {
+          "cache-control": "no-store",
+          "content-type": "text/html; charset=utf-8",
+        },
+      });
+    }
     const handler = API_ROUTES.get(url.pathname);
 
     const welcomeAsset = url.pathname === "/bot-command-center-app.js"
