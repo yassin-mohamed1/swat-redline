@@ -627,7 +627,7 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
     }
   }
   let channelMessage;
-  try{channelMessage=await sendAnnouncement(cfg,await buildAutomaticAttendanceAnnouncement(cfg,actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId,cfg.channelId);}
+  try{channelMessage=await sendAnnouncement(cfg,announcementEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId);}
   catch(error){
     let rollbackFailed=false;try{await restoreMemberRoles(cfg,discordUserId,roleResult.originalRoles);}catch{rollbackFailed=true;}
     if(dmResult){try{await deleteDirectNotice(cfg,dmResult);}catch{}}
@@ -1169,21 +1169,8 @@ function buildDisciplinaryEmbed(action, level, target, reason, details, actor, a
     timestamp: new Date().toISOString()
   };
 }
-async function automaticAttendanceImageUrl(cfg, action, level) {
-  const key = action === "dismissal" ? "disciplinaryDismissalImageUrl"
-    : Number(level) === 1 ? "disciplinaryWarning1ImageUrl" : "disciplinaryWarning2ImageUrl";
-  const query = new URLSearchParams({ select: "key,value", key: "eq." + key, limit: "1" });
-  const response = await db(cfg, "site_settings?" + query.toString());
-  if (!response.ok) throw new Error("disciplinary_image_setting_lookup_failed");
-  const rows = await response.json();
-  const value = rows[0]?.value;
-  return typeof value === "string" && /^https:\/\//i.test(value.trim()) ? value.trim() : null;
-}
-async function buildAutomaticAttendanceAnnouncement(cfg, action, level, target, reason, details, actor, actionId, expiresAt) {
-  const embed = buildDisciplinaryEmbed(action, level, target, reason, details, actor, actionId, expiresAt);
-  const imageUrl = await automaticAttendanceImageUrl(cfg, action, level);
-  if (imageUrl) embed.image = { url: imageUrl };
-  return embed;
+function disciplinaryNoticeEmbed(action, level, target, reason, details, actor, actionId, expiresAt) {
+  return buildDisciplinaryEmbed(action, level, target, reason, details, actor, actionId, expiresAt);
 }
 async function sendDirectNotice(cfg, targetId, embed) {
   const dm = await discord(cfg, "/users/@me/channels", {
@@ -1233,12 +1220,12 @@ async function loadDisciplinaryMentionSettings(cfg) {
     targetMentionEnabled: values.disciplinaryTargetMentionEnabled !== false
   };
 }
-async function sendAnnouncement(cfg, embed, targetId, channelId = cfg.channelId) {
+async function sendAnnouncement(cfg, embed, targetId) {
   const mentionSettings = await loadDisciplinaryMentionSettings(cfg);
   const roleMention = mentionSettings.swatRoleMentionEnabled ? "<@&" + cfg.notificationRoleId + ">" : null;
   const memberMention = mentionSettings.targetMentionEnabled ? "<@" + targetId + ">" : null;
   const content = [roleMention, memberMention].filter(Boolean).join(" ");
-  return discord(cfg, "/channels/" + channelId + "/messages", {
+  return discord(cfg, "/channels/" + cfg.channelId + "/messages", {
     method: "POST",
     body: JSON.stringify({
       ...(content ? { content } : {}),
