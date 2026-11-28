@@ -641,7 +641,7 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
     }
   }
   let channelMessage;
-  try{let cardImageBytes=null,cardType=actionType==="dismissal"?"dismissal":level===1?"warning1":"warning2";try{cardImageBytes=await renderDisciplinaryCard(cfg,targetProfile,cardType);}catch(error){console.error("Automatic attendance disciplinary card rendering failed:",error?.status||error?.message||"unknown");}channelMessage=await sendAnnouncement(cfg,announcementEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId,cardImageBytes,cardType);}
+  try{const cardType=actionType==="dismissal"?"dismissal":level===1?"warning1":"warning2";const cardImageBytes=await renderDisciplinaryCard(cfg,targetProfile,cardType);channelMessage=await sendAnnouncement(cfg,announcementEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId,cardImageBytes,cardType);}
   catch(error){
     let rollbackFailed=false;try{await restoreMemberRoles(cfg,discordUserId,roleResult.originalRoles);}catch{rollbackFailed=true;}
     if(dmResult){try{await deleteDirectNotice(cfg,dmResult);}catch{}}
