@@ -3529,8 +3529,8 @@ async function advanceAttendanceDiscipline(discordUserId){
  const english=currentPortalLanguage()==='en',duration=stage*7;
  const actionLabel=english?(['','Warning 1','Warning 2','Dismissal'][stage]):attendanceStageLabel(stage);
  const confirmation=english
-  ?`Confirm ${actionLabel} for ${member.display_name||member.username||id}? This applies the ${duration}-day absence stage to this member only, without changing attendance records or the last stamp date.`
-  :'تأكيد تنفيذ '+actionLabel+' للعضو '+(member.display_name||member.username||id)+'؟ سيطبق النظام مرحلة غياب '+duration+' يومًا لهذا العضو فقط، من دون تغيير سجل الحضور أو تاريخ آخر بصمة.';
+  ?`Send ${actionLabel} to ${member.display_name||member.username||id}? The action will be recorded for this member only, the matching SWAT warning role will be synchronized, and the official warning notice will be sent to Discord.`
+  :'تأكيد إرسال '+actionLabel+' للعضو '+(member.display_name||member.username||id)+'؟ سيُسجّل الإجراء لهذا العضو فقط، وتُحدّث رتبته، وتُرسل رسالة التحذير الرسمية تلقائيًا إلى Discord.';
  if(!confirm(confirmation))return;
  attendanceStageAdvanceBusy.add(id);renderAttendanceRows();
  try{
