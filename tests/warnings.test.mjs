@@ -694,3 +694,18 @@ test("resignation review confirmation dialog appears above the admin dashboard",
   assert.match(html, /function openResignationApproval\(id\)\{openResignationReview\(id,'approved'\);\}/);
   assert.match(html, /id="resignationReviewSubmitButton"[^>]*onclick="submitResignationReview\(\)"/);
 });
+test("automatic attendance uses the saved WARNING 1, WARNING 2 and FIRED card templates", async () => {
+  const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
+  const renderer = await readFile(new URL("../supabase/functions/render-disciplinary-card/index.ts", import.meta.url), "utf8");
+  const automatic = api.slice(api.indexOf("async function applyAutomaticAttendanceAction"), api.indexOf("async function processAttendanceAdminNotifications"));
+  assert.ok(automatic.includes('cardType=actionType==="dismissal"?"dismissal":level===1?"warning1":"warning2"'));
+  assert.ok(automatic.includes("renderDisciplinaryCard(cfg,targetProfile,cardType)"));
+  assert.ok(automatic.includes("discordUserId,cardImageBytes,cardType"));
+  assert.match(api, /functions\/v1\/render-disciplinary-card/);
+  assert.match(renderer, /warning1TemplateUrl/);
+  assert.match(renderer, /warning2TemplateUrl/);
+  assert.match(renderer, /dismissalTemplateUrl/);
+  assert.match(renderer, /1672/);
+  assert.match(renderer, /941/);
+  assert.match(api, /warningValidityDays\(level\)\s*\*\s*86400000/);
+});
