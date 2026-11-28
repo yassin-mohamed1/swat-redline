@@ -208,7 +208,7 @@ test("FIRED, Warning 1 and Warning 2 editors use independent saved templates and
   assert.ok(html.includes("[definition.designKey]:normalizeMessageCardDesign(asset.design)"));
   assert.ok(html.includes("[definition.urlKey]:asset.url"));
   assert.ok(html.includes("const cardType=action==='dismiss'?'dismissal':level===1?'warning1':'warning2'"));
-  assert.ok(html.includes("createMessageCardDataUrl(id,cardType,action==='dismiss')"));
+  assert.ok(html.includes("createMessageCardDataUrl(id,cardType,true)"));
 
   assert.ok(settings.includes('"warning1TemplateUrl"'));
   assert.ok(settings.includes('"warning1CardDesign"'));
@@ -766,4 +766,41 @@ test("Discord avatar fallback accepts numeric member IDs and converts animated G
   assert.ok(renderer.includes('if (!/^[0-9]{15,22}$/.test(id)) return ""'));
   assert.ok(renderer.includes("const storedUrl = await storedMemberAvatarUrl(supabaseUrl, serviceKey, discordUserId)"));
   assert.ok(renderer.includes("defaultDiscordAvatarUrl(discordUserId)"));
+});
+
+
+test("attendance warning buttons open the shared warnings composer rather than posting a separate attendance action", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
+  const start = html.indexOf("async function advanceAttendanceDiscipline");
+  const end = html.indexOf("function renderAttendanceRows", start);
+  const handler = html.slice(start, end);
+  assert.ok(handler.includes("go('warnings')"));
+  assert.ok(handler.includes("showWarningView('create')"));
+  assert.ok(handler.includes("setWarningSource('manual')"));
+  assert.ok(handler.includes("memberIdInput.value=id"));
+  assert.ok(handler.includes("levelSelect.value=String(stage)"));
+  assert.ok(handler.includes("reasonInput.focus()"));
+  assert.ok(!handler.includes("fetch('/api/warnings'"));
+  assert.ok(!api.includes('body.action === "advance_attendance_discipline"'));
+  assert.ok(api.includes('body.action === "issue" ? "warning"'));
+});
+
+test("warning card renderer paints the saved template before the member photo so the photo remains visible", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const start = html.indexOf("function drawMessageCard(context");
+  const end = html.indexOf("async function drawMessageCardCanvas", start);
+  const draw = html.slice(start, end);
+  assert.ok(draw.indexOf("context.drawImage(template") >= 0);
+  assert.ok(draw.indexOf("context.drawImage(template") < draw.indexOf("context.drawImage(avatar"));
+  assert.ok(draw.indexOf("context.fillText(label") > draw.indexOf("context.drawImage(avatar"));
+});
+
+test("standard WARNING 1, WARNING 2 and FIRED actions all require a composed card image", async () => {
+  const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.ok(api.includes("if (!cardImageBytes)"));
+  assert.ok(api.includes("body.card_type !== cardType"));
+  assert.ok(api.includes("targetId, cardImageBytes, cardType"));
+  assert.ok(html.includes("createMessageCardDataUrl(id,cardType,true)"));
 });
