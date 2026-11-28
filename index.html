@@ -3969,12 +3969,8 @@ async function advanceAttendanceDiscipline(discordUserId){
  const disabledReason=attendanceStageDisabledReason(member,stage);
  if(disabledReason){toast(disabledReason);return;}
  if(attendanceStageAdvanceBusy.has(id))return;
- const english=currentPortalLanguage()==='en',duration=stage*7;
+ const english=currentPortalLanguage()==='en';
  const actionLabel=english?(['','Warning 1','Warning 2','Dismissal'][stage]):attendanceStageLabel(stage);
- const confirmation=english
-  ?`Send ${actionLabel} to ${member.display_name||member.username||id}? The action will be recorded for this member only, the matching SWAT warning role will be synchronized, and the official warning notice will be sent to Discord.`
-  :'تأكيد إرسال '+actionLabel+' للعضو '+(member.display_name||member.username||id)+'؟ سيُسجّل الإجراء لهذا العضو فقط، وتُحدّث رتبته، وتُرسل رسالة التحذير الرسمية تلقائيًا إلى Discord.';
- if(!confirm(confirmation))return;
  attendanceStageAdvanceBusy.add(id);renderAttendanceRows();
  try{
   const response=await fetch('/api/warnings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'advance_attendance_discipline',discord_user_id:id,stage,request_id:crypto.randomUUID()})});
