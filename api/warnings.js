@@ -323,7 +323,7 @@ async function getGuildMemberOrNull(cfg, discordUserId) {
 }
 async function listAttendanceDashboard(cfg) {
   const staffQuery = new URLSearchParams({
-    select: "discord_user_id,display_name,username,avatar_url,is_active,is_banned,created_at",
+    select: "discord_user_id,display_name,username,avatar_url,is_active,is_banned,created_at,attendance_restarted_at",
     is_banned: "eq.false", order: "display_name.asc", limit: "1000"
   });
   const subjectQuery = new URLSearchParams({
@@ -409,11 +409,16 @@ async function listAttendanceDashboard(cfg) {
     const daily = [...unique.entries()].sort((a,b)=>dateOrdinal(b[0])-dateOrdinal(a[0]));
     const last = daily[0]?.[1] || null, first = daily[daily.length-1]?.[1] || null;
     const lastDate = daily[0]?.[0] || null;
-    const registeredMs = Date.parse(profile.created_at || now.toISOString());
+    const registeredMs = Date.parse(profile.attendance_restarted_at || profile.created_at || now.toISOString());
     const systemMs = Date.parse(attendanceStartedAt);
-    const originalBaselineMs = last ? Date.parse(last.first_seen_at) : Math.max(
+    const lastAttendanceMs = last ? Date.parse(last.first_seen_at || "") : NaN;
+    const registrationBaselineMs = Math.max(
       Number.isFinite(registeredMs)?registeredMs:nowMs,
       Number.isFinite(systemMs)?systemMs:nowMs
+    );
+    const originalBaselineMs = Math.max(
+      registrationBaselineMs,
+      Number.isFinite(lastAttendanceMs)?lastAttendanceMs:-Infinity
     );
     const exemption = exemptionById.get(id) || null;
     const isAttendanceExempt = exemption?.enabled === true;
@@ -444,8 +449,11 @@ async function listAttendanceDashboard(cfg) {
       .filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today);
     const latestLeaveEnd = leaveEndDates.length ? leaveEndDates.sort().at(-1) : null;
     let baselineMs = Number.isFinite(originalBaselineMs) ? originalBaselineMs : nowMs;
-    let baselineSource = last ? "last_attendance"
-      : registeredMs > systemMs ? "member_registration" : "system_activation";
+    let baselineSource = Number.isFinite(lastAttendanceMs) && lastAttendanceMs >= registrationBaselineMs
+      ? "last_attendance"
+      : profile.attendance_restarted_at
+        ? "staff_reactivation"
+        : registeredMs > systemMs ? "member_registration" : "system_activation";
     if (latestLeaveEnd) {
       const leaveEndMs = Date.parse(latestLeaveEnd + "T20:59:59.999Z");
       if (Number.isFinite(leaveEndMs) && leaveEndMs >= baselineMs) {
@@ -471,6 +479,7 @@ async function listAttendanceDashboard(cfg) {
     const overrideAtMs = Date.parse(manualOverride?.completed_at || "");
     const lastAttendanceMs = last ? Date.parse(last.first_seen_at || "") : NaN;
     if (!isAttendanceExempt && !isOnApprovedLeave && Number.isFinite(overrideAtMs) &&
+        overrideAtMs >= baselineMs &&
         (!Number.isFinite(lastAttendanceMs) || lastAttendanceMs <= overrideAtMs)) {
       const stageDays = Math.max(7, Math.min(21, Number(manualOverride.warning_level || 1) * 7));
       const daysSinceOverride = stageDays + Math.floor(Math.max(0, nowMs - overrideAtMs) / 86400000);
