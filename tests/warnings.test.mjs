@@ -219,7 +219,7 @@ test("FIRED, Warning 1 and Warning 2 editors use independent saved templates and
   assert.ok(api.includes('cardImageBytes && cardType === "warning2"'));
   assert.ok(api.includes('cardImageBytes && cardType === "dismissal"'));
   assert.ok(api.includes('const filename = cardType === "warning1" ? "redline-warning-1.png"'));
-  assert.ok(api.includes('actionType === "dismissal" && !cardImageBytes'));
+  assert.ok(api.includes("if (!cardImageBytes)"));
 });
 
 test("warnings page follows the existing Arabic and English portal switch", async () => {
