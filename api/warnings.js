@@ -627,7 +627,7 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
     }
   }
   let channelMessage;
-  try{channelMessage=await sendAnnouncement(cfg,announcementEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId);}
+  try{channelMessage=await sendAnnouncement(cfg,buildAutomaticAttendanceAnnouncement(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId);}
   catch(error){
     let rollbackFailed=false;try{await restoreMemberRoles(cfg,discordUserId,roleResult.originalRoles);}catch{rollbackFailed=true;}
     if(dmResult){try{await deleteDirectNotice(cfg,dmResult);}catch{}}
@@ -1168,6 +1168,14 @@ function buildDisciplinaryEmbed(action, level, target, reason, details, actor, a
     footer: { text: "S.W.A.T. REDLINE • DISCIPLINARY & COMPLIANCE" },
     timestamp: new Date().toISOString()
   };
+}
+function buildAutomaticAttendanceAnnouncement(action, level, target, reason, details, actor, actionId, expiresAt) {
+  const embed = buildDisciplinaryEmbed(action, level, target, reason, details, actor, actionId, expiresAt);
+  const imageUrl = process.env["DISCORD_DISCIPLINARY_IMAGE_" + (action === "dismissal" ? "FIRED" : "WARNING_" + level) + "_URL"];
+  if (typeof imageUrl === "string" && /^https:\/\//i.test(imageUrl.trim())) {
+    embed.image = { url: imageUrl.trim() };
+  }
+  return embed;
 }
 function disciplinaryNoticeEmbed(action, level, target, reason, details, actor, actionId, expiresAt) {
   return buildDisciplinaryEmbed(action, level, target, reason, details, actor, actionId, expiresAt);
