@@ -2915,6 +2915,7 @@ async function renderDisciplinaryCard(cfg, targetProfile, cardType) {
     body: JSON.stringify({
       card_type: cardType,
       member_name: targetProfile.name,
+      discord_user_id: targetProfile.id,
       avatar_url: targetProfile.avatarUrl
     }),
     signal: AbortSignal.timeout(30000)
