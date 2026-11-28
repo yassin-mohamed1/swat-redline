@@ -633,7 +633,7 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
     }
   }
   let channelMessage;
-  try{channelMessage=await sendAnnouncement(cfg,announcementEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId);}
+  try{let cardImageBytes=null,cardType=actionType==="dismissal"?"dismissal":level===1?"warning1":"warning2";try{cardImageBytes=await renderDisciplinaryCard(cfg,targetProfile,cardType);}catch(error){console.error("Automatic attendance disciplinary card rendering failed:",error?.status||error?.message||"unknown");}channelMessage=await sendAnnouncement(cfg,announcementEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId,cardImageBytes,cardType);}
   catch(error){
     let rollbackFailed=false;try{await restoreMemberRoles(cfg,discordUserId,roleResult.originalRoles);}catch{rollbackFailed=true;}
     if(dmResult){try{await deleteDirectNotice(cfg,dmResult);}catch{}}
@@ -2894,4 +2894,30 @@ export default async function handler(req, res) {
     console.error("Warnings API failed:", error?.detail || error?.message || "unknown");
     return json(res, error.status || 502, { error: error.message || "Warnings service failed." });
   }
+}
+
+async function renderDisciplinaryCard(cfg, targetProfile, cardType) {
+  const response = await fetch(cfg.base + "/functions/v1/render-disciplinary-card", {
+    method: "POST",
+    headers: {
+      apikey: cfg.key,
+      Authorization: "Bearer " + cfg.key,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      card_type: cardType,
+      member_name: targetProfile.name,
+      avatar_url: targetProfile.avatarUrl
+    }),
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 220);
+    throw Object.assign(new Error("card_renderer_http_" + response.status), { status: response.status, detail });
+  }
+  const result = await response.json();
+  if (!result || result.ok !== true || result.card_type !== cardType || typeof result.image_base64 !== "string") {
+    throw new Error("card_renderer_response_invalid");
+  }
+  return decodeMessageCardImage("data:image/png;base64," + result.image_base64);
 }
