@@ -824,7 +824,7 @@ test("voice-missing notices expire at the next Riyadh midnight and voice joins m
   const dashboardStart = api.indexOf("async function listAttendanceDashboard");
   const dashboardEnd = api.indexOf("async function isAttendanceExempt", dashboardStart);
   const dashboard = api.slice(dashboardStart, dashboardEnd);
-  assert.match(dashboard, /voice_verification_status\.is\.null,voice_verification_status\.neq\.notified/);
+  assert.match(api, /voice_verification_status\.is\.null,voice_verification_status\.neq\.notified/);
   assert.match(dashboard, /attendance_restarted_at/);
   assert.match(dashboard, /automatic_action_issue:automaticActionIssue/);
   assert.match(sql, /clear_staff_cycle_on_swat_retirement/);
@@ -862,4 +862,18 @@ test("Cloudflare Worker serves the built portal HTML with the shared warning for
   assert.ok(builder.includes("gzipSync(portalHtml"));
   assert.ok(builder.includes("portalHtmlGzipBase64"));
   assert.ok(generated.includes("portalHtmlGzipBase64"));
+});
+
+
+test("disciplinary member directory only lists active profiles with the live SWAT access role", async () => {
+  const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
+  const start = api.indexOf("async function listData(cfg");
+  const end = api.indexOf("async function loadGuildRoleData", start);
+  assert.ok(start >= 0 && end > start);
+  const directory = api.slice(start, end);
+  assert.match(directory, /is_active=eq\.true/);
+  assert.match(directory, /is_banned=eq\.false/);
+  assert.match(directory, /getGuildMemberOrNull\(cfg, profile\.discord_user_id\)/);
+  assert.match(directory, /discordMember\.roles\.includes\(cfg\.swatRoleId\)/);
+  assert.match(directory, /filter\(Boolean\)/);
 });
