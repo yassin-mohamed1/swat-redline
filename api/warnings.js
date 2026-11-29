@@ -536,7 +536,13 @@ async function listAttendanceDashboard(cfg) {
     }
     const absenceStartedAt = (isAttendanceExempt || isOnApprovedLeave)
       ? null
-      : riyadhMidnightIso(baselineDate);
+      : baselineSource === "last_attendance" && last?.first_seen_at
+        ? last.first_seen_at
+        : baselineSource === "staff_reactivation" && profile.attendance_restarted_at
+          ? profile.attendance_restarted_at
+          : baselineSource === "member_registration" && profile.created_at
+            ? profile.created_at
+            : riyadhMidnightIso(baselineDate);
     const absenceBaseline = isAttendanceExempt ? "exempt"
       : isOnApprovedLeave ? "approved_leave"
       : baselineSource;
@@ -723,7 +729,10 @@ function elapsedAbsenceDays(lastAttendance, profileCreatedAt, systemStartedAt, n
   const days = baselineOrdinal === null || todayOrdinal === null
     ? 0
     : Math.max(0, todayOrdinal - baselineOrdinal);
-  return { days, startedAt: riyadhMidnightIso(baselineDate) };
+  return {
+    days,
+    startedAt: lastAttendance?.first_seen_at || riyadhMidnightIso(baselineDate)
+  };
 }
 async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, absenceDays, absenceStartedAt, manualOverride = null) {
   const actionType=stage===3?"dismissal":"warning", level=stage===3?3:stage;
