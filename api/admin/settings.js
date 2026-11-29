@@ -81,7 +81,7 @@ export default async function handler(req, res) {
       connected,
       repository: "yassin-mohamed1/swat-redline",
       branch: "main",
-      mode: "direct-production",
+      mode: "cloudflare-github-actions",
       limits: { maxFiles: 40, maxFileBytes: 262144, maxTotalBytes: 1048576 },
       message: connected
         ? "GitHub publishing is configured. Approved packages commit directly to main and trigger the Cloudflare Production deployment through GitHub Actions."
@@ -134,7 +134,7 @@ export default async function handler(req, res) {
           changed_paths:(Array.isArray(result.files)?result.files:update.files.map(item=>item.path)).slice(0,40)
         }
       });
-      return res.status(200).json({ ok: true, message: "Project changes committed to main. the Cloudflare deploy workflow will run after GitHub Actions completes.", ...result });
+      return res.status(200).json({ ok: true, message: "Project changes committed to main. The Cloudflare deploy workflow will run after GitHub Actions completes.", ...result });
     } catch (error) {
       console.error("SWAT Code Center publish failed", error?.githubStatus || error?.status || "unknown", error?.message || "unknown");
       return res.status(error.status || 502).json({ error: error.message || "Could not publish the project update." });
