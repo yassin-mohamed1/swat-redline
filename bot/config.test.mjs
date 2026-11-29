@@ -18,6 +18,7 @@ const base = {
 test("uses one clear set of safe Attention Alert defaults", () => {
   const config = readConfig(base);
   assert.equal(config.supabaseUrl, "https://database.test");
+  assert.equal(config.swatRoleId, "1561561038263029900");
   assert.equal(config.leaveRequestChannelId, "52345678901234567");
   assert.equal(config.resignationRequestChannelId, "1575682539564171324");
   assert.equal(config.resignationPublicationChannelId, "1575685852082741248");
