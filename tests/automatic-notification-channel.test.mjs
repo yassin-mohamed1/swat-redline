@@ -4,7 +4,8 @@ import { readFile } from "node:fs/promises";
 import {
   BLOCKED_AUTOMATIC_NOTIFICATION_CHANNEL_ID,
   resolveNotificationChannelRoute,
-  validateAutomaticNotificationChannelId
+  validateAutomaticNotificationChannelId,
+  validateSiteNoticeChannelId
 } from "../lib/notification-channel-routing.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
@@ -67,4 +68,15 @@ test("the manually selected Send Messages flow remains separate from automatic c
   assert.match(api, /handleSavedDiscordMessageRequest/);
   assert.match(savedMessages, /body\.channel_id/);
   assert.match(savedMessages, /sendSavedMessage\(config,user,id,channelId,body\.mentions\)/);
+});
+
+
+test("official site notice channel accepts a valid text/news channel and rejects blocked or malformed IDs", () => {
+  assert.equal(validateSiteNoticeChannelId("1561485863492259840"), "1561485863492259840");
+  assert.throws(() => validateSiteNoticeChannelId(""), /صحيحة/);
+  assert.throws(
+    () => validateSiteNoticeChannelId(BLOCKED_AUTOMATIC_NOTIFICATION_CHANNEL_ID),
+    /Redline Server/
+  );
+  assert.throws(() => validateSiteNoticeChannelId("not-a-channel"), /صحيحة/);
 });
