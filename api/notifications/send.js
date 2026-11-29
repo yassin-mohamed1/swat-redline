@@ -8,7 +8,7 @@ import { isWebsiteAdmin, requireActivePortalStaff } from "../../lib/portal-admin
 import { handleSavedDiscordMessageRequest } from "../../lib/saved-discord-messages.js";
 import { buildRuleDiscordMessages } from "../../lib/rules-discord.js";
 import { buildSiteNoticeDiscordPayload, isSiteNoticeId, normalizeSiteNoticeInput, siteNoticeBatchIsSent } from "../../lib/site-notices.js";
-import { resolveNotificationChannelRoute, BLOCKED_AUTOMATIC_NOTIFICATION_CHANNEL_ID } from "../../lib/notification-channel-routing.js";
+import { resolveNotificationChannelRoute, BLOCKED_AUTOMATIC_NOTIFICATION_CHANNEL_ID, validateSiteNoticeChannelId } from "../../lib/notification-channel-routing.js";
 
 const MAX_RECIPIENTS_PER_BATCH = 200;
 const MAX_NOTIFICATION_IMAGES = 4;
@@ -515,16 +515,34 @@ async function writeNotificationAudit(config, user, type, entityId, record, batc
 }
 
 
-function getSiteNoticeChannelId() {
+function getLegacySiteNoticeChannelId() {
   const channelId = String(process.env.DISCORD_SITE_NOTICES_CHANNEL_ID || "").trim();
-  return channelId === BLOCKED_AUTOMATIC_NOTIFICATION_CHANNEL_ID ? "" : channelId;
+  try { return validateSiteNoticeChannelId(channelId); } catch { return ""; }
+}
+
+async function getSiteNoticeChannelId(config) {
+  const query = new URLSearchParams({ key: "eq.siteNoticeChannelId", select: "value", limit: "1" });
+  const response = await supabaseRequest(config, "site_settings?" + query.toString());
+  if (!response.ok) {
+    console.error("Official site notice channel setting lookup failed:", response.status, (await response.text()).slice(0, 200));
+    throw Object.assign(new Error("تعذّر قراءة روم إعلانات الموقع من الإعدادات."), { status: 502 });
+  }
+  const rows = await response.json();
+  const configured = String(rows[0]?.value ?? "").trim();
+  const channelId = configured || getLegacySiteNoticeChannelId();
+  try { return validateSiteNoticeChannelId(channelId); } catch { return ""; }
+}
+
+function getSiteNoticeBatchChannelId(batch) {
+  const channelId = String(batch?.channel_id || getLegacySiteNoticeChannelId() || "").trim();
+  try { return validateSiteNoticeChannelId(channelId); } catch { return ""; }
 }
 
 async function readSiteNoticeBatches(config, noticeId) {
   const query = new URLSearchParams({
     entity_id: "eq." + noticeId,
     entity_type: "eq.announcement",
-    select: "id,batch_key,entity_id,channel_status,channel_message_id,channel_error_code,created_at",
+    select: "id,batch_key,entity_id,channel_id,channel_status,channel_message_id,channel_error_code,created_at",
     order: "created_at.desc",
     limit: "1000"
   });
@@ -569,7 +587,7 @@ async function getSiteNoticePublicationStatuses(user, url, res) {
   const query = new URLSearchParams({
     entity_id: "in.(" + allowedIds.join(",") + ")",
     entity_type: "eq.announcement",
-    select: "entity_id,batch_key,channel_status,channel_message_id,channel_error_code,created_at",
+    select: "entity_id,batch_key,channel_id,channel_status,channel_message_id,channel_error_code,created_at",
     order: "created_at.desc",
     limit: "1000"
   });
@@ -585,7 +603,7 @@ async function getSiteNoticePublicationStatuses(user, url, res) {
     const noticeId = String(row.entity_id || "");
     if (!noticeId) continue;
     const messageId = String(row.channel_message_id || "");
-    const channelId = getSiteNoticeChannelId();
+    const channelId = getSiteNoticeBatchChannelId(row);
     const candidate = {
       status: row.channel_status,
       messageId: messageId || null,
@@ -652,8 +670,6 @@ async function updatePublishedSiteNotice(user, noticeId) {
   const config = getConfig();
   if (config.error === "bot_token_missing") throw Object.assign(new Error("Discord bot is not connected."), { status: 503 });
   if (config.error) throw Object.assign(new Error("Notification storage is not configured."), { status: 503 });
-  const channelId = getSiteNoticeChannelId();
-  if (!/^\d{17,20}$/.test(channelId)) throw Object.assign(new Error("روم التعميم غير مضبوطة."), { status: 503 });
   if (!await isActiveStaffForNotifications(config, user)) throw Object.assign(new Error("حساب الإدارة غير نشط أو تعذّر التحقق منه."), { status: 403 });
 
   const { notice, batches } = await readSavedSiteNoticeContext(config, noticeId);
@@ -668,6 +684,8 @@ async function updatePublishedSiteNotice(user, noticeId) {
   });
   let updatedCount = 0;
   for (const batch of liveBatches) {
+    const channelId = getSiteNoticeBatchChannelId(batch);
+    if (!channelId) throw Object.assign(new Error("تعذّر تحديد الروم التي نُشر فيها هذا التعميم."), { status: 503 });
     try {
       await discordRequest(config, "/channels/" + encodeURIComponent(channelId) + "/messages/" + encodeURIComponent(batch.channel_message_id), {
         method: "PATCH",
@@ -689,26 +707,25 @@ async function updatePublishedSiteNotice(user, noticeId) {
       const message = Number(error?.status) === 404
         ? "رسالة منشورة لم تعد موجودة في Discord. تم حفظ النص في الموقع، لكن لم يمكن تحديث كل النسخ المنشورة."
         : Number(error?.status) === 403
-          ? "البوت لا يملك صلاحية تعديل رسائل التعميم في روم 🔴 SWAT • WARNING."
+          ? "البوت لا يملك صلاحية تعديل التعميم في روم إعلانات الموقع التي نُشر فيها."
           : "تم حفظ التعديل في الموقع، لكن تعذّر تحديث كل رسائل Discord. افتح التعميم وعدّل/احفظ مرة أخرى بعد حل الصلاحيات.";
       throw Object.assign(new Error(message), { status: 502, code, updatedCount });
     }
   }
 
   await writeSiteNoticeAudit(config, user, "update", noticeId, normalized.title, {
-    channel_id: channelId,
+    channel_ids: [...new Set(liveBatches.map(batch => getSiteNoticeBatchChannelId(batch)).filter(Boolean))],
     messages_updated: updatedCount,
     message_ids: liveBatches.map(batch => batch.channel_message_id)
   });
-  return { updatedOnPortal: true, updatedOnDiscord: true, updatedCount, channelId, messageId: liveBatches[0]?.channel_message_id || null };
+  const channelIds = [...new Set(liveBatches.map(batch => getSiteNoticeBatchChannelId(batch)).filter(Boolean))];
+  return { updatedOnPortal: true, updatedOnDiscord: true, updatedCount, channelId: channelIds[0] || null, channelIds, messageId: liveBatches[0]?.channel_message_id || null };
 }
 
 async function deleteSiteNoticePublication(user, noticeId) {
   const config = getConfig();
   if (config.error === "bot_token_missing") throw Object.assign(new Error("Discord bot is not connected."), { status: 503 });
   if (config.error) throw Object.assign(new Error("Notification storage is not configured."), { status: 503 });
-  const channelId = getSiteNoticeChannelId();
-  if (!/^\d{17,20}$/.test(channelId)) throw Object.assign(new Error("روم التعميم غير مضبوطة."), { status: 503 });
   if (!await isActiveStaffForNotifications(config, user)) throw Object.assign(new Error("حساب الإدارة غير نشط أو تعذّر التحقق منه."), { status: 403 });
 
   const { notice, batches } = await readSavedSiteNoticeContext(config, noticeId);
@@ -718,6 +735,8 @@ async function deleteSiteNoticePublication(user, noticeId) {
   const liveBatches = batches.filter(siteNoticeBatchIsSent);
   let deletedCount = 0;
   for (const batch of liveBatches) {
+    const channelId = getSiteNoticeBatchChannelId(batch);
+    if (!channelId) throw Object.assign(new Error("تعذّر تحديد الروم التي نُشر فيها هذا التعميم."), { status: 503 });
     try {
       await discordRequest(config, "/channels/" + encodeURIComponent(channelId) + "/messages/" + encodeURIComponent(batch.channel_message_id), {
         method: "DELETE"
@@ -725,7 +744,7 @@ async function deleteSiteNoticePublication(user, noticeId) {
     } catch (error) {
       if (Number(error?.status) !== 404) {
         const message = Number(error?.status) === 403
-          ? "البوت لا يملك صلاحية حذف الرسائل من روم 🔴 SWAT • WARNING."
+          ? "البوت لا يملك صلاحية حذف التعميم من روم إعلانات الموقع التي نُشر فيها."
           : "تعذّر حذف إحدى رسائل Discord؛ لم يتم حذف سجل التعميم من الموقع. يمكنك إعادة المحاولة.";
         throw Object.assign(new Error(message), { status: 502, code: error?.code || error?.status || "discord_delete_failed", deletedCount });
       }
@@ -744,7 +763,7 @@ async function deleteSiteNoticePublication(user, noticeId) {
   }
 
   await writeSiteNoticeAudit(config, user, "delete", noticeId, notice.title, {
-    channel_id: channelId,
+    channel_ids: [...new Set(liveBatches.map(batch => getSiteNoticeBatchChannelId(batch)).filter(Boolean))],
     message_ids: liveBatches.map(batch => batch.channel_message_id),
     discord_deleted_count: deletedCount
   });
@@ -757,9 +776,9 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
     throw Object.assign(new Error("Discord bot is not connected. Add DISCORD_BOT_TOKEN to Vercel."), { status: 503 });
   }
   if (config.error) throw Object.assign(new Error("Notification storage is not configured."), { status: 503 });
-  const channelId = getSiteNoticeChannelId();
+  const channelId = await getSiteNoticeChannelId(config);
   if (!/^\d{17,20}$/.test(channelId)) {
-    throw Object.assign(new Error("روم التعاميم 🔴 SWAT • WARNING غير مضبوطة. راجع DISCORD_SITE_NOTICES_CHANNEL_ID في Vercel."), { status: 503 });
+    throw Object.assign(new Error("لم يتم تحديد روم صالحة لإعلانات الموقع. افتح إعدادات النظام واختر الروم الأساسية أولًا."), { status: 503 });
   }
   if (!await isActiveStaffForNotifications(config, user)) {
     throw Object.assign(new Error("حساب الإدارة غير نشط أو تعذّر التحقق منه."), { status: 403 });
@@ -776,7 +795,7 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
   }
   const settings = new Map((await settingsResponse.json()).map(row => [row.key, row.value]));
   if (settings.get("notificationChannelEnabled") !== true) {
-    throw Object.assign(new Error("النشر في روم 🔴 SWAT • WARNING متوقف من إعدادات الموقع. فعّل السماح بالنشر أولًا."), { status: 409 });
+    throw Object.assign(new Error("النشر في روم إعلانات الموقع متوقف من إعدادات الموقع. فعّل السماح بالنشر أولًا."), { status: 409 });
   }
 
   const stateQuery = new URLSearchParams({ id: "eq.main", select: "data", limit: "1" });
@@ -800,13 +819,14 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
   let batchId = null;
   if (siteNoticeBatchIsSent(batch) && !allowResend) {
     const messageId = String(batch.channel_message_id);
+    const publishedChannelId = getSiteNoticeBatchChannelId(batch) || channelId;
     const guildId = String(process.env.DISCORD_GUILD_ID || "");
     return {
       alreadySent: true,
-      channelId,
+      channelId: publishedChannelId,
       messageId,
       messageUrl: /^\d{17,20}$/.test(guildId)
-        ? "https://discord.com/channels/" + guildId + "/" + channelId + "/" + messageId
+        ? "https://discord.com/channels/" + guildId + "/" + publishedChannelId + "/" + messageId
         : null
     };
   }
@@ -819,7 +839,7 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Prefer: "return=representation" },
-        body: JSON.stringify({ channel_status: "pending", channel_error_code: null })
+        body: JSON.stringify({ channel_status: "pending", channel_error_code: null, channel_id: channelId })
       }
     );
     if (!claim.ok) {
@@ -840,6 +860,7 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
         actor_discord_id: user.id,
         entity_type: "announcement",
         entity_id: noticeId,
+        channel_id: channelId,
         total_recipients: 0
       })
     });
@@ -848,7 +869,8 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
       if (create.status === 409 || create.status === 23505) {
         batch = await readSiteNoticeBatch(config, noticeId);
         if (siteNoticeBatchIsSent(batch)) {
-          return { alreadySent: true, channelId, messageId: batch.channel_message_id || null };
+          const publishedChannelId = getSiteNoticeBatchChannelId(batch) || channelId;
+          return { alreadySent: true, channelId: publishedChannelId, messageId: batch.channel_message_id || null };
         }
         throw Object.assign(new Error(batch?.channel_status === "pending"
           ? "يوجد طلب نشر لهذا التعميم قيد التنفيذ بالفعل."
@@ -880,12 +902,12 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
     await supabaseRequest(config, "discord_notification_batches?id=eq." + encodeURIComponent(batchId), {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ channel_status: "failed", channel_error_code: code })
+      body: JSON.stringify({ channel_status: "failed", channel_error_code: code, channel_id: channelId })
     }).catch(() => null);
     const message = Number(error?.status) === 403
-      ? "البوت لا يملك صلاحية إرسال الرسائل أو التضمينات في روم 🔴 SWAT • WARNING."
+      ? "البوت لا يملك صلاحية إرسال الرسائل أو التضمينات في روم إعلانات الموقع المحددة من إعدادات النظام."
       : Number(error?.status) === 404
-        ? "لم يتم العثور على روم 🔴 SWAT • WARNING أو أن البوت لا يستطيع الوصول إليها."
+        ? "لم يتم العثور على روم إعلانات الموقع المحددة أو أن البوت لا يستطيع الوصول إليها."
         : Number(error?.status) === 429
           ? "Discord فرض حدًا مؤقتًا للإرسال. حاول مرة أخرى بعد انتهاء المهلة."
           : "تعذّر نشر التعميم في Discord. رمز الخطأ: " + code;
@@ -896,7 +918,7 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
   const savedBatch = await supabaseRequest(config, "discord_notification_batches?id=eq." + encodeURIComponent(batchId), {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Prefer: "return=representation" },
-    body: JSON.stringify({ channel_status: "sent", channel_message_id: messageId, channel_error_code: null })
+    body: JSON.stringify({ channel_status: "sent", channel_message_id: messageId, channel_error_code: null, channel_id: channelId })
   });
   if (!savedBatch.ok) {
     console.error("Site notice sent but publication ledger update failed:", savedBatch.status, (await savedBatch.text()).slice(0, 200));
@@ -911,7 +933,7 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
     entity_id: noticeId,
     details: {
       type: "نشر تعميم رسمي على Discord",
-      detail: "نشر " + actor + " التعميم «" + normalized.title.slice(0, 180) + "» في روم 🔴 SWAT • WARNING.",
+      detail: "نشر " + actor + " التعميم «" + normalized.title.slice(0, 180) + "» في روم إعلانات الموقع المحددة من إعدادات النظام.",
       channel_id: channelId,
       channel_message_id: messageId
     }
