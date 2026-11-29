@@ -100,6 +100,7 @@ test("warning DMs respect member opt-out while announcements and expiry remain a
   assert.match(api, /p_dm_message_id:dmResult\?\.messageId\|\|null/);
   assert.match(api, /restoreMemberRoles/);
   assert.match(api, /CRON_SECRET/);
+  assert.match(api, /process\.env\.CRON_SECRET\s*\|\|\s*process\.env\.ANNOUNCEMENT_SYNC_SECRET/);
   assert.match(api, /processExpiredWarningRoles/);
   assert.match(api, /searchParams\.get\("task"\) === "expire"/);
   assert.match(api, /DISCORD_WARNING_ROLE_1_ID/);
