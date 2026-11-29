@@ -478,9 +478,9 @@ test("automatic attendance discipline reuses the existing warning ladder at 7, 1
   const guardMigration = await readFile(new URL("../supabase/migrations/20261110180500_guard_attendance_discipline_until_production.sql", import.meta.url), "utf8");
   assert.match(guardMigration, /enabled boolean NOT NULL DEFAULT false/);
   assert.match(guardMigration, /'status','disabled'/);
-  assert.match(api, /next_allowed_at_ms/);
-  assert.match(api, /Date\.now\(\) >= member\.next_allowed_at_ms/);
-  assert.match(api, /Date\.now\(\) - lastActionMs < 7 \* 86400000/);
+  assert.match(api, /next_allowed_at_ordinal/);
+  assert.match(api, /member\.today_ordinal >= member\.next_allowed_at_ordinal/);
+  assert.match(api, /todayDateOrdinal - lastActionDateOrdinal < 7/);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.claim_swat_attendance_discipline/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.claim_swat_attendance_discipline[\s\S]*TO service_role/);
 });
@@ -742,7 +742,8 @@ test("disciplinary card renderer converts saved WebP templates to PNG and layers
   const svgBuilder = renderer.slice(renderer.indexOf("function buildCardSvg"), renderer.indexOf("async function loadSettings"));
   assert.ok(svgBuilder.indexOf("toBase64(template.bytes)") < svgBuilder.indexOf("avatarMarkup +"));
   const attendance = api.slice(api.indexOf("async function applyAutomaticAttendanceAction"), api.indexOf("async function processAttendanceAdminNotifications"));
-  assert.ok(attendance.includes("const cardImageBytes=await renderDisciplinaryCard(cfg,targetProfile,cardType)"));
+  assert.ok(attendance.includes("renderDisciplinaryCard(cfg,targetProfile,cardType)"));
+  assert.ok(attendance.includes("manualOverride?.cardImageBytes||await renderDisciplinaryCard"));
   assert.ok(!attendance.includes("cardImageBytes=null"));
 });
 
@@ -795,27 +796,29 @@ test("attendance warning buttons use the shared member-photo composer and send t
 });
 
 
-test("voice-missing notices wait 24 full hours after the fingerprint and voice joins match across midnight", async () => {
+test("voice-missing notices expire at the next Riyadh midnight and voice joins match the same attendance date", async () => {
   const api = await readFile(new URL("../api/warnings.js", import.meta.url), "utf8");
   const bot = await readFile(new URL("../bot/index.mjs", import.meta.url), "utf8");
-  const sql = await readFile(new URL("../supabase/migrations/20261128231248_voice_attendance_24_hour_window.sql", import.meta.url), "utf8");
-  const queryStart = api.indexOf("const voiceCutoff");
+  const sql = await readFile(new URL("../supabase/migrations/20261129040000_swat_attendance_riyadh_midnight_and_cycle_reset.sql", import.meta.url), "utf8");
+  const queryStart = api.indexOf("const todayAttendanceDate");
   const queryEnd = api.indexOf("const voiceResponse", queryStart);
   const query = api.slice(queryStart, queryEnd);
-  assert.match(query, /Date\.now\(\) - 24 \* 60 \* 60 \* 1000/);
-  assert.match(query, /first_seen_at: "lte\." \+ voiceCutoff/);
-  assert.doesNotMatch(query, /attendance_date: "lt\."/);
-  assert.match(api, /خلال 24 ساعة كاملة من وقت البصمة/);
+  assert.match(query, /attendance_date: "lt\." \+ todayAttendanceDate/);
+  assert.match(query, /voice_verification_status: "eq.pending"/);
+  assert.match(query, /voice_check_status: "eq.pending"/);
+  assert.doesNotMatch(query, /first_seen_at: "lte\."/);
+  assert.match(api, /قبل بداية يوم جديد بتوقيت الرياض/);
+  assert.match(api, /انتهى اليوم بتوقيت الرياض دون دخول روم صوتية؛ البصمة ملغاة/);
   const voiceStart = bot.indexOf("async function handleVoiceStateUpdate");
   const voiceEnd = bot.indexOf("async function handleLeaveRequestButton", voiceStart);
   const voiceHandler = bot.slice(voiceStart, voiceEnd);
   assert.match(voiceHandler, /recordAttendanceVoiceJoinEvent/);
   assert.match(voiceHandler, /const joinedAt = new Date\(\)/);
-  assert.doesNotMatch(voiceHandler, /guild\.afkChannelId/);
   assert.doesNotMatch(voiceHandler, /member\.roles\.cache\.has/);
-  assert.match(sql, /NEW\.joined_at <= first_seen_at \+ interval '24 hours'/);
-  assert.match(sql, /joined_at <= NEW\.first_seen_at \+ interval '24 hours'/);
-  assert.doesNotMatch(sql, /attendance_date = NEW\.attendance_date/);
+  assert.match(sql, /attendance_date = NEW\.attendance_date/);
+  assert.match(sql, /joined_at < \(\(NEW\.attendance_date \+ 1\)::timestamp AT TIME ZONE 'Asia\/Riyadh'\)/);
+  assert.match(sql, /joined_at >= NEW\.first_seen_at/);
+  assert.doesNotMatch(sql, /interval '24 hours'/);
 });
 
 test("warning card renderer paints the saved template before the member photo so the photo remains visible", async () => {
