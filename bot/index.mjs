@@ -51,6 +51,7 @@ const client = new Client({
 let leaseHealthy = false;
 let manager;
 let swatRoleIds = new Set();
+const swatMembershipSyncInFlight = new Set();
 let stopPollTimer = null;
 let controlSettingsTimer = null;
 let leaseSupervisor = null;
@@ -141,6 +142,78 @@ function hasCurrentSwatRole(interaction, profile) {
   if (swatRoleIds.size) return [...swatRoleIds].some(id => current.has(id));
   const saved = Array.isArray(profile?.discord_roles) ? profile.discord_roles.map(String) : [];
   return saved.some(id => current.has(id));
+}
+
+async function syncSwatMemberRole(member, { grantIfMissing = false } = {}) {
+  const userId = String(member?.user?.id || member?.id || "");
+  if (!/^\d{15,22}$/.test(userId) || member?.user?.bot === true ||
+      String(member?.guild?.id || member?.guildId || "") !== config.guildId) return;
+  if (!/^\d{15,22}$/.test(config.swatRoleId)) {
+    safeLog("error", "swat_access_role_not_configured", { userId });
+    return;
+  }
+  if (swatMembershipSyncInFlight.has(userId)) return;
+  swatMembershipSyncInFlight.add(userId);
+  try {
+    const existing = await repository.getStaffProfileState(userId);
+    if (existing?.is_banned) {
+      if (member.roles?.cache?.has(config.swatRoleId)) {
+        await member.roles.remove(config.swatRoleId, "Portal access is disabled for this banned account.");
+      }
+      safeLog("warn", "swat_access_role_blocked_for_banned_member", { userId });
+      return;
+    }
+
+    let liveMember = member;
+    if (!member.roles?.cache?.has(config.swatRoleId)) {
+      if (!grantIfMissing) return;
+      liveMember = await member.roles.add(
+        config.swatRoleId,
+        "Automatic S.W.A.T. portal access role for a new server member."
+      );
+    }
+
+    const result = await repository.syncSwatStaffProfile(liveMember, config.swatRoleId);
+    if (result.skipped === "banned") {
+      if (liveMember.roles?.cache?.has(config.swatRoleId)) {
+        await liveMember.roles.remove(config.swatRoleId, "Portal access is disabled for this banned account.");
+      }
+      safeLog("warn", "swat_access_role_blocked_for_banned_member", { userId });
+      return;
+    }
+    safeLog("info", "swat_member_profile_synced", {
+      userId,
+      created: Boolean(result.created),
+      registrationSource: result.profile?.registration_source || null
+    });
+  } catch (error) {
+    safeLog("warn", "swat_member_role_sync_failed", {
+      userId,
+      status: error?.status || null,
+      operation: error?.operation || null,
+      code: error?.code || error?.message || "unknown"
+    });
+  } finally {
+    swatMembershipSyncInFlight.delete(userId);
+  }
+}
+
+async function deactivateSwatMemberRole(member) {
+  const userId = String(member?.user?.id || member?.id || "");
+  if (!/^\d{15,22}$/.test(userId) || member?.user?.bot === true) return;
+  try {
+    const result = await repository.deactivateStaffProfileAfterSwatRoleRemoval(member);
+    if (result.updated) {
+      safeLog("info", "swat_member_profile_deactivated_after_role_removal", { userId });
+    }
+  } catch (error) {
+    safeLog("warn", "swat_member_profile_deactivation_failed", {
+      userId,
+      status: error?.status || null,
+      operation: error?.operation || null,
+      code: error?.code || error?.message || "unknown"
+    });
+  }
 }
 
 function buildLeaveRequestModal() {
@@ -717,6 +790,15 @@ client.on(Events.GuildMemberAdd, member => {
   if (!leaseHealthy || stopping) return;
   void guildLogs.memberJoined(member);
   void welcomeAutomation.memberJoined(member);
+  void syncSwatMemberRole(member, { grantIfMissing: true });
+});
+client.on(Events.GuildMemberUpdate, (oldMember, newMember) => {
+  if (!leaseHealthy || stopping || newMember.guild?.id !== config.guildId) return;
+  const hadSwatRole = Boolean(oldMember.roles?.cache?.has(config.swatRoleId));
+  const hasSwatRole = Boolean(newMember.roles?.cache?.has(config.swatRoleId));
+  if (hadSwatRole === hasSwatRole) return;
+  if (hasSwatRole) void syncSwatMemberRole(newMember);
+  else void deactivateSwatMemberRole(newMember);
 });
 client.on(Events.GuildMemberRemove, member => {
   if (!leaseHealthy || stopping) return;
