@@ -551,7 +551,8 @@ async function loadGuildRoleData(cfg) {
   return { roles, byId, botTop };
 }
 function cronAuthorized(req) {
-  const expected = process.env.CRON_SECRET;
+  // The existing Supabase scheduler shares ANNOUNCEMENT_SYNC_SECRET; prefer a dedicated CRON_SECRET when configured.
+  const expected = process.env.CRON_SECRET || process.env.ANNOUNCEMENT_SYNC_SECRET;
   const header = String(req.headers.authorization || "");
   if (!expected || !header.startsWith("Bearer ")) return false;
   const supplied = header.slice(7);
