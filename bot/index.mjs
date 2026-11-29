@@ -832,6 +832,7 @@ client.on(Events.GuildMemberRemove, member => {
   if (!leaseHealthy || stopping) return;
   void guildLogs.memberLeft(member);
   void welcomeAutomation.memberLeft(member);
+  void deactivateSwatMemberRole(member);
 });
 client.on(Events.GuildAuditLogEntryCreate, (entry, guild) => {
   if (!leaseHealthy || stopping) return;
