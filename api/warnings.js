@@ -286,9 +286,13 @@ function dateOrdinal(value) {
   if (!match) return null;
   return Math.floor(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / 86400000);
 }
+function riyadhMidnightIso(dateKey) {
+  return new Date(String(dateKey).slice(0, 10) + "T00:00:00+03:00").toISOString();
+}
 async function attendanceRows(cfg, offset, discordUserIds = null) {
   const query = new URLSearchParams({
-    select: "discord_user_id,attendance_date,first_seen_at",
+    select: "discord_user_id,attendance_date,first_seen_at,voice_verification_status",
+    voice_verification_status: "neq.notified",
     order: "attendance_date.desc,first_seen_at.desc",
     limit: "1000",
     offset: String(offset)
@@ -344,8 +348,8 @@ async function listAttendanceDashboard(cfg) {
     db(cfg, "staff_profiles?" + staffQuery.toString()),
     db(cfg, "disciplinary_subjects?" + subjectQuery.toString()),
     db(cfg, "attendance_sync_state?" + attendanceStateQuery.toString()),
-    db(cfg, "attendance_exemptions?select=discord_user_id,enabled,reason,updated_at&limit=1000"),
-    db(cfg, "attendance_leave_requests?status=eq.approved&select=discord_user_id,start_date,end_date,cutoff_date&order=end_date.desc&limit=2000"),
+    db(cfg, "attendance_exemptions?select=discord_user_id,enabled,reason,created_at,updated_at&limit=1000"),
+    db(cfg, "attendance_leave_requests?status=eq.approved&select=discord_user_id,start_date,end_date,cutoff_date,created_at&order=end_date.desc&limit=2000"),
     db(cfg, "disciplinary_actions?" + manualOverrideQuery.toString())
   ]);
   if (!staffResponse.ok || !subjectResponse.ok || !stateResponse.ok ||
@@ -400,7 +404,12 @@ async function listAttendanceDashboard(cfg) {
   const today = riyadhDateKey(now), todayOrdinal = dateOrdinal(today), weekStartOrdinal = todayOrdinal - 6;
   const members = visible.map(({profile,subject,is_swat_member}) => {
     const id = String(profile.discord_user_id);
-    const stamps = recordsByMember.get(id) || [];
+    const cycleStartedAtMs = Date.parse(profile.attendance_restarted_at || "");
+    const stamps = (recordsByMember.get(id) || []).filter(stamp => {
+      if (stamp.voice_verification_status === "notified") return false;
+      const stampMs = Date.parse(stamp.first_seen_at || "");
+      return !(Number.isFinite(cycleStartedAtMs) && Number.isFinite(stampMs) && stampMs < cycleStartedAtMs);
+    });
     const unique = new Map();
     for (const stamp of stamps) {
       const date = String(stamp.attendance_date || "").slice(0,10);
@@ -413,16 +422,32 @@ async function listAttendanceDashboard(cfg) {
     const systemMs = Date.parse(attendanceStartedAt);
     const lastAttendanceMs = last ? Date.parse(last.first_seen_at || "") : NaN;
     const registrationBaselineMs = Math.max(
-      Number.isFinite(registeredMs)?registeredMs:nowMs,
-      Number.isFinite(systemMs)?systemMs:nowMs
+      Number.isFinite(registeredMs) ? registeredMs : nowMs,
+      Number.isFinite(systemMs) ? systemMs : nowMs
     );
-    const originalBaselineMs = Math.max(
-      registrationBaselineMs,
-      Number.isFinite(lastAttendanceMs)?lastAttendanceMs:-Infinity
-    );
-    const exemption = exemptionById.get(id) || null;
+    const registrationBaselineDate = riyadhDateKey(new Date(registrationBaselineMs));
+    const registrationBaselineOrdinal = dateOrdinal(registrationBaselineDate);
+    const lastAttendanceOrdinal = dateOrdinal(lastDate);
+    let baselineDate = lastDate && lastAttendanceOrdinal !== null &&
+      (registrationBaselineOrdinal === null || lastAttendanceOrdinal >= registrationBaselineOrdinal)
+      ? lastDate
+      : registrationBaselineDate;
+    let baselineSource = baselineDate === lastDate && lastDate
+      ? "last_attendance"
+      : profile.attendance_restarted_at
+        ? "staff_reactivation"
+        : registeredMs > systemMs ? "member_registration" : "system_activation";
+    const rawExemption = exemptionById.get(id) || null;
+    const exemption = rawExemption && (
+      !Number.isFinite(cycleStartedAtMs) ||
+      Date.parse(rawExemption.updated_at || rawExemption.created_at || "") >= cycleStartedAtMs
+    ) ? rawExemption : null;
     const isAttendanceExempt = exemption?.enabled === true;
-    const leaveRows = leavesById.get(id) || [];
+    const leaveRows = (leavesById.get(id) || []).filter(leave => (
+      !Number.isFinite(cycleStartedAtMs) ||
+      !Number.isFinite(Date.parse(leave.created_at || "")) ||
+      Date.parse(leave.created_at) >= cycleStartedAtMs
+    ));
     const currentLeave = leaveRows.find(leave => {
       const start = String(leave.start_date || "");
       const cutoff = String(leave.cutoff_date || "");
@@ -448,45 +473,52 @@ async function listAttendanceDashboard(cfg) {
       })
       .filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today);
     const latestLeaveEnd = leaveEndDates.length ? leaveEndDates.sort().at(-1) : null;
-    let baselineMs = Number.isFinite(originalBaselineMs) ? originalBaselineMs : nowMs;
-    let baselineSource = Number.isFinite(lastAttendanceMs) && lastAttendanceMs >= registrationBaselineMs
-      ? "last_attendance"
-      : profile.attendance_restarted_at
-        ? "staff_reactivation"
-        : registeredMs > systemMs ? "member_registration" : "system_activation";
+    let baselineOrdinal = dateOrdinal(baselineDate);
     if (latestLeaveEnd) {
-      const leaveEndMs = Date.parse(latestLeaveEnd + "T20:59:59.999Z");
-      if (Number.isFinite(leaveEndMs) && leaveEndMs >= baselineMs) {
-        baselineMs = leaveEndMs;
+      const leaveEndOrdinal = dateOrdinal(latestLeaveEnd);
+      if (leaveEndOrdinal !== null && (baselineOrdinal === null || leaveEndOrdinal >= baselineOrdinal)) {
+        baselineDate = latestLeaveEnd;
+        baselineOrdinal = leaveEndOrdinal;
         baselineSource = "approved_leave_end";
       }
     }
     if (exemption && exemption.enabled === false) {
-      const exemptionEndedMs = Date.parse(exemption.updated_at || "");
-      if (Number.isFinite(exemptionEndedMs) && exemptionEndedMs >= baselineMs) {
-        baselineMs = exemptionEndedMs;
+      const exemptionEndedDate = riyadhDateKey(new Date(exemption.updated_at || exemption.created_at || now.toISOString()));
+      const exemptionEndedOrdinal = dateOrdinal(exemptionEndedDate);
+      if (exemptionEndedOrdinal !== null && (baselineOrdinal === null || exemptionEndedOrdinal >= baselineOrdinal)) {
+        baselineDate = exemptionEndedDate;
+        baselineOrdinal = exemptionEndedOrdinal;
         baselineSource = "exemption_ended";
       }
     }
     const isOnApprovedLeave = Boolean(currentLeave);
-    if (isAttendanceExempt || isOnApprovedLeave) baselineMs = nowMs;
-    const safeBaselineMs = Number.isFinite(baselineMs) ? Math.min(baselineMs,nowMs) : nowMs;
+    if (isAttendanceExempt || isOnApprovedLeave) {
+      baselineDate = today;
+      baselineOrdinal = todayOrdinal;
+    }
+    if (baselineOrdinal === null) {
+      baselineDate = today;
+      baselineOrdinal = todayOrdinal;
+    }
+    const baselineMs = Date.parse(riyadhMidnightIso(baselineDate));
     const daysSinceLast = (isAttendanceExempt || isOnApprovedLeave)
       ? 0
-      : Math.max(0,Math.floor((nowMs-safeBaselineMs)/86400000));
+      : Math.max(0, todayOrdinal - baselineOrdinal);
     let displayDaysSinceLast = daysSinceLast;
     const manualOverride = manualOverrideById.get(id);
     const overrideAtMs = Date.parse(manualOverride?.completed_at || "");
+    const overrideDate = Number.isFinite(overrideAtMs) ? riyadhDateKey(new Date(overrideAtMs)) : null;
+    const daysSinceOverrideDate = overrideDate ? dateOrdinal(overrideDate) : null;
     if (!isAttendanceExempt && !isOnApprovedLeave && Number.isFinite(overrideAtMs) &&
         overrideAtMs >= baselineMs &&
         (!Number.isFinite(lastAttendanceMs) || lastAttendanceMs <= overrideAtMs)) {
       const stageDays = Math.max(7, Math.min(21, Number(manualOverride.warning_level || 1) * 7));
-      const daysSinceOverride = stageDays + Math.floor(Math.max(0, nowMs - overrideAtMs) / 86400000);
+      const daysSinceOverride = stageDays + Math.max(0, todayOrdinal - (daysSinceOverrideDate ?? todayOrdinal));
       displayDaysSinceLast = Math.max(daysSinceLast, daysSinceOverride);
     }
     const absenceStartedAt = (isAttendanceExempt || isOnApprovedLeave)
       ? null
-      : new Date(safeBaselineMs).toISOString();
+      : riyadhMidnightIso(baselineDate);
     const absenceBaseline = isAttendanceExempt ? "exempt"
       : isOnApprovedLeave ? "approved_leave"
       : baselineSource;
@@ -495,7 +527,7 @@ async function listAttendanceDashboard(cfg) {
     for(const [date] of daily){const ordinal=dateOrdinal(date);if(ordinal===null)continue;if(previousOrdinal===null)streak=1;else if(previousOrdinal-ordinal===1)streak++;else break;previousOrdinal=ordinal;}
     return {
       discord_user_id:id,display_name:profile.display_name||profile.username||"Discord member",username:profile.username||"",
-      avatar_url:profile.avatar_url||null,registered_at:profile.created_at||null,is_swat_member,is_dismissed:subject?.status==="dismissed",
+      avatar_url:profile.avatar_url||null,registered_at:profile.created_at||null,attendance_restarted_at:profile.attendance_restarted_at||null,is_swat_member,is_dismissed:subject?.status==="dismissed",
       is_attendance_exempt:isAttendanceExempt,attendance_exemption_reason:exemption?.reason||null,
       is_on_approved_leave:isOnApprovedLeave,approved_leave_end_date:currentLeaveEnd,
       today_present:lastDate===today,has_ever_attended:Boolean(last),last_attendance_at:last?.first_seen_at||null,
@@ -565,18 +597,38 @@ async function loadGuildRoleData(cfg) {
   return { roles, byId, botTop };
 }
 function cronAuthorized(req) {
-  const expected = process.env.CRON_SECRET;
   const header = String(req.headers.authorization || "");
-  if (!expected || !header.startsWith("Bearer ")) return false;
-  const supplied = header.slice(7);
-  const a = Buffer.from(expected), b = Buffer.from(supplied);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (!header.startsWith("Bearer ")) return false;
+  const supplied = Buffer.from(header.slice(7));
+  const expectedSecrets = [process.env.CRON_SECRET, process.env.ANNOUNCEMENT_SYNC_SECRET]
+    .filter(value => typeof value === "string" && value.length > 0)
+    .map(value => Buffer.from(value));
+  return expectedSecrets.some(expected =>
+    expected.length === supplied.length &&
+    expected.length > 0 &&
+    crypto.timingSafeEqual(expected, supplied)
+  );
 }
 async function latestAttendanceForMember(cfg, discordUserId) {
-  const q=new URLSearchParams({discord_user_id:"eq."+String(discordUserId),select:"attendance_date,first_seen_at",order:"attendance_date.desc,first_seen_at.desc",limit:"1"});
-  const r=await db(cfg,"attendance_records?"+q.toString());
-  if(!r.ok)throw new Error("تعذّر التحقق من آخر بصمة للعضو.");
-  return (await r.json())[0]||null;
+  const profileQuery = new URLSearchParams({
+    discord_user_id: "eq." + String(discordUserId),
+    select: "attendance_restarted_at",
+    limit: "1"
+  });
+  const profileResponse = await db(cfg, "staff_profiles?" + profileQuery.toString());
+  if (!profileResponse.ok) throw new Error("تعذّر تحميل بداية دورة العضو الحالية.");
+  const profile = (await profileResponse.json())[0] || null;
+  const q = new URLSearchParams({
+    discord_user_id: "eq." + String(discordUserId),
+    voice_verification_status: "neq.notified",
+    select: "attendance_date,first_seen_at,voice_verification_status",
+    order: "attendance_date.desc,first_seen_at.desc",
+    limit: "1"
+  });
+  if (profile?.attendance_restarted_at) q.set("first_seen_at", "gte." + profile.attendance_restarted_at);
+  const r = await db(cfg, "attendance_records?" + q.toString());
+  if (!r.ok) throw new Error("تعذّر التحقق من آخر بصمة للعضو.");
+  return (await r.json())[0] || null;
 }
 async function currentDisciplinaryState(cfg, discordUserId) {
   const q=new URLSearchParams({discord_user_id:"eq."+String(discordUserId),select:"discord_user_id,warning_level,status,last_reason,last_action_at,warning_expires_at",limit:"1"});
@@ -584,11 +636,21 @@ async function currentDisciplinaryState(cfg, discordUserId) {
   if(!r.ok)throw new Error("تعذّر تحميل حالة التحذيرات الحالية.");
   return (await r.json())[0]||{warning_level:0,status:"clear"};
 }
-function elapsedAbsenceDays(lastAttendance, profileCreatedAt, systemStartedAt, now=new Date()) {
-  const lastMs=lastAttendance?Date.parse(lastAttendance.first_seen_at):NaN;
-  const createdMs=Date.parse(profileCreatedAt||now.toISOString()), startedMs=Date.parse(systemStartedAt||now.toISOString());
-  const baselineMs=Number.isFinite(lastMs)?lastMs:Math.max(Number.isFinite(createdMs)?createdMs:now.getTime(),Number.isFinite(startedMs)?startedMs:now.getTime());
-  return {days:Math.max(0,Math.floor(Math.max(0,now.getTime()-baselineMs)/86400000)),startedAt:new Date(Math.min(baselineMs,now.getTime())).toISOString()};
+function elapsedAbsenceDays(lastAttendance, profileCreatedAt, systemStartedAt, now = new Date()) {
+  const createdMs = Date.parse(profileCreatedAt || now.toISOString());
+  const startedMs = Date.parse(systemStartedAt || now.toISOString());
+  const fallbackMs = Math.max(
+    Number.isFinite(createdMs) ? createdMs : now.getTime(),
+    Number.isFinite(startedMs) ? startedMs : now.getTime()
+  );
+  const baselineDate = lastAttendance?.attendance_date ||
+    riyadhDateKey(new Date(fallbackMs));
+  const todayOrdinal = dateOrdinal(riyadhDateKey(now));
+  const baselineOrdinal = dateOrdinal(baselineDate);
+  const days = baselineOrdinal === null || todayOrdinal === null
+    ? 0
+    : Math.max(0, todayOrdinal - baselineOrdinal);
+  return { days, startedAt: riyadhMidnightIso(baselineDate) };
 }
 async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, absenceDays, absenceStartedAt, manualOverride = null) {
   const actionType=stage===3?"dismissal":"warning", level=stage===3?3:stage;
@@ -721,9 +783,9 @@ async function processAttendanceAdminNotifications(cfg, dashboard) {
     if (result.queued) warningRemindersQueued++;
   }
 
-  const voiceCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const todayAttendanceDate = riyadhDateKey(new Date());
   const voiceQuery = new URLSearchParams({
-    first_seen_at: "lte." + voiceCutoff,
+    attendance_date: "lt." + todayAttendanceDate,
     voice_verification_status: "eq.pending",
     voice_check_status: "eq.pending",
     voice_joined_at: "is.null",
@@ -755,13 +817,13 @@ async function processAttendanceAdminNotifications(cfg, dashboard) {
       discordUserId: row.discord_user_id,
       payload: {
         title: "⚠️ تنبيه حضور — لم يتم رصد دخول صوتي",
-        description: "سجّل العضو بصمته اليومية، لكن لم يُرصد دخوله إلى أي روم صوتية خلال 24 ساعة كاملة من وقت البصمة. لم يتم تسجيل أو حفظ أي صوت.",
+        description: "سجّل العضو بصمته اليومية، لكن لم يُرصد دخوله إلى أي روم صوتية قبل بداية يوم جديد بتوقيت الرياض. اعتُبرت بصمته ملغاة لهذا اليوم، ولم يتم تسجيل أو حفظ أي صوت.",
         color: 0xC94C4C,
         fields: [
           { name: "العضو", value: String(row.display_name || "عضو"), inline: true },
           { name: "تاريخ البصمة", value: String(row.attendance_date), inline: true },
           { name: "وقت البصمة", value: row.first_seen_at ? formatRiyadhDate(row.first_seen_at) : "غير متاح", inline: true },
-          { name: "حالة التحقق", value: "لم يدخل أي روم صوتية خلال 24 ساعة من البصمة", inline: false }
+          { name: "حالة التحقق", value: "انتهى اليوم بتوقيت الرياض دون دخول روم صوتية؛ البصمة ملغاة", inline: false }
         ],
         url: process.env.SITE_URL || "https://swat-redline.vercel.app",
         buttonLabel: "مراجعة سجل الحضور"
@@ -803,14 +865,18 @@ async function processAutomaticAttendanceDiscipline(cfg) {
       const dismissed = member.warning_status === "dismissed";
       const currentLevel = dismissed ? 0 : Number(member.warning_level || 0);
       const lastActionMs = Date.parse(member.warning_updated_at || "");
-      const nextAllowedAtMs = currentLevel > 0 && Number.isFinite(lastActionMs)
-        ? lastActionMs + 7 * 86400000
+      const lastActionDate = Number.isFinite(lastActionMs)
+        ? dateOrdinal(riyadhDateKey(new Date(lastActionMs)))
+        : null;
+      const todayDate = dateOrdinal(riyadhDateKey(new Date()));
+      const nextAllowedAtOrdinal = currentLevel > 0 && lastActionDate !== null
+        ? lastActionDate + 7
         : 0;
-      return { ...member, next_stage: currentLevel + 1, next_allowed_at_ms: nextAllowedAtMs };
+      return { ...member, next_stage: currentLevel + 1, next_allowed_at_ordinal: nextAllowedAtOrdinal, today_ordinal: todayDate };
     })
     .filter(member => member.next_stage >= 1 && member.next_stage <= 3 &&
       Number(member.days_since_last) >= member.next_stage * 7 &&
-      Date.now() >= member.next_allowed_at_ms)
+      member.today_ordinal >= member.next_allowed_at_ordinal)
     .sort((a, b) => Number(b.days_since_last) - Number(a.days_since_last));
 
   if (!candidates.length) {
@@ -880,8 +946,12 @@ async function processAutomaticAttendanceDiscipline(cfg) {
         continue;
       }
       const lastActionMs = Date.parse(freshSubject.last_action_at || "");
-      if (freshLevel > 0 && Number.isFinite(lastActionMs) &&
-          Date.now() - lastActionMs < 7 * 86400000) {
+      const lastActionDateOrdinal = Number.isFinite(lastActionMs)
+        ? dateOrdinal(riyadhDateKey(new Date(lastActionMs)))
+        : null;
+      const todayDateOrdinal = dateOrdinal(riyadhDateKey(new Date()));
+      if (freshLevel > 0 && lastActionDateOrdinal !== null && todayDateOrdinal !== null &&
+          todayDateOrdinal - lastActionDateOrdinal < 7) {
         await rpc(cfg, "complete_swat_attendance_discipline", {
           p_event_key: eventKey, p_success: false, p_error_code: "next_disciplinary_stage_not_due"
         });
@@ -904,6 +974,8 @@ async function processAutomaticAttendanceDiscipline(cfg) {
         select: "id",
         limit: "1"
       });
+      const cycleStart = candidate.attendance_restarted_at || candidate.registered_at;
+      if (cycleStart) liveLeaveQuery.set("created_at", "gte." + cycleStart);
       const liveLeaveResponse = await db(cfg, "attendance_leave_requests?" + liveLeaveQuery.toString());
       if (!liveLeaveResponse.ok) throw new Error("تعذّر التحقق من الإجازة الحالية قبل الإجراء التأديبي.");
       if ((await liveLeaveResponse.json()).length) {
