@@ -286,13 +286,17 @@ function dateOrdinal(value) {
   if (!match) return null;
   return Math.floor(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / 86400000);
 }
+function dateKeyFromOrdinal(value) {
+  if (!Number.isInteger(value)) return null;
+  return new Date(value * 86400000).toISOString().slice(0, 10);
+}
 function riyadhMidnightIso(dateKey) {
   return new Date(String(dateKey).slice(0, 10) + "T00:00:00+03:00").toISOString();
 }
 async function attendanceRows(cfg, offset, discordUserIds = null) {
   const query = new URLSearchParams({
     select: "discord_user_id,attendance_date,first_seen_at,voice_verification_status",
-    voice_verification_status: "neq.notified",
+    or: "(voice_verification_status.is.null,voice_verification_status.neq.notified)",
     order: "attendance_date.desc,first_seen_at.desc",
     limit: "1000",
     offset: String(offset)
@@ -699,7 +703,7 @@ async function latestAttendanceForMember(cfg, discordUserId) {
   const profile = (await profileResponse.json())[0] || null;
   const q = new URLSearchParams({
     discord_user_id: "eq." + String(discordUserId),
-    voice_verification_status: "neq.notified",
+    or: "(voice_verification_status.is.null,voice_verification_status.neq.notified)",
     select: "attendance_date,first_seen_at,voice_verification_status",
     order: "attendance_date.desc,first_seen_at.desc",
     limit: "1"
@@ -832,11 +836,19 @@ async function processAttendanceAdminNotifications(cfg, dashboard) {
     const currentLevel = member.warning_status === "dismissed" ? 0 : Number(member.warning_level || 0);
     const stage = currentLevel + 1;
     if (stage < 1 || stage > 3 || !member.absence_started_at) continue;
+    const absenceStartOrdinal = dateOrdinal(riyadhDateKey(new Date(member.absence_started_at)));
+    const absenceDueDate = absenceStartOrdinal === null
+      ? null
+      : dateKeyFromOrdinal(absenceStartOrdinal + stage * 7);
+    const absenceDueAt = absenceDueDate ? Date.parse(riyadhMidnightIso(absenceDueDate)) : NaN;
     const lastActionMs = Date.parse(member.warning_updated_at || "");
-    const nextAllowedAt = currentLevel > 0 && Number.isFinite(lastActionMs)
-      ? lastActionMs + 7 * 86400000
-      : 0;
-    const absenceDueAt = Date.parse(member.absence_started_at) + stage * 7 * 86400000;
+    const lastActionOrdinal = Number.isFinite(lastActionMs)
+      ? dateOrdinal(riyadhDateKey(new Date(lastActionMs)))
+      : null;
+    const nextAllowedDate = currentLevel > 0 && lastActionOrdinal !== null
+      ? dateKeyFromOrdinal(lastActionOrdinal + 7)
+      : null;
+    const nextAllowedAt = nextAllowedDate ? Date.parse(riyadhMidnightIso(nextAllowedDate)) : 0;
     const dueAtMs = Math.max(absenceDueAt, nextAllowedAt);
     const reminderAtMs = dueAtMs - 86400000;
     const days = Number(member.days_since_last || 0);
