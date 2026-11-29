@@ -795,7 +795,7 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
   }
   const settings = new Map((await settingsResponse.json()).map(row => [row.key, row.value]));
   if (settings.get("notificationChannelEnabled") !== true) {
-    throw Object.assign(new Error("النشر في روم 🔴 SWAT • WARNING متوقف من إعدادات الموقع. فعّل السماح بالنشر أولًا."), { status: 409 });
+    throw Object.assign(new Error("النشر في روم إعلانات الموقع متوقف من إعدادات الموقع. فعّل السماح بالنشر أولًا."), { status: 409 });
   }
 
   const stateQuery = new URLSearchParams({ id: "eq.main", select: "data", limit: "1" });
@@ -933,7 +933,7 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
     entity_id: noticeId,
     details: {
       type: "نشر تعميم رسمي على Discord",
-      detail: "نشر " + actor + " التعميم «" + normalized.title.slice(0, 180) + "» في روم 🔴 SWAT • WARNING.",
+      detail: "نشر " + actor + " التعميم «" + normalized.title.slice(0, 180) + "» في روم إعلانات الموقع المحددة من إعدادات النظام.",
       channel_id: channelId,
       channel_message_id: messageId
     }
