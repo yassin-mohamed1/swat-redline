@@ -2,9 +2,9 @@ name: Portal quality checks
 
 on:
   push:
-    branches: [main, cloudflare-parallel]
+    branches: [main, cloudflare-parallel, audit/attendance-role-cycle-20261129]
   pull_request:
-    branches: [main, cloudflare-parallel]
+    branches: [main, cloudflare-parallel, audit/attendance-role-cycle-20261129]
 
 permissions:
   contents: read
