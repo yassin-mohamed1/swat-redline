@@ -137,6 +137,22 @@ async function loadSwatRoleIds(guild) {
   return new Set([...roles.values()].filter(role => isSwatRoleName(role.name)).map(role => String(role.id)));
 }
 
+async function validateSwatAccessRole(guild) {
+  const [role, botMember] = await Promise.all([
+    guild.roles.fetch(config.swatRoleId),
+    guild.members.fetchMe()
+  ]);
+  if (!role || role.managed) throw new Error("swat_access_role_unavailable_or_managed");
+  if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles) &&
+      !botMember.permissions.has(PermissionFlagsBits.Administrator)) {
+    throw new Error("swat_access_role_manage_roles_permission_missing");
+  }
+  if (role.position >= botMember.roles.highest.position) {
+    throw new Error("swat_access_role_is_not_below_bot_highest_role");
+  }
+  return role;
+}
+
 function hasCurrentSwatRole(interaction, profile) {
   const current = new Set(roleIds(interaction));
   if (swatRoleIds.size) return [...swatRoleIds].some(id => current.has(id));
@@ -689,6 +705,18 @@ client.once(Events.ClientReady, async readyClient => {
     if (!leaseHealthy || stopping) throw new Error("worker_lease_lost_during_startup");
     try {
       swatRoleIds = await loadSwatRoleIds(guild);
+      try {
+        const accessRole = await validateSwatAccessRole(guild);
+        safeLog("info", "swat_access_role_grant_ready", {
+          roleId: accessRole.id,
+          rolePosition: accessRole.position
+        });
+      } catch (roleError) {
+        safeLog("warn", "swat_access_role_grant_unavailable", {
+          roleId: config.swatRoleId,
+          reason: roleError?.message || "unknown"
+        });
+      }
       await ensureLeaveRequestPanel(guild);
       await ensureResignationRequestPanel(guild);
     } catch (leavePanelError) {
