@@ -42,6 +42,7 @@ Keep these values in Cloudflare Worker secrets. Never commit them or expose them
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `ANNOUNCEMENT_SYNC_SECRET`
+- `SWAT_GITHUB_TOKEN` — optional owner-only Code Center token with repository Contents read/write access
 - `SITE_URL` — `https://swat-redline.swat-redline.workers.dev`
 
 The OAuth callback is constructed from `SITE_URL` as `/api/auth/discord`. Register `https://swat-redline.swat-redline.workers.dev/api/auth/discord` in the Discord Developer Portal OAuth2 Redirects list.
@@ -61,7 +62,7 @@ The source validator checks API, library, Worker, and portal inline JavaScript s
 
 ## Deploying to Cloudflare
 
-The root `wrangler.toml` points Wrangler at `cloudflare/worker.js` and keeps `ASSETS` bound to the generated `public/` directory. Static assets are prepared from tracked source files by `scripts/prepare-cloudflare-assets.mjs`.
+The root `wrangler.toml` points Wrangler at `cloudflare/worker.js` and keeps `ASSETS` bound to the generated `public/` directory. Static assets are prepared by `scripts/prepare-cloudflare-assets.mjs`. The unit card template is retrieved from the existing Cloudflare asset URL and validated as PNG; the script deliberately stops instead of substituting the welcome banner if the original file is unavailable.
 
 GitHub Actions workflow `.github/workflows/cloudflare-deploy.yml` deploys from `main` after validation. Add a repository Actions secret named `CLOUDFLARE_API_TOKEN` with Workers Scripts Write / deployment permissions. The account ID is configured in `wrangler.toml`; it is an identifier, not an API secret.
 
