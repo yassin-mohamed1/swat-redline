@@ -505,7 +505,12 @@ async function listAttendanceDashboard(cfg) {
       ? 0
       : Math.max(0, todayOrdinal - baselineOrdinal);
     let displayDaysSinceLast = daysSinceLast;
-    const manualOverride = manualOverrideById.get(id);
+    const rawManualOverride = manualOverrideById.get(id);
+    const rawOverrideAtMs = Date.parse(rawManualOverride?.completed_at || "");
+    const manualOverride = rawManualOverride && (
+      !Number.isFinite(cycleStartedAtMs) ||
+      (Number.isFinite(rawOverrideAtMs) && rawOverrideAtMs >= cycleStartedAtMs)
+    ) ? rawManualOverride : null;
     const overrideAtMs = Date.parse(manualOverride?.completed_at || "");
     const overrideDate = Number.isFinite(overrideAtMs) ? riyadhDateKey(new Date(overrideAtMs)) : null;
     const daysSinceOverrideDate = overrideDate ? dateOrdinal(overrideDate) : null;
@@ -776,7 +781,7 @@ async function processAttendanceAdminNotifications(cfg, dashboard) {
           { name: "آخر بصمة", value: member.last_attendance_at ? formatRiyadhDate(member.last_attendance_at) : "لا توجد بصمة سابقة", inline: true },
           { name: "موعد الاستحقاق المتوقع", value: formatRiyadhDate(dueAt), inline: true }
         ],
-        url: process.env.SITE_URL || "https://swat-redline.vercel.app",
+        url: process.env.SITE_URL || "https://swat-redline.workers.dev",
         buttonLabel: "مراجعة سجل الحضور"
       }
     });
@@ -825,7 +830,7 @@ async function processAttendanceAdminNotifications(cfg, dashboard) {
           { name: "وقت البصمة", value: row.first_seen_at ? formatRiyadhDate(row.first_seen_at) : "غير متاح", inline: true },
           { name: "حالة التحقق", value: "انتهى اليوم بتوقيت الرياض دون دخول روم صوتية؛ البصمة ملغاة", inline: false }
         ],
-        url: process.env.SITE_URL || "https://swat-redline.vercel.app",
+        url: process.env.SITE_URL || "https://swat-redline.workers.dev",
         buttonLabel: "مراجعة سجل الحضور"
       }
     });
