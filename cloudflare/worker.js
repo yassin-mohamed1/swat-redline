@@ -98,6 +98,18 @@ function updateMessageEditorCopy(html) {
   for (const [before, after] of replacements) {
     output = output.replaceAll(before, after);
   }
+  output = output.replaceAll(
+    "const failures=(Array.isArray(dmResult.recipients)?dmResult.recipients:[]).filter(item=>item.status==='failed');",
+    "const failures=(Array.isArray(dmResult.recipients)?dmResult.recipients:[]).filter(item=>item.status==='failed'||item.status==='partial');"
+  );
+  const oldSummary = "    const lines=['نتيجة الرسائل الخاصة: قبل Discord إرسال '+Number(dmResult.sent||0)+' من '+Number(dmResult.total||0)+' رسالة.'];";
+  const newSummary = "    const partialCount=failures.filter(item=>item.status==='partial').length;" + String.fromCharCode(10) +
+    "    const lines=['نتيجة الرسائل الخاصة: اكتمل الإرسال إلى '+Number(dmResult.sent||0)+' من '+Number(dmResult.total||0)+' عضوًا.'];";
+  output = output.replaceAll(oldSummary, newSummary);
+  output = output.replaceAll(
+    "     lines.push('تعذّر إرسال '+failures.length+' رسالة. التفاصيل:');",
+    "     lines.push('تعذّر الإرسال بالكامل أو جزئيًا إلى '+failures.length+' عضوًا، منهم '+partialCount+' وصلتهم أجزاء من الرسالة فقط. التفاصيل:');"
+  );
   return output;
 }
 
