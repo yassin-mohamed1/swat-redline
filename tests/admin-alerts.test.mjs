@@ -53,6 +53,11 @@ test("admin alert routing, voice verification, and one-time channel cleanup are 
   assert.match(bot, /Events\.VoiceStateUpdate/);
   assert.match(bot, /All guild voice channels, including AFK and channel switches, count as an entry event/);
   assert.match(bot, /recordAttendanceVoiceJoinEvent/);
+  assert.match(bot, /client\.on\(Events\.GuildMemberAdd, member/);
+  assert.match(bot, /syncSwatMemberRole\(member, \{ grantIfMissing: true \}\)/);
+  assert.match(bot, /client\.on\(Events\.GuildMemberUpdate/);
+  assert.match(bot, /deactivateSwatMemberRole\(newMember\)/);
+  assert.match(bot, /if \(grantIfMissing && existing\?\.is_active === true\)/);
   assert.match(bot, /admin_alerts_channel_manage_channels_missing/);
   assert.match(bot, /admin_alerts_channel_privacy_verification_failed/);
   assert.match(bot, /channel\.permissionOverwrites\.set/);
