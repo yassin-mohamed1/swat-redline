@@ -652,7 +652,15 @@ async function listData(cfg, includeArchived = false) {
     db(cfg, "disciplinary_actions?select=id,discord_user_id,target_name,action_type,warning_level,reason,details,actor_name,status,role_sync_status,dm_status,dm_channel_id,dm_message_id,channel_status,channel_message_id,warning_expires_at,expired_at,voided_at,void_reason,voided_by_discord_id,voided_by_name,completed_at,created_at&order=created_at.desc&limit=500")
   ]);
   if (!staffResponse.ok || !subjectResponse.ok || !actionResponse.ok) throw new Error("تعذّر تحميل سجلات التحذيرات.");
-  return { members: await staffResponse.json(), subjects: await subjectResponse.json(), actions: await actionResponse.json() };
+  const profiles = await staffResponse.json();
+  const [subjects, actions] = await Promise.all([subjectResponse.json(), actionResponse.json()]);
+  const members = (await mapConcurrent(profiles, 8, async profile => {
+    const discordMember = await getGuildMemberOrNull(cfg, profile.discord_user_id);
+    if (!discordMember || !Array.isArray(discordMember.roles) ||
+        !discordMember.roles.includes(cfg.swatRoleId)) return null;
+    return { ...profile, discord_roles: discordMember.roles, is_swat_member: true };
+  })).filter(Boolean);
+  return { members, subjects, actions };
 }
 async function loadGuildRoleData(cfg) {
   const [roles, botUser] = await Promise.all([
