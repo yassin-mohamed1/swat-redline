@@ -2207,7 +2207,7 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
 <div class="panel" style="margin-bottom:14px">
  <div class="panelbody" style="display:flex;align-items:flex-start;gap:12px">
   <span style="font-size:22px;color:#e04a55">✉</span>
-  <div><b>رسالة واحدة فقط في Discord</b><div class="sub" style="line-height:1.8;margin-top:4px">النصوص القصيرة تظهر داخل بطاقة رسمية أنيقة. النص الطويل يُرفق كملف TXT واحد داخل نفس الرسالة، من غير تقسيمه إلى عدة رسائل. القنوات مرتبة حسب التصنيفات، وتشمل النصية والصوتية والمنتديات والمحادثات النشطة التي يستطيع البوت رؤيتها.</div></div>
+  <div><b>تقسيم تلقائي للرسائل الطويلة</b><div class="sub" style="line-height:1.8;margin-top:4px">النصوص القصيرة تُرسل كرسالة واحدة، والطويلة تُقسّم تلقائيًا إلى أجزاء متتابعة داخل Discord بدل ملف TXT. أول جزء يحتفظ بالصور والمنشنات والأزرار، وبحد أقصى 50 جزءًا لكل إرسال.</div></div>
  </div>
 </div>
 <div class="panel" style="margin-bottom:14px">
@@ -2486,7 +2486,7 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
     <div class="field full"><label for="discordMessageContent">نص الرسالة (اختياري)</label><textarea class="message-editor-input message-editor-textarea" id="discordMessageContent" placeholder="اكتب النص أو اتركه فارغًا..." oninput="updateDiscordMessageCounter()"></textarea>
      <div class="message-editor-counter"><span id="discordMessageCharCount">0 حرف</span><span id="discordMessageByteCount">0 بايت</span></div>
     </div>
-    <div class="field full"><div class="message-editor-help">يمكنك ترك الاسم فارغًا لإرسال الرسالة بدون عنوان. إذا تركت النص فارغًا سيستخدم النظام نص الإشعار الافتراضي. إذا كان النص أطول من حد عرض Discord، فسيُرسل في ملف TXT واحد مرفق مع نفس الرسالة دون تقسيمه إلى عدة رسائل.</div></div>
+    <div class="field full"><div class="message-editor-help">يمكنك ترك الاسم فارغًا لإرسال الرسالة بدون عنوان. إذا تركت النص فارغًا سيستخدم النظام نص الإشعار الافتراضي. إذا تجاوز النص حد Discord، سيقسّمه النظام تلقائيًا إلى رسائل متتابعة داخل القناة أو الخاص، دون تحويله إلى ملف TXT. الحد الآمن 50 جزءًا لكل إرسال.</div></div>
     <div class="field full">
      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
       <label style="margin:0">صور مرفقة (حتى 10 صور)</label>
@@ -6323,16 +6323,17 @@ async function sendSavedDiscordMessage(id,button){
      '10013':'معرّف حساب Discord غير صالح.',
      '429':'Discord فرض حدًا مؤقتًا على الإرسال.'
     };
-    const failures=(Array.isArray(dmResult.recipients)?dmResult.recipients:[]).filter(item=>item.status==='failed');
+    const failures=(Array.isArray(dmResult.recipients)?dmResult.recipients:[]).filter(item=>item.status==='failed'||item.status==='partial');
     const groups=new Map();
     for(const item of failures){
      const code=String(item.error_code||'unknown');
      if(!groups.has(code))groups.set(code,[]);
      groups.get(code).push(String(item.display_name||'عضو').slice(0,60));
     }
-    const lines=['نتيجة الرسائل الخاصة: قبل Discord إرسال '+Number(dmResult.sent||0)+' من '+Number(dmResult.total||0)+' رسالة.'];
+    const partialCount=failures.filter(item=>item.status==='partial').length;
+    const lines=['نتيجة الرسائل الخاصة: اكتمل الإرسال إلى '+Number(dmResult.sent||0)+' من '+Number(dmResult.total||0)+' عضوًا.'];
     if(failures.length){
-     lines.push('تعذّر إرسال '+failures.length+' رسالة. التفاصيل:');
+     lines.push('تعذّر الإرسال بالكامل أو جزئيًا إلى '+failures.length+' عضوًا، منهم '+partialCount+' وصلتهم أجزاء من الرسالة فقط. التفاصيل:');
      for(const [code,names] of groups){
       const shown=names.slice(0,8).join('، ');
       const extra=names.length>8?'، و'+(names.length-8)+' أعضاء آخرين':'';
@@ -7426,13 +7427,13 @@ Object.assign(PORTAL_TRANSLATIONS,{
  "لم تُرسل بعد":"Not sent yet",
  "آخر إرسال: ":"Last sent: ",
  "مرات الإرسال: ":"Times sent: ",
- "رسالة واحدة فقط في Discord":"One Discord Message Only",
- "النصوص القصيرة تظهر داخل بطاقة رسمية أنيقة. النص الطويل يُرفق كملف TXT واحد داخل نفس الرسالة، من غير تقسيمه إلى عدة رسائل. القنوات مرتبة حسب التصنيفات، وتشمل النصية والصوتية والمنتديات والمحادثات النشطة التي يستطيع البوت رؤيتها.":"Short text appears in a polished embed. Long text is attached as one TXT file to the same message, never split into multiple messages. Channels are grouped by category and include text, voice, forum and active thread channels visible to the bot.",
+ "تقسيم تلقائي للرسائل الطويلة":"Automatic Long-Message Splitting",
+ "النصوص القصيرة تُرسل كرسالة واحدة، والطويلة تُقسّم تلقائيًا إلى أجزاء متتابعة داخل Discord بدل ملف TXT. أول جزء يحتفظ بالصور والمنشنات والأزرار، وبحد أقصى 50 جزءًا لكل إرسال.":"Short text appears in a polished embed. Long text is attached as one TXT file to the same message, never split into multiple messages. Channels are grouped by category and include text, voice, forum and active thread channels visible to the bot.",
  "اسم الرسالة *":"Message Name *",
  "نص الرسالة *":"Message Text *",
  "اكتب اسم الرسالة ومحتواها ثم احفظها في سجل الرسائل.":"Enter a message name and content, then save it to the message library.",
  "اكتب الرسالة كاملة هنا...":"Write the complete message here...",
- "لن نضع حدًا للحروف داخل الموقع. إذا كان النص أطول من حد عرض Discord داخل الـEmbed (4096 حرفًا)، سيُرسل في ملف TXT واحد مرفق مع نفس الرسالة. النص لن يُقسم إلى عدة رسائل. حجم المرفق النهائي يظل خاضعًا لحدود رفع الملفات في Discord.":"The website does not impose a character cap. Text longer than Discord's 4,096-character embed description limit is attached as one TXT file to the same message, never split across messages. Discord attachment size limits still apply.",
+ "الموقع لا يفرض حدًا عمليًا صغيرًا للنص. عند تجاوز حد الرسالة في Discord، يُقسّم النص تلقائيًا إلى أجزاء متتابعة، بحد أقصى 50 جزءًا لكل عملية إرسال.":"The website does not impose a character cap. Text longer than Discord's 4,096-character embed description limit is attached as one TXT file to the same message, never split across messages. Discord attachment size limits still apply.",
  "جارٍ رفع النص وحفظه...":"Uploading and saving...",
  "حفظ الرسالة":"Save Message",
  "حفظ التعديلات":"Save Changes",
