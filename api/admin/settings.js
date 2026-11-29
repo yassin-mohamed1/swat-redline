@@ -3,7 +3,8 @@ import { requireSameOrigin } from "../../lib/request-security.js";
 import { forwardAuditEventsToDiscord, forwardAuditToDiscord } from "../../lib/audit-log.js";
 import { isWebsiteAdmin, requireActivePortalStaff } from "../../lib/portal-admin.js";
 import { validateProjectCodePackage, publishProjectCodePackage } from "../../lib/project-code.js";
-import { validateAutomaticNotificationChannelId } from "../../lib/notification-channel-routing.js";
+import { validateAutomaticNotificationChannelId, validateSiteNoticeChannelId } from "../../lib/notification-channel-routing.js";
+import { discordApiRequest } from "../../lib/discord-rest.js";
 
 export const config = { api: { bodyParser: { sizeLimit: "2mb" } } };
 async function appendAdminAuditEvent(user,event) {
@@ -163,6 +164,7 @@ export default async function handler(req, res) {
         "notificationMemberDmEnabled",
         "disciplinaryTargetMentionEnabled",
         "automaticNotificationChannelId",
+        "siteNoticeChannelId",
         "unitCardDesign",
         "resignationTemplateUrl",
         "resignationCardDesign",
@@ -177,12 +179,15 @@ export default async function handler(req, res) {
         if (!canReadAdminSettings && adminOnlySettingKeys.has(row.key)) continue;
         settings[row.key] = row.value;
       }
+      if (canReadAdminSettings && !Object.hasOwn(settings, "siteNoticeChannelId")) {
+        settings.siteNoticeChannelId = String(process.env.DISCORD_SITE_NOTICES_CHANNEL_ID || "").trim();
+      }
       return res.status(200).json({ settings });
     }
     if (req.method !== "PUT") { res.setHeader("Allow", "GET, PUT"); return res.status(405).json({ error: "Method not allowed" }); }
     const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
     if (!body.settings || typeof body.settings !== "object" || Array.isArray(body.settings)) return res.status(400).json({ error: "Settings object required" });
-    const allowed = new Set(["accentColor", "backgroundColor", "textOverrides", "styleOverrides", "siteImages", "notificationRoleMentionDisabled", "notificationChannelEnabled", "notificationMemberDmEnabled", "disciplinaryTargetMentionEnabled", "automaticNotificationChannelId", "customMenuItems", "unitCardDesign", "resignationTemplateUrl", "resignationCardDesign", "dismissalTemplateUrl", "dismissalCardDesign", "warning1TemplateUrl", "warning1CardDesign", "warning2TemplateUrl", "warning2CardDesign"]);
+    const allowed = new Set(["accentColor", "backgroundColor", "textOverrides", "styleOverrides", "siteImages", "notificationRoleMentionDisabled", "notificationChannelEnabled", "notificationMemberDmEnabled", "disciplinaryTargetMentionEnabled", "automaticNotificationChannelId", "siteNoticeChannelId", "customMenuItems", "unitCardDesign", "resignationTemplateUrl", "resignationCardDesign", "dismissalTemplateUrl", "dismissalCardDesign", "warning1TemplateUrl", "warning1CardDesign", "warning2TemplateUrl", "warning2CardDesign"]);
     const rows = [];
     for (const [k, value] of Object.entries(body.settings)) {
       if (!allowed.has(k)) continue;
@@ -192,6 +197,31 @@ export default async function handler(req, res) {
           storedValue = validateAutomaticNotificationChannelId(value);
         } catch (error) {
           return res.status(400).json({ error: error.message || "قناة الإشعارات التلقائية غير صالحة." });
+        }
+      }
+      if (k === "siteNoticeChannelId") {
+        try {
+          storedValue = validateSiteNoticeChannelId(value);
+        } catch (error) {
+          return res.status(400).json({ error: error.message || "روم إعلانات الموقع غير صالحة." });
+        }
+        const botToken = String(process.env.DISCORD_BOT_TOKEN || "");
+        const guildId = String(process.env.DISCORD_GUILD_ID || "");
+        if (!botToken || !/^\d{15,22}$/.test(guildId)) {
+          return res.status(503).json({ error: "تعذّر التحقق من روم إعلانات الموقع لأن اتصال بوت Discord غير مكتمل." });
+        }
+        try {
+          const channel = await discordApiRequest(botToken, "/channels/" + encodeURIComponent(storedValue), {}, { maxRetries: 1, maxRetryWaitMs: 3000 });
+          if (String(channel?.guild_id || "") !== guildId || ![0, 5].includes(Number(channel?.type))) {
+            return res.status(400).json({ error: "اختر روم نصية أو إعلانات من سيرفر S.W.A.T. نفسه." });
+          }
+        } catch (error) {
+          const status = Number(error?.status || 0);
+          return res.status(status === 403 || status === 404 ? 400 : 503).json({
+            error: status === 403 || status === 404
+              ? "البوت لا يستطيع الوصول إلى الروم المحددة. اختر رومًا أخرى."
+              : "تعذّر التحقق من الروم عبر Discord. حاول مرة أخرى."
+          });
         }
       }
       const raw = JSON.stringify(storedValue);
