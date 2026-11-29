@@ -38,8 +38,11 @@ test("candidate preview only lists role-holders missing from the portal and excl
   assert.match(helper, /member\.roles\.map\(String\)\.includes\(roleId\)/);
   assert.match(helper, /member\?\.user\?\.bot !== true/);
   assert.match(helper, /user\.bot === true/);
-  assert.match(helper, /existingProfileIds\(base, key, matchedIds\)/);
-  assert.match(helper, /existing\.has\(candidate\.discord_user_id\)/);
+  assert.match(helper, /async function existingProfilesById\(base, key, ids\)/);
+  assert.match(helper, /existingProfilesById\(base, key, matchedIds\)/);
+  assert.match(helper, /const savedProfile = existing\.get\(candidate\.discord_user_id\)/);
+  assert.match(helper, /savedProfile && \(savedProfile\.is_banned === true \|\| savedProfile\.is_active !== false\)/);
+  assert.match(helper, /requires_reactivation: Boolean\(savedProfile && savedProfile\.is_active === false/);
   assert.match(helper, /candidates,/);
   assert.match(helper, /cycle_complete: cycleComplete/);
   assert.doesNotMatch(helper, /saveNewProfiles\(base, key, matches/);
@@ -53,8 +56,12 @@ test("selected members are revalidated against current Discord role membership b
   assert.match(helper, /id === botId/);
   assert.match(helper, /requestGuildMember\(token, guildId, id\)/);
   assert.match(helper, /member\.roles\.map\(String\)\.includes\(roleId\)/);
-  assert.match(helper, /const existing = await existingProfileIds/);
-  assert.match(helper, /saveNewProfiles\(base, key, toInsert/);
+  assert.match(helper, /const existing = await existingProfilesById\(base, key, eligibleIds\)/);
+  assert.match(helper, /const newMembers = eligible\.filter\(member => !existing\.has\(String\(member\.user\.id\)\)\)/);
+  assert.match(helper, /const formerMembers = eligible\.filter/);
+  assert.match(helper, /const alreadyRegistered = eligible\.filter/);
+  assert.match(helper, /saveNewProfiles\(base, key, newMembers, now\)/);
+  assert.match(helper, /is_active: true/);
   assert.match(helper, /on_conflict: "discord_user_id"/);
   assert.match(helper, /resolution=ignore-duplicates,return=representation/);
   assert.match(api, /requestBody\.action/);

@@ -5,7 +5,13 @@ import { forwardAuditToDiscord } from "../lib/audit-log.js";
 import { isWebsiteAdmin } from "../lib/portal-admin.js";
 import { deliverPendingAdminAlerts, queueAdminAlert } from "../lib/admin-alerts.js";
 
+export const config = { api: { bodyParser: { sizeLimit: "5mb" } } };
+
 const WARNING_LEVELS = [1, 2];
+const RESIGNATION_PRESERVED_ROLE_IDS = Object.freeze([
+  "1561666360717606993",
+  "1569390325364162650"
+]);
 
 function cookies(header = "") {
   const out = {};
@@ -33,7 +39,7 @@ function readSession(req) {
   return { id: user.id, username: user.username, displayName: user.displayName || user.username, isOwner };
 }
 function json(res, status, body) { return res.status(status).json(body); }
-function config() {
+function getConfig() {
   const base = process.env.SUPABASE_URL?.replace(/\/+$/, "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const token = process.env.DISCORD_BOT_TOKEN;
@@ -317,7 +323,7 @@ async function getGuildMemberOrNull(cfg, discordUserId) {
 }
 async function listAttendanceDashboard(cfg) {
   const staffQuery = new URLSearchParams({
-    select: "discord_user_id,display_name,username,avatar_url,is_active,is_banned,created_at",
+    select: "discord_user_id,display_name,username,avatar_url,is_active,is_banned,created_at,attendance_restarted_at",
     is_banned: "eq.false", order: "display_name.asc", limit: "1000"
   });
   const subjectQuery = new URLSearchParams({
@@ -403,11 +409,16 @@ async function listAttendanceDashboard(cfg) {
     const daily = [...unique.entries()].sort((a,b)=>dateOrdinal(b[0])-dateOrdinal(a[0]));
     const last = daily[0]?.[1] || null, first = daily[daily.length-1]?.[1] || null;
     const lastDate = daily[0]?.[0] || null;
-    const registeredMs = Date.parse(profile.created_at || now.toISOString());
+    const registeredMs = Date.parse(profile.attendance_restarted_at || profile.created_at || now.toISOString());
     const systemMs = Date.parse(attendanceStartedAt);
-    const originalBaselineMs = last ? Date.parse(last.first_seen_at) : Math.max(
+    const lastAttendanceMs = last ? Date.parse(last.first_seen_at || "") : NaN;
+    const registrationBaselineMs = Math.max(
       Number.isFinite(registeredMs)?registeredMs:nowMs,
       Number.isFinite(systemMs)?systemMs:nowMs
+    );
+    const originalBaselineMs = Math.max(
+      registrationBaselineMs,
+      Number.isFinite(lastAttendanceMs)?lastAttendanceMs:-Infinity
     );
     const exemption = exemptionById.get(id) || null;
     const isAttendanceExempt = exemption?.enabled === true;
@@ -438,8 +449,11 @@ async function listAttendanceDashboard(cfg) {
       .filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today);
     const latestLeaveEnd = leaveEndDates.length ? leaveEndDates.sort().at(-1) : null;
     let baselineMs = Number.isFinite(originalBaselineMs) ? originalBaselineMs : nowMs;
-    let baselineSource = last ? "last_attendance"
-      : registeredMs > systemMs ? "member_registration" : "system_activation";
+    let baselineSource = Number.isFinite(lastAttendanceMs) && lastAttendanceMs >= registrationBaselineMs
+      ? "last_attendance"
+      : profile.attendance_restarted_at
+        ? "staff_reactivation"
+        : registeredMs > systemMs ? "member_registration" : "system_activation";
     if (latestLeaveEnd) {
       const leaveEndMs = Date.parse(latestLeaveEnd + "T20:59:59.999Z");
       if (Number.isFinite(leaveEndMs) && leaveEndMs >= baselineMs) {
@@ -463,8 +477,8 @@ async function listAttendanceDashboard(cfg) {
     let displayDaysSinceLast = daysSinceLast;
     const manualOverride = manualOverrideById.get(id);
     const overrideAtMs = Date.parse(manualOverride?.completed_at || "");
-    const lastAttendanceMs = last ? Date.parse(last.first_seen_at || "") : NaN;
     if (!isAttendanceExempt && !isOnApprovedLeave && Number.isFinite(overrideAtMs) &&
+        overrideAtMs >= baselineMs &&
         (!Number.isFinite(lastAttendanceMs) || lastAttendanceMs <= overrideAtMs)) {
       const stageDays = Math.max(7, Math.min(21, Number(manualOverride.warning_level || 1) * 7));
       const daysSinceOverride = stageDays + Math.floor(Math.max(0, nowMs - overrideAtMs) / 86400000);
@@ -518,7 +532,7 @@ async function listData(cfg, includeArchived = false) {
     "disciplinary_subjects?select=discord_user_id,display_name,username,avatar_url,warning_level,status,last_reason,last_action_at,warning_expires_at,is_archived,archived_at,archived_by_name,archive_reason,created_at,updated_at&order=updated_at.desc" +
     (includeArchived ? "" : "&is_archived=eq.false");
   const [staffResponse, subjectResponse, actionResponse] = await Promise.all([
-    db(cfg, "staff_profiles?select=discord_user_id,display_name,username,avatar_url,is_active,is_banned&order=display_name.asc"),
+    db(cfg, "staff_profiles?select=discord_user_id,display_name,username,avatar_url,is_active,is_banned&is_active=eq.true&is_banned=eq.false&order=display_name.asc"),
     db(cfg, subjectQuery),
     db(cfg, "disciplinary_actions?select=id,discord_user_id,target_name,action_type,warning_level,reason,details,actor_name,status,role_sync_status,dm_status,dm_channel_id,dm_message_id,channel_status,channel_message_id,warning_expires_at,expired_at,voided_at,void_reason,voided_by_discord_id,voided_by_name,completed_at,created_at&order=created_at.desc&limit=500")
   ]);
@@ -551,7 +565,6 @@ async function loadGuildRoleData(cfg) {
   return { roles, byId, botTop };
 }
 function cronAuthorized(req) {
-  // The existing Supabase scheduler shares ANNOUNCEMENT_SYNC_SECRET; prefer a dedicated CRON_SECRET when configured.
   const expected = process.env.CRON_SECRET || process.env.ANNOUNCEMENT_SYNC_SECRET;
   const header = String(req.headers.authorization || "");
   if (!expected || !header.startsWith("Bearer ")) return false;
@@ -630,7 +643,7 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
     }
   }
   let channelMessage;
-  try{channelMessage=await sendAnnouncement(cfg,announcementEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId);}
+  try{const cardType=actionType==="dismissal"?"dismissal":level===1?"warning1":"warning2";const cardImageBytes=manualOverride?.cardImageBytes||await renderDisciplinaryCard(cfg,targetProfile,cardType);channelMessage=await sendAnnouncement(cfg,announcementEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId,cardImageBytes,cardType);}
   catch(error){
     let rollbackFailed=false;try{await restoreMemberRoles(cfg,discordUserId,roleResult.originalRoles);}catch{rollbackFailed=true;}
     if(dmResult){try{await deleteDirectNotice(cfg,dmResult);}catch{}}
@@ -701,21 +714,21 @@ async function processAttendanceAdminNotifications(cfg, dashboard) {
           { name: "آخر بصمة", value: member.last_attendance_at ? formatRiyadhDate(member.last_attendance_at) : "لا توجد بصمة سابقة", inline: true },
           { name: "موعد الاستحقاق المتوقع", value: formatRiyadhDate(dueAt), inline: true }
         ],
-        url: process.env.SITE_URL || "https://swat-redline.vercel.app",
+        url: process.env.SITE_URL || "https://swat-redline.swat-redline.workers.dev",
         buttonLabel: "مراجعة سجل الحضور"
       }
     });
     if (result.queued) warningRemindersQueued++;
   }
 
-  const today = riyadhDateKey(new Date());
+  const voiceCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const voiceQuery = new URLSearchParams({
-    attendance_date: "lt." + today,
+    first_seen_at: "lte." + voiceCutoff,
     voice_verification_status: "eq.pending",
     voice_check_status: "eq.pending",
     voice_joined_at: "is.null",
     select: "id,discord_user_id,display_name,attendance_date,first_seen_at",
-    order: "attendance_date.asc,first_seen_at.asc",
+    order: "first_seen_at.asc",
     limit: "200"
   });
   const voiceResponse = await db(cfg, "attendance_records?" + voiceQuery.toString());
@@ -742,15 +755,15 @@ async function processAttendanceAdminNotifications(cfg, dashboard) {
       discordUserId: row.discord_user_id,
       payload: {
         title: "⚠️ تنبيه حضور — لم يتم رصد دخول صوتي",
-        description: "سجّل العضو بصمته اليومية، لكن لم يُرصد دخوله إلى أي روم صوتية مؤهلة بعد البصمة وحتى نهاية يوم الحضور. لم يتم تسجيل أو حفظ أي صوت.",
+        description: "سجّل العضو بصمته اليومية، لكن لم يُرصد دخوله إلى أي روم صوتية خلال 24 ساعة كاملة من وقت البصمة. لم يتم تسجيل أو حفظ أي صوت.",
         color: 0xC94C4C,
         fields: [
           { name: "العضو", value: String(row.display_name || "عضو"), inline: true },
           { name: "تاريخ البصمة", value: String(row.attendance_date), inline: true },
           { name: "وقت البصمة", value: row.first_seen_at ? formatRiyadhDate(row.first_seen_at) : "غير متاح", inline: true },
-          { name: "حالة التحقق", value: "لم يدخل رومًا صوتيًا بعد البصمة قبل منتصف الليل", inline: false }
+          { name: "حالة التحقق", value: "لم يدخل أي روم صوتية خلال 24 ساعة من البصمة", inline: false }
         ],
-        url: process.env.SITE_URL || "https://swat-redline.vercel.app",
+        url: process.env.SITE_URL || "https://swat-redline.swat-redline.workers.dev",
         buttonLabel: "مراجعة سجل الحضور"
       }
     });
@@ -1096,6 +1109,64 @@ async function updateMemberRoles(cfg, targetId, level, dismiss) {
     removedRoleCount: originalRoles.filter(id => !current.has(id)).length
   };
 }
+async function prepareResignationRoleRemoval(cfg, targetId) {
+  if (targetId === process.env.DISCORD_OWNER_ID) {
+    throw Object.assign(new Error("لا يمكن اعتماد استقالة مالك السيرفر المحمي."), { status: 403 });
+  }
+  if (!/^\d{15,22}$/.test(String(targetId || ""))) {
+    throw Object.assign(new Error("معرّف Discord للعضو غير صالح؛ لم يتم تغيير أي رتبة."), { status: 400 });
+  }
+
+  const [member, guild] = await Promise.all([
+    discord(cfg, "/guilds/" + cfg.guildId + "/members/" + targetId),
+    loadGuildRoleData(cfg)
+  ]);
+  const preserve = new Set(RESIGNATION_PRESERVED_ROLE_IDS);
+  const missingPreserved = RESIGNATION_PRESERVED_ROLE_IDS.filter(id => !guild.byId.has(id));
+  if (missingPreserved.length) {
+    throw Object.assign(new Error("لم أجد رتبتي Activated وFamily في السيرفر بهذه المعرفات: " + missingPreserved.join(", ") + ". لم يتم اعتماد الاستقالة ولم تتغير الرتب."), { status: 409 });
+  }
+
+  const originalRoles = [...new Set(Array.isArray(member.roles) ? member.roles : [])];
+  const rolesToRemove = originalRoles.filter(id => !preserve.has(id));
+  const blocked = rolesToRemove.map(id => {
+    const role = guild.byId.get(id);
+    return !role || role.managed || role.position >= guild.botTop.position
+      ? { id, name: role?.name || "رتبة غير معروفة", managed: Boolean(role?.managed), position: role?.position ?? null }
+      : null;
+  }).filter(Boolean);
+
+  if (blocked.length) {
+    const details = blocked.map(role => role.name + " (" + role.id + ")").join("، ");
+    throw Object.assign(new Error("تعذّر إزالة كل رتب العضو لأن البوت لا يستطيع إدارة: " + details + ". ارفع رتبة البوت أعلى منها أو أزل الرتب المُدارة يدويًا، ثم أعد اعتماد الاستقالة."), { status: 409 });
+  }
+
+  return {
+    originalRoles,
+    preservedRoles: originalRoles.filter(id => preserve.has(id)),
+    removedRoleCount: rolesToRemove.length
+  };
+}
+
+async function applyResignationRoleRemoval(cfg, targetId, plan) {
+  await discord(cfg, "/guilds/" + cfg.guildId + "/members/" + targetId, {
+    method: "PATCH",
+    body: JSON.stringify({ roles: plan.preservedRoles })
+  });
+  const verified = await discord(cfg, "/guilds/" + cfg.guildId + "/members/" + targetId);
+  const currentRoles = Array.isArray(verified.roles) ? verified.roles : [];
+  const keep = new Set(RESIGNATION_PRESERVED_ROLE_IDS);
+  const unexpected = currentRoles.filter(id => !keep.has(id));
+  if (unexpected.length) {
+    throw Object.assign(new Error("لم يؤكد Discord إزالة كل الرتب. الرتب المتبقية: " + unexpected.join(", ") + ". لم يتم اعتبار عملية إزالة الرتب مكتملة."), { status: 502 });
+  }
+  return {
+    removedRoleCount: plan.originalRoles.filter(id => !keep.has(id)).length,
+    preservedRoleIds: RESIGNATION_PRESERVED_ROLE_IDS,
+    remainingRoleIds: currentRoles
+  };
+}
+
 async function restoreMemberRoles(cfg, targetId, originalRoles) {
   await discord(cfg, "/guilds/" + cfg.guildId + "/members/" + targetId, {
     method: "PATCH", body: JSON.stringify({ roles: originalRoles })
@@ -1149,7 +1220,7 @@ function buildDisciplinaryEmbed(action, level, target, reason, details, actor, a
     { name: "Discord ID", value: target.id, inline: true },
     { name: "الإجراء التأديبي", value: actionLabel, inline: true },
     { name: "سبب الإجراء", value: String(reason).slice(0, 1000), inline: false },
-    ...(details ? [{ name: "تفاصيل إضافية", value: String(details).slice(0, 1000), inline: false }] : []),
+    ...(details ? (dismissed ? Array.from({ length: Math.ceil(String(details).length / 1000) }, (_, index) => ({ name: index === 0 ? "تفاصيل إضافية" : "تفاصيل إضافية (تابع)", value: String(details).slice(index * 1000, (index + 1) * 1000), inline: false })) : [{ name: "تفاصيل إضافية", value: String(details).slice(0, 1000), inline: false }]) : []),
     { name: "صدر بواسطة", value: String(actor).slice(0, 150), inline: true },
     { name: "الرقم المرجعي", value: String(actionId), inline: true }
   ];
@@ -1195,7 +1266,7 @@ function announcementEmbed(action, level, target, reason, details, actor, action
   return buildDisciplinaryEmbed(action, level, target, reason, details, actor, actionId, expiresAt);
 }
 function portalLinkComponents() {
-  const configuredHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.SITE_URL || "swat-redline.vercel.app";
+  const configuredHost = process.env.SITE_URL || "swat-redline.swat-redline.workers.dev";
   const url = /^https?:\/\//i.test(configuredHost) ? configuredHost : "https://" + configuredHost;
   return [{
     type: 1,
@@ -1223,24 +1294,61 @@ async function loadDisciplinaryMentionSettings(cfg) {
     targetMentionEnabled: values.disciplinaryTargetMentionEnabled !== false
   };
 }
-async function sendAnnouncement(cfg, embed, targetId) {
+
+function decodeMessageCardImage(value) {
+  const imageData = String(value || "");
+  const comma = imageData.indexOf(",");
+  const header = comma > 0 ? imageData.slice(0, comma).toLowerCase() : "";
+  const encoded = comma > 0 ? imageData.slice(comma + 1) : "";
+  if (header !== "data:image/png;base64" || !encoded || encoded.length > 4200000 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
+    throw Object.assign(new Error("صورة الرسالة غير صالحة أو أكبر من الحد المسموح."), { status: 413 });
+  }
+  const bytes = Buffer.from(encoded, "base64");
+  if (!bytes.length || bytes.length > 3100000 || bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
+      bytes.readUInt32BE(16) !== 1672 || bytes.readUInt32BE(20) !== 941) {
+    throw Object.assign(new Error("يجب أن تكون صورة الرسالة PNG بالمقاس الصحيح 1672 × 941."), { status: 413 });
+  }
+  return bytes;
+}
+// Backward-compatible name retained for existing FIRED-specific callers/tests.
+function decodeDismissalCardImage(value) { return decodeMessageCardImage(value); }
+
+async function sendAnnouncement(cfg, embed, targetId, cardImageBytes = null, cardType = "dismissal") {
   const mentionSettings = await loadDisciplinaryMentionSettings(cfg);
   const roleMention = mentionSettings.swatRoleMentionEnabled ? "<@&" + cfg.notificationRoleId + ">" : null;
   const memberMention = mentionSettings.targetMentionEnabled ? "<@" + targetId + ">" : null;
   const content = [roleMention, memberMention].filter(Boolean).join(" ");
-  return discord(cfg, "/channels/" + cfg.channelId + "/messages", {
-    method: "POST",
-    body: JSON.stringify({
-      ...(content ? { content } : {}),
-      embeds: [embed],
-      components: portalLinkComponents(),
-      allowed_mentions: {
-        parse: [],
-        roles: mentionSettings.swatRoleMentionEnabled ? [cfg.notificationRoleId] : [],
-        users: mentionSettings.targetMentionEnabled ? [targetId] : []
-      }
-    })
-  });
+  const imageUrl = cardType === "warning1" ? "attachment://redline-warning-1.png"
+    : cardType === "warning2" ? "attachment://redline-warning-2.png"
+    : "attachment://redline-fired.png";
+  const filename = cardType === "warning1" ? "redline-warning-1.png"
+    : cardType === "warning2" ? "redline-warning-2.png"
+    : "redline-fired.png";
+  const messageEmbed = cardImageBytes && cardType === "dismissal"
+    ? { ...embed, thumbnail: undefined, image: { url: "attachment://redline-fired.png" } }
+    : cardImageBytes && cardType === "warning1"
+      ? { ...embed, thumbnail: undefined, image: { url: "attachment://redline-warning-1.png" } }
+      : cardImageBytes && cardType === "warning2"
+        ? { ...embed, thumbnail: undefined, image: { url: "attachment://redline-warning-2.png" } }
+        : embed;
+  const payload = {
+    ...(content ? { content } : {}),
+    embeds: [messageEmbed],
+    components: portalLinkComponents(),
+    allowed_mentions: {
+      parse: [],
+      roles: mentionSettings.swatRoleMentionEnabled ? [cfg.notificationRoleId] : [],
+      users: mentionSettings.targetMentionEnabled ? [targetId] : []
+    }
+  };
+  if (!cardImageBytes) {
+    return discord(cfg, "/channels/" + cfg.channelId + "/messages", { method: "POST", body: JSON.stringify(payload) });
+  }
+  const form = new FormData();
+  form.append("payload_json", JSON.stringify(payload));
+  form.append("files[0]", new Blob([cardImageBytes], { type: "image/png" }), filename);
+  return discord(cfg, "/channels/" + cfg.channelId + "/messages", { method: "POST", body: form });
 }
 async function appendAttendanceAdminAudit(cfg, user, event) {
   const row = await db(cfg, "audit_logs", {
@@ -1285,7 +1393,7 @@ export default async function handler(req, res) {
       return json(res, 405, { error: "طريقة الطلب غير مسموح بها." });
     }
     if (!cronAuthorized(req)) return json(res, 401, { error: "يلزم التحقق من صلاحية مهمة الجدولة." });
-    const cronCfg = config();
+    const cronCfg = getConfig();
     if (cronCfg.error) return json(res, 503, { error: cronCfg.error });
     try {
       const expiry = await processExpiredWarningRoles(cronCfg);
@@ -1305,10 +1413,30 @@ export default async function handler(req, res) {
   if (requestUrl.searchParams.get("attention_alerts") === "1") {
     return attentionAlertsApi(req, res, user);
   }
-  const cfg = config();
+  const cfg = getConfig();
   if (cfg.error) return json(res, 503, { error: cfg.error });
   try {
     const params = new URL(req.url, "https://portal.invalid").searchParams;
+    if (req.method === "GET" && params.get("dismissal_card_member") === "1") {
+      await requireManager(cfg, user);
+      const targetId = String(params.get("discord_user_id") || "");
+      if (!/^\d{15,22}$/.test(targetId)) return json(res, 400, { error: "معرّف Discord غير صالح." });
+      const profileQuery = new URLSearchParams({
+        discord_user_id: "eq." + targetId,
+        is_active: "eq.true",
+        is_banned: "eq.false",
+        select: "discord_user_id",
+        limit: "1"
+      });
+      const profileResponse = await db(cfg, "staff_profiles?" + profileQuery.toString());
+      if (!profileResponse.ok) return json(res, 503, { error: "تعذّر التحقق من نشاط حساب العضو." });
+      if (!(await profileResponse.json()).length) return json(res, 409, { error: "لا يمكن معاينة بطاقة الفصل لحساب غير نشط أو موقوف." });
+      const member = await discord(cfg, "/guilds/" + cfg.guildId + "/members/" + targetId);
+      if (!Array.isArray(member.roles) || !member.roles.includes(cfg.swatRoleId)) {
+        return json(res, 409, { error: "لا يمكن معاينة بطاقة الفصل لعضو لا يحمل رتبة S.W.A.T. الحالية." });
+      }
+      return json(res, 200, { member: { id: targetId, name: discordName(member), avatar_url: discordAvatarUrl(member, cfg.guildId) } });
+    }
     if (req.method === "GET" && params.get("diagnostics") === "1") {
       await requireManager(cfg, user);
       const diagnostics = await warningDiagnostics(cfg, user);
@@ -1324,6 +1452,19 @@ export default async function handler(req, res) {
       });
       const response = await db(cfg, "attendance_leave_requests?" + q.toString());
       if (!response.ok) throw new Error("تعذّر تحميل طلبات إجازتك.");
+      return json(res, 200, { requests: await response.json() });
+    }
+
+    if (req.method === "GET" && params.get("my_resignation_requests") === "1") {
+      await requireActiveStaff(cfg, user);
+      const q = new URLSearchParams({
+        discord_user_id: "eq." + user.id,
+        select: "id,discord_user_id,display_name,member_name,reason,status,source,avatar_url,reviewed_by_name,review_note,reviewed_at,dm_status,dm_error,publish_status,publish_error,created_at,submitted_at",
+        order: "created_at.desc",
+        limit: "100"
+      });
+      const response = await db(cfg, "resignation_requests?" + q.toString());
+      if (!response.ok) throw new Error("تعذّر تحميل طلبات استقالتك.");
       return json(res, 200, { requests: await response.json() });
     }
     await requireManager(cfg, user);
@@ -1344,6 +1485,56 @@ export default async function handler(req, res) {
       if (!response.ok) throw new Error("تعذّر تحميل طلبات الإجازة.");
       return json(res, 200, { requests: await response.json() });
     }
+
+    if (req.method === "GET" && params.get("resignation_member_options") === "1") {
+      await requireManager(cfg, user);
+      const profilesQuery = new URLSearchParams({
+        select: "discord_user_id,display_name,username,avatar_url,is_active,is_banned",
+        is_active: "eq.true",
+        is_banned: "eq.false",
+        order: "display_name.asc",
+        limit: "1000"
+      });
+      const pendingQuery = new URLSearchParams({
+        status: "eq.pending",
+        select: "discord_user_id",
+        limit: "1000"
+      });
+      const [profilesResponse, pendingResponse] = await Promise.all([
+        db(cfg, "staff_profiles?" + profilesQuery.toString()),
+        db(cfg, "resignation_requests?" + pendingQuery.toString())
+      ]);
+      if (!profilesResponse.ok || !pendingResponse.ok) {
+        throw Object.assign(new Error("تعذّر تحميل قائمة الأعضاء المسجلين."), { status: 503 });
+      }
+      const [profiles, pendingRows] = await Promise.all([
+        profilesResponse.json(),
+        pendingResponse.json()
+      ]);
+      const pendingIds = new Set(pendingRows.map(row => String(row.discord_user_id)));
+      const members = profiles
+        .filter(profile => profile.is_banned !== true && /^\d{15,22}$/.test(String(profile.discord_user_id || "")))
+        .map(profile => ({
+          discord_user_id: String(profile.discord_user_id),
+          display_name: profile.display_name || profile.username || "عضو مسجل",
+          username: profile.username || "",
+          avatar_url: profile.avatar_url || null,
+          is_active: profile.is_active === true,
+          has_pending_resignation: pendingIds.has(String(profile.discord_user_id))
+        }));
+      return json(res, 200, { members });
+    }
+
+    if (req.method === "GET" && params.get("resignation_requests") === "1") {
+      const q = new URLSearchParams({
+        select: "id,discord_user_id,display_name,member_name,reason,status,source,avatar_url,discord_channel_id,discord_message_url,submitted_at,reviewed_by_discord_id,reviewed_by_name,review_note,reviewed_at,dm_status,dm_error,dm_channel_id,dm_message_id,admin_alert_queued_at,publication_channel_id,publication_message_id,published_at,publish_status,publish_error,created_at",
+        order: "created_at.desc",
+        limit: "500"
+      });
+      const response = await db(cfg, "resignation_requests?" + q.toString());
+      if (!response.ok) throw new Error("تعذّر تحميل طلبات الاستقالة.");
+      return json(res, 200, { requests: await response.json() });
+    }
     if (req.method === "GET") {
       const data = await listData(cfg, params.get("include_archived") === "1");
       return json(res, 200, data);
@@ -1354,8 +1545,95 @@ export default async function handler(req, res) {
     }
     if (!requireSameOrigin(req, res)) return;
     const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
-    if (body.action === "submit_attendance_leave") await requireActiveStaff(cfg, user);
+    if (["submit_attendance_leave","submit_resignation_request"].includes(body.action)) await requireActiveStaff(cfg, user);
     else await requireManager(cfg, user);
+
+    if (body.action === "delete_resignation_test_requests") {
+      const requestIds = Array.isArray(body.request_ids)
+        ? [...new Set(body.request_ids.map(value => String(value || "")))]
+        : [];
+      if (!requestIds.length || requestIds.length > 100 ||
+          requestIds.some(id => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) {
+        return json(res, 400, { error: "حدد سجلات اختبار صالحة للحذف." });
+      }
+
+      const lookup = new URLSearchParams({
+        id: "in.(" + requestIds.join(",") + ")",
+        select: "id,reason,source,publication_channel_id,publication_message_id",
+        limit: "100"
+      });
+      const lookupResponse = await db(cfg, "resignation_requests?" + lookup.toString());
+      if (!lookupResponse.ok) throw Object.assign(new Error("تعذّر تحميل سجلات الاختبار قبل حذفها."), { status: 503 });
+      const testRows = await lookupResponse.json();
+      const allowedTestReasons = new Set(["تيست", "test", "testing", "تجربة", "تجريبي"]);
+      const invalidRows = testRows.filter(row => !allowedTestReasons.has(String(row.reason || "").trim().toLocaleLowerCase("ar")));
+      if (!testRows.length || invalidRows.length || testRows.length !== requestIds.length) {
+        return json(res, 409, {
+          error: "الحذف مسموح لسجلات الاختبار ذات السبب المحدد فقط. لم يتم حذف أي سجل.",
+          deleted: 0
+        });
+      }
+
+      const discordCleanupFailures = [];
+      let deletedDiscordMessages = 0;
+      for (const row of testRows) {
+        if (!row.publication_channel_id || !row.publication_message_id) continue;
+        try {
+          await discord(cfg, "/channels/" + row.publication_channel_id + "/messages/" + row.publication_message_id, {
+            method: "DELETE"
+          });
+          deletedDiscordMessages++;
+        } catch (error) {
+          const code = Number(error?.code || error?.status || 0);
+          if (code !== 10008 && code !== 404) {
+            discordCleanupFailures.push({
+              request_id: row.id,
+              message_id: row.publication_message_id,
+              error: String(error?.message || code || "discord_message_delete_failed").slice(0, 140)
+            });
+          }
+        }
+      }
+
+      const deletion = new URLSearchParams({
+        id: "in.(" + testRows.map(row => row.id).join(",") + ")",
+        select: "id"
+      });
+      const deleteResponse = await db(cfg, "resignation_requests?" + deletion.toString(), {
+        method: "DELETE",
+        headers: { Prefer: "return=representation" }
+      });
+      if (!deleteResponse.ok) {
+        const detail = (await deleteResponse.text()).slice(0, 300);
+        console.error("Test resignation cleanup failed:", deleteResponse.status, detail);
+        throw Object.assign(new Error("تعذّر حذف سجلات الاختبار من قاعدة البيانات."), { status: 503 });
+      }
+      const deletedRows = await deleteResponse.json().catch(() => []);
+      const deletedIds = Array.isArray(deletedRows) ? deletedRows.map(row => row.id) : [];
+
+      try {
+        await appendAttendanceAdminAudit(cfg, user, {
+          action: "delete",
+          entity_type: "resignation_test_cleanup",
+          entity_id: null,
+          details: {
+            type: "تنظيف سجلات استقالات تجريبية",
+            deleted_count: deletedIds.length,
+            discord_messages_deleted: deletedDiscordMessages,
+            discord_cleanup_failures: discordCleanupFailures.length
+          }
+        });
+      } catch (auditError) {
+        console.error("Resignation test cleanup audit failed:", auditError?.message || "unknown");
+      }
+
+      return json(res, 200, {
+        ok: true,
+        deleted: deletedIds.length,
+        deleted_discord_messages: deletedDiscordMessages,
+        discord_cleanup_failures: discordCleanupFailures
+      });
+    }
 
     if (body.action === "save_attendance_exemptions") {
       const selectedIds = Array.isArray(body.discord_user_ids)
@@ -1505,6 +1783,245 @@ export default async function handler(req, res) {
         }
       });
       return json(res, 200, { ok: true, discord_user_id: targetId, enabled });
+    }
+
+
+    if (body.action === "submit_resignation_request" || body.action === "create_resignation_request") {
+      const selfRequest = body.action === "submit_resignation_request";
+      const targetId = selfRequest ? user.id : String(body.discord_user_id || "");
+      const requestedMemberName = typeof body.member_name === "string" ? body.member_name.trim().replace(/\s+/g, " ") : "";
+      const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+      if (!/^\d{15,22}$/.test(targetId) || reason.length < 3 || reason.length > 2000 ||
+          (selfRequest && (requestedMemberName.length < 2 || requestedMemberName.length > 100)) ||
+          (!selfRequest && requestedMemberName.length > 100)) {
+        return json(res, 400, { error: "راجع اسم العضو وسبب الاستقالة. يجب كتابة سبب واضح، والاسم من حرفين إلى 100 حرف عند التقديم الشخصي." });
+      }
+      const profileQuery = new URLSearchParams({ discord_user_id: "eq." + targetId, select: "discord_user_id,display_name,username,avatar_url,is_active,is_banned", limit: "1" });
+      const profileResponse = await db(cfg, "staff_profiles?" + profileQuery.toString());
+      if (!profileResponse.ok) return json(res, 503, { error: "تعذّر التحقق من ملف العضو." });
+      const profile = (await profileResponse.json())[0];
+      if (!profile || profile.is_banned === true || profile.is_active !== true) {
+        return json(res, 404, { error: "لا يمكن تسجيل الاستقالة لهذا الحساب؛ يجب أن يكون حسابه نشطًا في الموقع." });
+      }
+      const memberName = requestedMemberName || String(profile.display_name || profile.username || "").trim();
+      if (memberName.length < 2 || memberName.length > 100) return json(res, 400, { error: "تعذّر تحديد اسم العضو من ملفه." });
+      // Only a currently active staff profile can submit or receive a new resignation request.
+      const discordMember = await getGuildMemberOrNull(cfg, targetId);
+      if (!discordMember) return json(res, 409, { error: "هذا الحساب غير موجود حاليًا في سيرفر Discord؛ لا يمكن تنفيذ إجراء الاستقالة عليه." });
+      const duplicateQuery = new URLSearchParams({ discord_user_id: "eq." + targetId, status: "eq.pending", select: "id", limit: "1" });
+      const duplicateResponse = await db(cfg, "resignation_requests?" + duplicateQuery.toString());
+      if (!duplicateResponse.ok) return json(res, 503, { error: "تعذّر التحقق من وجود طلب استقالة معلّق." });
+      if ((await duplicateResponse.json()).length) return json(res, 409, { error: "لدى هذا العضو طلب استقالة قيد المراجعة بالفعل." });
+      const insertResponse = await db(cfg, "resignation_requests", {
+        method: "POST", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          discord_user_id: targetId,
+          display_name: profile.display_name || profile.username || "SWAT Member",
+          member_name: memberName,
+          reason,
+          status: "pending",
+          source: "website",
+          avatar_url: profile.avatar_url || discordAvatarUrl(discordMember, cfg.guildId),
+          submitted_at: new Date().toISOString()
+        })
+      });
+      if (!insertResponse.ok) {
+        const detail = (await insertResponse.text()).slice(0, 300);
+        if (insertResponse.status === 409 || /resignation_requests_one_pending_per_member/i.test(detail)) return json(res, 409, { error: "لدى هذا العضو طلب استقالة قيد المراجعة بالفعل." });
+        console.error("Resignation request creation failed:", insertResponse.status, detail);
+        return json(res, 502, { error: "تعذّر تسجيل طلب الاستقالة." });
+      }
+      const created = (await insertResponse.json())[0];
+      try {
+        await appendAttendanceAdminAudit(cfg, user, {
+          action: "create", entity_type: "resignation_request", entity_id: created?.id || targetId,
+          details: {
+            type: "تسجيل طلب استقالة",
+            detail: "تم استلام طلب استقالة من " + (profile.display_name || profile.username || targetId) + " ويحتاج إلى مراجعة الإدارة.",
+            target_discord_id: targetId, member_name: memberName, reason, source: "website"
+          }
+        });
+      } catch (auditError) { console.error("Resignation request audit forwarding failed:", auditError?.message || "unknown"); }
+      return json(res, 200, { ok: true, request: created });
+    }
+
+    if (body.action === "review_resignation_request") {
+      const requestId = String(body.id || "");
+      const status = String(body.status || "");
+      const note = typeof body.review_note === "string" ? body.review_note.trim() : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId) || !["approved","rejected"].includes(status) || note.length > 1000) {
+        return json(res, 400, { error: "بيانات مراجعة الاستقالة غير صحيحة." });
+      }
+      if (status === "rejected" && note.length < 3) return json(res, 400, { error: "اكتب سبب رفض واضحًا لا يقل عن 3 أحرف." });
+      const pendingQuery = new URLSearchParams({ id: "eq." + requestId, status: "eq.pending", select: "id,discord_user_id,display_name,member_name,reason,source,avatar_url", limit: "1" });
+      const pendingResponse = await db(cfg, "resignation_requests?" + pendingQuery.toString());
+      if (!pendingResponse.ok) return json(res, 503, { error: "تعذّر تحميل طلب الاستقالة قبل اتخاذ القرار." });
+      const pending = (await pendingResponse.json())[0];
+      if (!pending) return json(res, 409, { error: "تمت مراجعة هذا الطلب بالفعل أو لم يعد موجودًا." });
+      let resignationRolePlan = null;
+      if (status === "approved") {
+        try {
+          resignationRolePlan = await prepareResignationRoleRemoval(cfg, pending.discord_user_id);
+        } catch (roleCheckError) {
+          console.error("Resignation role preflight failed:", roleCheckError?.message || "unknown");
+          return json(res, roleCheckError?.status || 409, {
+            error: roleCheckError?.message || "تعذّر التأكد من إمكانية إزالة رتب العضو.",
+            role_removal_blocked: true
+          });
+        }
+      }
+      const reviewedAt = new Date().toISOString();
+      const updateResponse = await db(cfg, "resignation_requests?id=eq." + encodeURIComponent(requestId) + "&status=eq.pending", {
+        method: "PATCH", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          status, reviewed_by_discord_id: user.id, reviewed_by_name: user.displayName,
+          review_note: status === "rejected" ? note : null,
+          reviewed_at: reviewedAt, updated_at: reviewedAt, dm_status: "not_sent", dm_error: null
+        })
+      });
+      if (!updateResponse.ok) {
+        console.error("Resignation review failed:", updateResponse.status, (await updateResponse.text()).slice(0, 300));
+        return json(res, 502, { error: "تعذّر حفظ قرار الاستقالة." });
+      }
+      const updated = (await updateResponse.json())[0];
+      if (!updated) return json(res, 409, { error: "تم اتخاذ قرار على هذا الطلب بالفعل." });
+      let resignationRoleCleanup = null;
+      if (status === "approved" && resignationRolePlan) {
+        try {
+          resignationRoleCleanup = await applyResignationRoleRemoval(cfg, updated.discord_user_id, resignationRolePlan);
+        } catch (roleRemovalError) {
+          console.error("Resignation role removal failed:", roleRemovalError?.message || "unknown");
+          const rollback = await db(cfg,
+            "resignation_requests?id=eq." + encodeURIComponent(requestId) +
+            "&status=eq.approved&reviewed_by_discord_id=eq." + encodeURIComponent(user.id), {
+              method: "PATCH",
+              headers: { Prefer: "return=representation" },
+              body: JSON.stringify({
+                status: "pending",
+                reviewed_by_discord_id: null,
+                reviewed_by_name: null,
+                reviewed_at: null,
+                review_note: null,
+                dm_status: "not_sent",
+                dm_error: null,
+                updated_at: new Date().toISOString()
+              })
+            }
+          );
+          const rollbackSucceeded = rollback.ok && (await rollback.json().catch(() => [])).length === 1;
+          return json(res, 502, {
+            error: rollbackSucceeded
+              ? "لم يتم اعتماد الاستقالة لأن Discord رفض إزالة كل رتب العضو. أُعيد الطلب إلى «قيد المراجعة». السبب: " + String(roleRemovalError?.message || "تعذّر إزالة الرتب")
+              : "فشلت إزالة رتب العضو وتعذّر إرجاع حالة الطلب تلقائيًا. أوقف اعتماد الاستقالة وتحقق من الرتب يدويًا فورًا. السبب: " + String(roleRemovalError?.message || "تعذّر إزالة الرتب"),
+            role_removal_failed: true,
+            approval_rolled_back: rollbackSucceeded
+          });
+        }
+      }
+      let portalRetirement = null;
+      if (status === "approved" && resignationRoleCleanup) {
+        try {
+          portalRetirement = await rpc(cfg, "retire_staff_member", {
+            p_discord_user_id: updated.discord_user_id,
+            p_reason: "استقالة معتمدة: " + String(updated.reason || "").slice(0, 850),
+            p_actor_discord_id: user.id,
+            p_actor_name: user.displayName || user.username || "إدارة S.W.A.T.",
+            p_remaining_role_ids: resignationRoleCleanup.remainingRoleIds || []
+          });
+        } catch (retirementError) {
+          console.error("Resignation portal retirement failed:", retirementError?.message || "unknown");
+          let rolesRestored = false;
+          try {
+            await restoreMemberRoles(cfg, updated.discord_user_id, resignationRolePlan.originalRoles);
+            rolesRestored = true;
+          } catch (restoreError) {
+            console.error("Resignation role restore after retirement failure failed:", restoreError?.message || "unknown");
+          }
+          const rollback = await db(cfg,
+            "resignation_requests?id=eq." + encodeURIComponent(requestId) +
+            "&status=eq.approved&reviewed_by_discord_id=eq." + encodeURIComponent(user.id), {
+              method: "PATCH",
+              headers: { Prefer: "return=representation" },
+              body: JSON.stringify({
+                status: "pending",
+                reviewed_by_discord_id: null,
+                reviewed_by_name: null,
+                reviewed_at: null,
+                review_note: null,
+                dm_status: "not_sent",
+                dm_error: null,
+                updated_at: new Date().toISOString()
+              })
+            }
+          );
+          const rollbackSucceeded = rollback.ok && (await rollback.json().catch(() => [])).length === 1;
+          return json(res, 502, {
+            error: rollbackSucceeded
+              ? (rolesRestored
+                ? "لم يتم اعتماد الاستقالة لأن تعذّر إيقاف حساب العضو في الموقع. أُعيد الطلب إلى «قيد المراجعة» ولم تُحذف بياناته. السبب: " + String(retirementError?.message || "تعذّر تحديث الحساب")
+                : "تعذّر إيقاف الحساب في الموقع وفشل استرجاع رتب Discord. أُعيد الطلب إلى «قيد المراجعة»؛ راجع رتب العضو يدويًا فورًا.")
+              : "تعذّر إكمال إيقاف الحساب ولم تنجح إعادة الطلب إلى «قيد المراجعة». راجع الطلب وعضوية Discord يدويًا فورًا.",
+            role_retirement_failed: true,
+            roles_restored: rolesRestored,
+            approval_rolled_back: rollbackSucceeded
+          });
+        }
+      }
+      try {
+        await forwardAuditToDiscord(user, {
+          action: "update", entity_type: "resignation_request", entity_id: requestId,
+          details: {
+            type: status === "approved" ? "قبول طلب استقالة" : "رفض طلب استقالة",
+            detail: (status === "approved" ? "تمت الموافقة على استقالة " : "تم رفض طلب استقالة ") + (updated.member_name || updated.display_name) + ".",
+            target_discord_id: updated.discord_user_id, status, review_note: note,
+            removed_role_count: resignationRoleCleanup?.removedRoleCount || 0,
+            preserved_role_ids: resignationRoleCleanup?.preservedRoleIds || [],
+            portal_access_disabled: status === "approved",
+            portal_assignments_unassigned: Number(portalRetirement?.assignments_unassigned || 0)
+          }
+        });
+      } catch (auditError) { console.error("Resignation review audit forwarding failed:", auditError?.message || "unknown"); }
+      let dmStatus = "failed", dmError = null, dmChannelId = null, dmMessageId = null;
+      try {
+        const embed = {
+          title: status === "approved" ? "✅ تمت الموافقة على طلب استقالتك" : "❌ تم رفض طلب الاستقالة",
+          description: status === "approved"
+            ? "تم اعتماد طلب استقالتك من S.W.A.T. REDLINE وإيقاف حسابك من بوابة الموقع. إذا عدت للفريق، ستحتاج الإدارة إلى إعادة تفعيل حسابك بعد إعادتك إلى رتبة الدخول."
+            : "تم رفض طلب الاستقالة المقدم من قبلك.\\n\\n**سبب الرفض:** " + note,
+          color: status === "approved" ? 0x239B72 : 0xD92735,
+          fields: [
+            { name: "الاسم", value: String(updated.member_name || updated.display_name || "—").slice(0, 100), inline: true },
+            { name: "سبب الطلب", value: String(updated.reason || "—").slice(0, 1000), inline: false },
+            { name: "قرار الإدارة", value: String(updated.reviewed_by_name || "الإدارة").slice(0, 100), inline: true }
+          ],
+          footer: { text: "S.W.A.T. REDLINE • PERSONNEL & RESIGNATION" },
+          timestamp: reviewedAt
+        };
+        const dm = await sendDirectNotice(cfg, updated.discord_user_id, embed);
+        dmStatus = "sent"; dmChannelId = dm.channelId; dmMessageId = dm.messageId;
+      } catch (dmErrorValue) {
+        dmStatus = "failed";
+        dmError = String(dmErrorValue?.code || dmErrorValue?.message || "dm_delivery_failed").slice(0, 120);
+        console.error("Resignation decision DM failed:", dmError);
+      }
+      await db(cfg, "resignation_requests?id=eq." + encodeURIComponent(requestId), {
+        method: "PATCH", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ dm_status: dmStatus, dm_error: dmError, dm_channel_id: dmChannelId, dm_message_id: dmMessageId, updated_at: new Date().toISOString() })
+      }).catch(() => {});
+      return json(res, 200, {
+        ok: true,
+        request: {
+          ...updated,
+          dm_status: dmStatus,
+          dm_error: dmError,
+          dm_channel_id: dmChannelId,
+          dm_message_id: dmMessageId,
+          removed_role_count: resignationRoleCleanup?.removedRoleCount || 0,
+          preserved_role_ids: resignationRoleCleanup?.preservedRoleIds || [],
+          retired_from_portal: status === "approved"
+        },
+        publish_required: status === "approved"
+      });
     }
 
     if (body.action === "create_attendance_leave" || body.action === "submit_attendance_leave") {
@@ -2158,6 +2675,16 @@ export default async function handler(req, res) {
           !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
         return json(res, 400, { error: "بيانات العضو أو مرحلة الغياب غير صحيحة." });
       }
+      const cardType = stage === 1 ? "warning1" : stage === 2 ? "warning2" : "dismissal";
+      let cardImageBytes;
+      if (body.card_type !== cardType) {
+        return json(res, 400, { error: "نوع قالب البطاقة لا يطابق مرحلة الإجراء." });
+      }
+      try {
+        cardImageBytes = decodeMessageCardImage(body.image_data);
+      } catch (error) {
+        return json(res, error.status || 400, { error: error.message || "تعذّر تجهيز صورة العضو في بطاقة التحذير." });
+      }
       if (targetId === process.env.DISCORD_OWNER_ID) {
         return json(res, 403, { error: "لا يمكن اتخاذ إجراء تأديبي ضد المالك المحمي." });
       }
@@ -2197,7 +2724,7 @@ export default async function handler(req, res) {
         action = await applyAutomaticAttendanceAction(
           cfg, actor, targetId, stage, stage * 7,
           latestStamp?.first_seen_at || new Date().toISOString(),
-          { requestId, lastAttendanceAt: latestStamp?.first_seen_at || null }
+          { requestId, lastAttendanceAt: latestStamp?.first_seen_at || null, cardImageBytes }
         );
       } catch (error) {
         const detail = String(error.detail || "");
@@ -2241,7 +2768,31 @@ export default async function handler(req, res) {
         !reason || reason.length > 1000 || details.length > 3000) {
       return json(res, 400, { error: "راجع معرّف العضو والإجراء والسبب ومعرّف الطلب." });
     }
+    const cardType = actionType === "dismissal" ? "dismissal" : level === 1 ? "warning1" : "warning2";
+    let cardImageBytes = null;
+    if (body.image_data) {
+      if (body.card_type !== cardType) return json(res, 400, { error: "نوع قالب الرسالة لا يطابق مستوى الإجراء." });
+      try { cardImageBytes = decodeMessageCardImage(body.image_data); }
+      catch (error) { return json(res, error.status || 400, { error: error.message || "تعذّر التحقق من صورة الرسالة." }); }
+    }
+    if (!cardImageBytes) {
+      const cardLabel=cardType==="dismissal"?"FIRED":cardType==="warning1"?"WARNING 1":"WARNING 2";
+      return json(res, 400, { error: "يجب تجهيز بطاقة "+cardLabel+" من محرر التحذيرات قبل تنفيذ الإجراء." });
+    }
     const target = await discord(cfg, "/guilds/" + cfg.guildId + "/members/" + targetId);
+    const profileQuery = new URLSearchParams({
+      discord_user_id: "eq." + targetId,
+      is_active: "eq.true",
+      is_banned: "eq.false",
+      select: "discord_user_id",
+      limit: "1"
+    });
+    const profileResponse = await db(cfg, "staff_profiles?" + profileQuery.toString());
+    if (!profileResponse.ok) return json(res, 503, { error: "تعذّر التحقق من نشاط حساب العضو قبل الإجراء التأديبي." });
+    if (!(await profileResponse.json()).length) return json(res, 409, { error: "لا يمكن إصدار إنذار أو فصل لحساب سابق أو موقوف من الموقع." });
+    if (!Array.isArray(target.roles) || !target.roles.includes(cfg.swatRoleId)) {
+      return json(res, 409, { error: "لا يمكن إصدار إجراء تأديبي لعضو لا يحمل رتبة S.W.A.T. الحالية." });
+    }
     const targetName = discordName(target);
     const targetProfile = { id: targetId, name: targetName, avatarUrl: discordAvatarUrl(target, cfg.guildId) };
     if (targetId === process.env.DISCORD_OWNER_ID) return json(res, 403, { error: "لا يمكن اتخاذ إجراء تأديبي ضد المالك المحمي من خلال هذه الأداة." });
@@ -2308,7 +2859,8 @@ export default async function handler(req, res) {
 
     try {
       channelMessage = await sendAnnouncement(cfg,
-        announcementEmbed(actionType, level, targetProfile, reason, details, user.displayName, start.action_id, expiresAt), targetId);
+        announcementEmbed(actionType, level, targetProfile, reason, details, user.displayName, start.action_id, expiresAt),
+        targetId, cardImageBytes, cardType);
     } catch (error) {
       const errorCode = String(error.code || error.message || "channel_delivery_failed").slice(0, 100);
       let rollbackFailed = false;
@@ -2363,4 +2915,31 @@ export default async function handler(req, res) {
     console.error("Warnings API failed:", error?.detail || error?.message || "unknown");
     return json(res, error.status || 502, { error: error.message || "Warnings service failed." });
   }
+}
+
+async function renderDisciplinaryCard(cfg, targetProfile, cardType) {
+  const response = await fetch(cfg.base + "/functions/v1/render-disciplinary-card", {
+    method: "POST",
+    headers: {
+      apikey: cfg.key,
+      Authorization: "Bearer " + cfg.key,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      card_type: cardType,
+      member_name: targetProfile.name,
+      discord_user_id: targetProfile.id,
+      avatar_url: targetProfile.avatarUrl
+    }),
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 220);
+    throw Object.assign(new Error("card_renderer_http_" + response.status), { status: response.status, detail });
+  }
+  const result = await response.json();
+  if (!result || result.ok !== true || result.card_type !== cardType || typeof result.image_base64 !== "string") {
+    throw new Error("card_renderer_response_invalid");
+  }
+  return decodeMessageCardImage("data:image/png;base64," + result.image_base64);
 }

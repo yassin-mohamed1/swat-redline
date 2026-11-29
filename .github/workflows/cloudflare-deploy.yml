@@ -1,0 +1,31 @@
+name: Deploy S.W.A.T. REDLINE to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Prepare static assets
+        run: node scripts/prepare-cloudflare-assets.mjs
+      - name: Validate source
+        run: |
+          node scripts/validate-source.mjs
+          node --test tests/*.test.mjs
+          node --test bot/*.test.mjs
+      - name: Deploy Worker and assets
+        run: npx --yes wrangler@4 deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

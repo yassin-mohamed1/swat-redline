@@ -4,9 +4,11 @@ export default async function handler(req, res) {
   if (req.method !== "GET") { res.setHeader("Allow", "GET"); return res.status(405).send("Method not allowed"); }
   const {
     DISCORD_CLIENT_ID: clientId, DISCORD_CLIENT_SECRET: clientSecret,
-    DISCORD_REDIRECT_URI: redirectUri, DISCORD_GUILD_ID: guildId,
+    DISCORD_GUILD_ID: guildId,
     DISCORD_ROLE_ID: roleId, DISCORD_OWNER_ID: ownerId, SESSION_SECRET: sessionSecret,
   } = process.env;
+  const siteOrigin = String(process.env.SITE_URL || "https://swat-redline.swat-redline.workers.dev").replace(/\/+$/, "");
+  const redirectUri = siteOrigin + "/api/auth/discord";
   if (!clientId || !clientSecret || !redirectUri || !guildId || !roleId || !sessionSecret) return res.status(500).send("Authentication configuration is incomplete.");
   const cookies = Object.fromEntries((req.headers.cookie || "").split(";").map((item) => item.trim()).filter(Boolean).map((item) => {
     const i = item.indexOf("="); return [item.slice(0, i), item.slice(i + 1)];
@@ -81,11 +83,11 @@ export default async function handler(req, res) {
           const existingProfiles = await profileLookup.json();
           const isProtectedOwner = Boolean(ownerId && user.id === ownerId);
           const existingProfile = existingProfiles[0];
-          if (!isProtectedOwner && existingProfile && (existingProfile.is_banned || existingProfile.is_active === false)) {
-            return res.status(403).send(existingProfile.is_banned
-              ? "This Discord account is banned from the portal."
-              : "This Discord account has been deactivated by the owner.");
+          if (!isProtectedOwner && existingProfile?.is_banned) {
+            return res.status(403).send("This Discord account is banned from the portal.");
           }
+          // A former member keeps the same profile and history. The live DISCORD_ROLE_ID
+          // check above is the portal access gate; regaining that role reactivates this row.
           const now = new Date().toISOString();
           const profile = {
             discord_user_id: user.id,

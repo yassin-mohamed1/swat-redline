@@ -135,7 +135,7 @@ async function publishSavedRuleToDiscord(user, ruleId, destination = "city") {
   const destinationLabel = destination === "server" ? "Server Rules" : "S.W.A.T. City Rules";
   const config = getConfig();
   if (config.error === "bot_token_missing") {
-    throw Object.assign(new Error("Discord bot is not connected. Add DISCORD_BOT_TOKEN to Vercel."), { status: 503 });
+    throw Object.assign(new Error("Discord bot is not connected. Add DISCORD_BOT_TOKEN to Cloudflare Worker secrets."), { status: 503 });
   }
   if (config.error) {
     throw Object.assign(new Error("Rules storage is not configured."), { status: 503 });
@@ -393,7 +393,7 @@ function extractNotificationImages(record) {
       continue;
     }
 
-    const mime = match[1].toLowerCase();
+    const mime = imageType.toLowerCase();
     const buffer = Buffer.from(match[2].replace(/\s/g, ""), "base64");
     if (!buffer.length || buffer.length > MAX_NOTIFICATION_IMAGE_BYTES ||
         totalBytes + buffer.length > MAX_NOTIFICATION_TOTAL_IMAGE_BYTES) {
@@ -754,12 +754,12 @@ async function deleteSiteNoticePublication(user, noticeId) {
 async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = {}) {
   const config = getConfig();
   if (config.error === "bot_token_missing") {
-    throw Object.assign(new Error("Discord bot is not connected. Add DISCORD_BOT_TOKEN to Vercel."), { status: 503 });
+    throw Object.assign(new Error("Discord bot is not connected. Add DISCORD_BOT_TOKEN to Cloudflare Worker secrets."), { status: 503 });
   }
   if (config.error) throw Object.assign(new Error("Notification storage is not configured."), { status: 503 });
   const channelId = getSiteNoticeChannelId();
   if (!/^\d{17,20}$/.test(channelId)) {
-    throw Object.assign(new Error("روم التعاميم 🔴 SWAT • WARNING غير مضبوطة. راجع DISCORD_SITE_NOTICES_CHANNEL_ID في Vercel."), { status: 503 });
+    throw Object.assign(new Error("روم التعاميم 🔴 SWAT • WARNING غير مضبوطة. راجع DISCORD_SITE_NOTICES_CHANNEL_ID في Cloudflare."), { status: 503 });
   }
   if (!await isActiveStaffForNotifications(config, user)) {
     throw Object.assign(new Error("حساب الإدارة غير نشط أو تعذّر التحقق منه."), { status: 403 });
@@ -1075,6 +1075,167 @@ async function publishAttendanceChannelNotice(user, body) {
 }
 
 
+
+async function ensureRequestPanelMessage(botToken, channelId, customId, label, heading, description, style) {
+  if (!/^\d{15,22}$/.test(String(channelId || ""))) throw Object.assign(new Error("معرّف روم الطلبات غير مضبوط."), { status: 503 });
+  const bot = await discordRequest({ botToken }, "/users/@me");
+  if (!bot?.id) throw Object.assign(new Error("تعذّر التحقق من بوت Discord."), { status: 503 });
+  const recent = await discordRequest({ botToken }, "/channels/" + encodeURIComponent(channelId) + "/messages?limit=100");
+  const existing = (Array.isArray(recent) ? recent : []).find(message =>
+    String(message.author?.id || "") === String(bot.id) &&
+    (message.components || []).some(row => (row.components || []).some(component => String(component.custom_id || component.customId || "") === customId))
+  );
+  if (existing) {
+    return { channelId, messageId: String(existing.id), messageUrl: "https://discord.com/channels/" + String(process.env.DISCORD_GUILD_ID || "@me") + "/" + channelId + "/" + existing.id, reused: true };
+  }
+  const message = await discordRequest({ botToken }, "/channels/" + encodeURIComponent(channelId) + "/messages", {
+    method: "POST",
+    body: JSON.stringify({
+      content: "**" + heading + "**\\n" + description,
+      components: [{ type: 1, components: [{ type: 2, style, label, custom_id: customId }] }],
+      allowed_mentions: { parse: [] }
+    })
+  });
+  if (!message?.id) throw Object.assign(new Error("لم يؤكد Discord نشر رسالة الطلب."), { status: 502 });
+  return { channelId, messageId: String(message.id), messageUrl: "https://discord.com/channels/" + String(process.env.DISCORD_GUILD_ID || "@me") + "/" + channelId + "/" + message.id, reused: false };
+}
+
+async function publishApprovedResignationCard(config, body) {
+  const requestId = String(body.resignation_request_id || "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+    throw Object.assign(new Error("معرّف طلب الاستقالة غير صالح."), { status: 400 });
+  }
+
+  const imageData = String(body.image_data || "");
+  const comma = imageData.indexOf(",");
+  const header = comma > 0 ? imageData.slice(0, comma).toLowerCase() : "";
+  const mimeByHeader = {
+    "data:image/jpeg;base64": "jpeg",
+    "data:image/png;base64": "png",
+    "data:image/webp;base64": "webp"
+  };
+  const imageType = mimeByHeader[header] || "";
+  const encodedImage = comma > 0 ? imageData.slice(comma + 1) : "";
+  if (!imageType || !encodedImage ||
+      !encodedImage.split("").every(character => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=".includes(character)) ||
+      imageData.length > 950_000) {
+    throw Object.assign(new Error("صورة الاستقالة غير صالحة أو أكبر من الحد المسموح."), { status: 413 });
+  }
+  const bytes = Buffer.from(encodedImage, "base64");
+  if (!bytes.length || bytes.length > 700_000) {
+    throw Object.assign(new Error("حجم صورة الاستقالة أكبر من الحد المسموح."), { status: 413 });
+  }
+
+  const query = new URLSearchParams({
+    id: "eq." + requestId,
+    select: "id,discord_user_id,display_name,member_name,status,publish_status,publication_message_id",
+    limit: "1"
+  });
+  const currentResponse = await supabaseRequest(config, "resignation_requests?" + query.toString());
+  if (!currentResponse.ok) {
+    const detail = (await currentResponse.text()).slice(0, 300);
+    throw Object.assign(new Error("تعذّر التحقق من طلب الاستقالة في قاعدة البيانات: " + detail), { status: 503 });
+  }
+  const request = (await currentResponse.json())[0];
+  if (!request) throw Object.assign(new Error("طلب الاستقالة غير موجود."), { status: 404 });
+  if (request.status !== "approved") {
+    throw Object.assign(new Error("لا يمكن نشر بطاقة إلا بعد اعتماد طلب الاستقالة."), { status: 409 });
+  }
+  if (request.publish_status === "published" && request.publication_message_id) {
+    return { requestId, published: true, reused: true, messageId: request.publication_message_id };
+  }
+
+  const targetId = String(request.discord_user_id || "");
+  if (!/^\d{15,22}$/.test(targetId)) {
+    throw Object.assign(new Error("معرّف Discord لصاحب الاستقالة غير صالح؛ لم يتم إرسال البطاقة."), { status: 409 });
+  }
+
+  // The database function locks the request row and atomically claims publication.
+  const claimResponse = await supabaseRequest(config, "rpc/claim_resignation_card_publication", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ p_request_id: requestId })
+  });
+  if (!claimResponse.ok) {
+    const detail = (await claimResponse.text()).slice(0, 400);
+    throw Object.assign(new Error("تعذّر حجز النشر في قاعدة البيانات: " + detail), { status: 503 });
+  }
+  const claimPayload = await claimResponse.json().catch(() => []);
+  const claim = Array.isArray(claimPayload) ? claimPayload[0] : claimPayload;
+  if (claim?.already_published && claim.existing_message_id) {
+    return { requestId, published: true, reused: true, messageId: claim.existing_message_id };
+  }
+  if (claim?.in_progress) {
+    throw Object.assign(new Error("بطاقة الاستقالة قيد النشر بالفعل. انتظر لحظات ثم حدّث القائمة."), { status: 409 });
+  }
+  if (claim?.claimed !== true) {
+    throw Object.assign(new Error("لم يتم حجز نشر البطاقة؛ لم تُرسل أي رسالة إلى Discord."), { status: 409 });
+  }
+
+  const channelId = "1575685852082741248";
+  const extension = imageType === "png" ? "png" : imageType === "webp" ? "webp" : "jpg";
+  const form = new FormData();
+  form.append("payload_json", JSON.stringify({
+    content: "<@" + targetId + "> 📄 **تم اعتماد الاستقالة**",
+    allowed_mentions: { parse: [], users: [targetId] }
+  }));
+  form.append("files[0]", new Blob([bytes], {
+    type: imageType === "jpeg" ? "image/jpeg" : "image/" + imageType
+  }), "redline-resignation." + extension);
+
+  try {
+    const message = await discordRequest(config, "/channels/" + channelId + "/messages", {
+      method: "POST",
+      body: form
+    });
+    if (!message?.id) {
+      throw Object.assign(new Error("Discord لم يؤكد نشر بطاقة الاستقالة."), { status: 502 });
+    }
+
+    const update = await supabaseRequest(config,
+      "resignation_requests?id=eq." + requestId + "&publish_error=eq.publishing", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({
+          publication_channel_id: channelId,
+          publication_message_id: String(message.id),
+          published_at: new Date().toISOString(),
+          publish_status: "published",
+          publish_error: null,
+          updated_at: new Date().toISOString()
+        })
+      }
+    );
+    if (!update.ok) {
+      const detail = (await update.text()).slice(0, 300);
+      throw Object.assign(new Error("تم إرسال البطاقة إلى Discord لكن تعذّر تحديث حالة النشر في قاعدة البيانات. معرّف الرسالة: " + message.id + ". " + detail), {
+        status: 502,
+        messageId: message.id
+      });
+    }
+    return {
+      requestId,
+      published: true,
+      reused: false,
+      channelId,
+      messageId: String(message.id),
+      messageUrl: "https://discord.com/channels/" + String(process.env.DISCORD_GUILD_ID || "@me") + "/" + channelId + "/" + message.id
+    };
+  } catch (error) {
+    await supabaseRequest(config,
+      "resignation_requests?id=eq." + requestId + "&publish_error=eq.publishing", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({
+          publish_status: "failed",
+          publish_error: String(error?.code || error?.status || error?.message || "discord_publish_failed").slice(0, 300),
+          updated_at: new Date().toISOString()
+        })
+      }
+    ).catch(() => {});
+    throw error;
+  }
+}
 async function readJsonRequestBody(req) {
   if (req.body && typeof req.body === "object" && !Array.isArray(req.body)) {
     return req.body;
@@ -1090,7 +1251,7 @@ async function readJsonRequestBody(req) {
     }
   }
 
-  // Some Vercel Node handlers can reach this route without a parsed req.body.
+  // Node-compatible handlers may reach this route without a parsed req.body.
   // Read the stream only when the framework has not already provided a body.
   if (req.readableEnded || req.destroyed) return {};
   const chunks = [];
@@ -1118,7 +1279,7 @@ export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
 
   if (req.method === "GET" && req.headers["x-announcement-sync-secret"] !== undefined) {
-    const schedulerUrl = new URL(req.url, "https://swat-redline.vercel.app");
+    const schedulerUrl = new URL(req.url, "https://swat-redline.swat-redline.workers.dev");
     if (schedulerUrl.searchParams.get("task") === "attendance") {
       const poller = await import("../../lib/attendance-poller.mjs");
       return poller.handleAttendancePoller(req, res);
@@ -1139,7 +1300,7 @@ export default async function handler(req, res) {
 
   const user = readSession(req);
   if (!user) return res.status(401).json({ error: "Unauthorized." });
-  const statusUrl = new URL(req.url, "https://swat-redline.vercel.app");
+  const statusUrl = new URL(req.url, "https://swat-redline.swat-redline.workers.dev");
   if (req.method === "GET" && statusUrl.searchParams.get("site_notice_status") === "1") {
     try {
       return await getSiteNoticePublicationStatuses(user, statusUrl, res);
@@ -1183,7 +1344,7 @@ export default async function handler(req, res) {
           ok: false, botTokenConfigured: true, guildConfigured: true,
           tokenValid: false, botInGuild: false, errorCode: code,
           message: code === "50014" || code === "40001"
-            ? "Bot Token is invalid. Update DISCORD_BOT_TOKEN in Vercel."
+            ? "Bot Token is invalid. Update DISCORD_BOT_TOKEN in Cloudflare Worker secrets."
             : "Could not authenticate the Discord bot."
         });
       }
@@ -1219,6 +1380,44 @@ export default async function handler(req, res) {
   } catch (error) {
     return res.status(error.status || 400).json({ error: error.message || "Invalid request body." });
   }
+
+  if (["publish_leave_panel","publish_resignation_panel"].includes(String(body.action || ""))) {
+    const token = process.env.DISCORD_BOT_TOKEN;
+    if (!token) return res.status(503).json({ error: "بوت Discord غير متصل." });
+    const isLeave = body.action === "publish_leave_panel";
+    const channelId = isLeave ? String(process.env.LEAVE_REQUEST_CHANNEL_ID || "") : "1575682539564171324";
+    try {
+      const result = await ensureRequestPanelMessage(
+        token,
+        channelId,
+        isLeave ? "swat_leave_request_open" : "swat_resignation_request_open",
+        isLeave ? "طلب الإجازة" : "طلب الاستقالة",
+        isLeave ? "📋 طلب إجازة S.W.A.T" : "📄 طلب استقالة S.W.A.T",
+        isLeave
+          ? "لتقديم طلب إجازة، اضغط الزر بالأسفل واملأ النموذج. يصل الطلب إلى الإدارة للمراجعة."
+          : "لتقديم طلب استقالة، اضغط الزر بالأسفل واكتب اسمك وسبب الاستقالة فقط. يصل الطلب إلى الإدارة للمراجعة.",
+        isLeave ? 3 : 4
+      );
+      return res.status(200).json({ ok: true, ...result });
+    } catch (error) {
+      return res.status(error.status || 502).json({ error: error.message || "تعذّر إعادة نشر رسالة الطلب.", code: error.code || null });
+    }
+  }
+
+  if (body.action === "publish_resignation_card") {
+    let base = String(process.env.SUPABASE_URL || "");
+    while (base.endsWith("/")) base = base.slice(0, -1);
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const botToken = process.env.DISCORD_BOT_TOKEN;
+    if (!base || !serviceKey || !botToken) return res.status(503).json({ error: "إعدادات قاعدة البيانات أو بوت Discord غير مكتملة." });
+    try {
+      const result = await publishApprovedResignationCard({ base, serviceKey, botToken }, body);
+      return res.status(200).json({ ok: true, ...result });
+    } catch (error) {
+      return res.status(error.status || 502).json({ error: error.message || "تعذّر نشر بطاقة الاستقالة.", code: error.code || null, messageId: error.messageId || null });
+    }
+  }
+
   if (String(body.action || "").startsWith("saved_message_")) {
     const config = getConfig();
     if (config.error === "bot_token_missing") return res.status(503).json({ error: "بوت Discord غير متصل." });
@@ -1310,7 +1509,7 @@ export default async function handler(req, res) {
 
   const config = getConfig();
   if (config.error === "bot_token_missing") {
-    return res.status(503).json({ error: "Discord bot is not connected yet. Add DISCORD_BOT_TOKEN to Vercel Production." });
+    return res.status(503).json({ error: "Discord bot is not connected yet. Add DISCORD_BOT_TOKEN to Cloudflare Worker secrets." });
   }
   if (config.error) return res.status(503).json({ error: "Notification storage is not configured." });
   if (!await isActiveStaffForNotifications(config, user)) {
@@ -1318,7 +1517,7 @@ export default async function handler(req, res) {
   }
 
   if (!config.notificationRoleId || !/^\d{17,20}$/.test(config.notificationRoleId)) {
-    return res.status(503).json({ error: "Set DISCORD_NOTIFICATION_ROLE_ID in Vercel to the exact SWAT role ID. No notification will be sent until the role ping is configured." });
+    return res.status(503).json({ error: "Set DISCORD_NOTIFICATION_ROLE_ID in Cloudflare to the exact SWAT role ID. No notification will be sent until the role ping is configured." });
   }
 
   try {
@@ -1455,7 +1654,7 @@ export default async function handler(req, res) {
 
     const summary = describeRecord(type, record);
     const { images: notificationImages, skipped: skippedImageCount } = extractNotificationImages(record);
-    const siteHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.SITE_URL || "swat-redline.vercel.app";
+    const siteHost = process.env.SITE_URL || "swat-redline.swat-redline.workers.dev";
     const siteUrl = siteHost
       ? (siteHost.startsWith("http") ? siteHost : "https://" + siteHost)
       : "";

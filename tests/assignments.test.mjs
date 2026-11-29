@@ -265,7 +265,11 @@ test("member identity publishing sends one card and updates the stored Discord m
   assert.match(html, /id="assignmentRows"/);
   assert.match(html, /City Rank/);
   assert.match(html, /publishMemberIdentity\(/);
-  assert.match(html, /identity\.message_id\?'تحديث الهوية':'إرسال الهوية'/);
+  assert.match(html, /publishMemberIdentity/);
+  assert.match(html, /\\'new\\'/);
+  assert.match(html, /\\'update\\'/);
+  assert.match(html, /إرسال بطاقة جديدة/);
+  assert.match(html, /تحديث البطاقة/);
   assert.match(migration, /message_id text/);
   assert.match(migration, /staff_member_identities_message_pair_check/);
   assert.match(migration, /staff_member_identities_message_unique/);
@@ -349,7 +353,8 @@ test("SWAT UNITS channel controls clear the specified channel and republish exis
   assert.match(clearHandler, /channel_id:null,message_id:null,published_at:null/);
   assert.match(clearHandler, /staff_member_identities\?channel_id=eq\./);
   assert.match(publishHandler, /messages\?limit=1/);
-  assert.match(publishHandler, /روم SWAT UNITS ليس فارغًا/);
+  assert.match(publishHandler, /التحديث القديم يتطلب رومًا فارغًا/);
+  assert.match(publishHandler, /existing_messages:true/);
   assert.match(publishHandler, /assignmentMapLimit\(cards,4/);
   assert.match(publishHandler, /memberIdentityEmbed/);
   assert.match(publishHandler, /unit_sort_order:index/);

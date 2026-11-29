@@ -72,7 +72,7 @@ export default async function handler(req, res) {
   }
   if ((req.method === "PUT" || req.method === "POST") && !requireSameOrigin(req, res)) return;
 
-  const codeCenterUrl = new URL(req.url, "https://swat-redline.vercel.app");
+  const codeCenterUrl = new URL(req.url, "https://swat-redline.swat-redline.workers.dev");
   if (req.method === "GET" && codeCenterUrl.searchParams.get("code_center") === "1") {
     if (!user.isOwner) return res.status(403).json({ error: "Only the portal owner can access source-code publishing." });
     const connected = Boolean(process.env.SWAT_GITHUB_TOKEN);
@@ -81,11 +81,11 @@ export default async function handler(req, res) {
       connected,
       repository: "yassin-mohamed1/swat-redline",
       branch: "main",
-      mode: "direct-production",
+      mode: "cloudflare-github-actions",
       limits: { maxFiles: 40, maxFileBytes: 262144, maxTotalBytes: 1048576 },
       message: connected
-        ? "GitHub publishing is configured. Approved packages commit directly to main and trigger the normal Vercel Production deployment."
-        : "GitHub publishing is not configured. Add SWAT_GITHUB_TOKEN as a Vercel Production Secret to enable source-code publishing."
+        ? "GitHub publishing is configured. Approved packages commit directly to main and trigger the Cloudflare Production deployment through GitHub Actions."
+        : "GitHub publishing is not configured. Add SWAT_GITHUB_TOKEN as a Cloudflare Worker secret to enable source-code publishing."
     });
   }
 
@@ -113,7 +113,7 @@ export default async function handler(req, res) {
     const githubToken = process.env.SWAT_GITHUB_TOKEN;
     if (!githubToken) {
       return res.status(503).json({
-        error: "Code package is valid, but GitHub publishing is not connected yet. Add the protected Vercel Production Secret SWAT_GITHUB_TOKEN with repository Contents: Read and write permission, then redeploy."
+        error: "Code package is valid, but GitHub publishing is not connected yet. Add the Cloudflare Worker secret SWAT_GITHUB_TOKEN with repository Contents: Read and write permission, then redeploy."
       });
     }
     try {
@@ -134,7 +134,7 @@ export default async function handler(req, res) {
           changed_paths:(Array.isArray(result.files)?result.files:update.files.map(item=>item.path)).slice(0,40)
         }
       });
-      return res.status(200).json({ ok: true, message: "Project changes committed to main. Vercel Production deployment has been triggered.", ...result });
+      return res.status(200).json({ ok: true, message: "Project changes committed to main. The Cloudflare deploy workflow will run after GitHub Actions completes.", ...result });
     } catch (error) {
       console.error("SWAT Code Center publish failed", error?.githubStatus || error?.status || "unknown", error?.message || "unknown");
       return res.status(error.status || 502).json({ error: error.message || "Could not publish the project update." });
@@ -162,7 +162,16 @@ export default async function handler(req, res) {
         "notificationChannelEnabled",
         "notificationMemberDmEnabled",
         "disciplinaryTargetMentionEnabled",
-        "automaticNotificationChannelId"
+        "automaticNotificationChannelId",
+        "unitCardDesign",
+        "resignationTemplateUrl",
+        "resignationCardDesign",
+        "dismissalTemplateUrl",
+        "dismissalCardDesign",
+        "warning1TemplateUrl",
+        "warning1CardDesign",
+        "warning2TemplateUrl",
+        "warning2CardDesign"
       ]);
       for (const row of rows) {
         if (!canReadAdminSettings && adminOnlySettingKeys.has(row.key)) continue;
@@ -173,7 +182,7 @@ export default async function handler(req, res) {
     if (req.method !== "PUT") { res.setHeader("Allow", "GET, PUT"); return res.status(405).json({ error: "Method not allowed" }); }
     const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
     if (!body.settings || typeof body.settings !== "object" || Array.isArray(body.settings)) return res.status(400).json({ error: "Settings object required" });
-    const allowed = new Set(["accentColor", "backgroundColor", "textOverrides", "styleOverrides", "siteImages", "notificationRoleMentionDisabled", "notificationChannelEnabled", "notificationMemberDmEnabled", "disciplinaryTargetMentionEnabled", "automaticNotificationChannelId", "customMenuItems"]);
+    const allowed = new Set(["accentColor", "backgroundColor", "textOverrides", "styleOverrides", "siteImages", "notificationRoleMentionDisabled", "notificationChannelEnabled", "notificationMemberDmEnabled", "disciplinaryTargetMentionEnabled", "automaticNotificationChannelId", "customMenuItems", "unitCardDesign", "resignationTemplateUrl", "resignationCardDesign", "dismissalTemplateUrl", "dismissalCardDesign", "warning1TemplateUrl", "warning1CardDesign", "warning2TemplateUrl", "warning2CardDesign"]);
     const rows = [];
     for (const [k, value] of Object.entries(body.settings)) {
       if (!allowed.has(k)) continue;
@@ -190,6 +199,132 @@ export default async function handler(req, res) {
       if (k.endsWith("Color") && (typeof value !== "string" || !/^#[0-9a-fA-F]{6}$/.test(value))) return res.status(400).json({ error: "Invalid color value" });
       if (["notificationRoleMentionDisabled", "notificationChannelEnabled", "notificationMemberDmEnabled", "disciplinaryTargetMentionEnabled"].includes(k) && typeof value !== "boolean") return res.status(400).json({ error: k + " must be a boolean" });
       const plainObject = (input) => Boolean(input) && typeof input === "object" && !Array.isArray(input) && (Object.getPrototypeOf(input) === Object.prototype || Object.getPrototypeOf(input) === null);
+      if (k === "unitCardDesign") {
+        const layerRanges = {
+          name: { x: [40, 900], y: [60, 330], size: [28, 160], rotation: [-180, 180] },
+          rank: { x: [40, 800], y: [400, 630], size: [18, 100], rotation: [-180, 180] },
+          callsign: { x: [760, 1350], y: [400, 630], size: [18, 100], rotation: [-180, 180] }
+        };
+        if (!plainObject(value) || Object.keys(value).some(key => !["name", "rank", "callsign", "avatar"].includes(key))) return res.status(400).json({ error: "Invalid unit card design" });
+        for (const [layer, ranges] of Object.entries(layerRanges)) {
+          const settings = value[layer];
+          if (!plainObject(settings) || Object.keys(settings).some(key => !Object.hasOwn(ranges, key))) return res.status(400).json({ error: "Invalid unit card " + layer + " settings" });
+          for (const [key, [min, max]] of Object.entries(ranges)) if (!Number.isFinite(settings[key]) || settings[key] < min || settings[key] > max) return res.status(400).json({ error: "Invalid unit card " + layer + " " + key });
+        }
+        const avatar = value.avatar;
+        if (!plainObject(avatar) || Object.keys(avatar).some(key => !["zoom", "cropX", "cropY"].includes(key)) ||
+            !Number.isFinite(avatar.zoom) || avatar.zoom < 0.8 || avatar.zoom > 2.5 ||
+            !Number.isFinite(avatar.cropX) || avatar.cropX < -100 || avatar.cropX > 100 ||
+            !Number.isFinite(avatar.cropY) || avatar.cropY < -100 || avatar.cropY > 100) return res.status(400).json({ error: "Invalid unit card avatar settings" });
+      }
+
+      if (k === "resignationTemplateUrl") {
+        if (typeof value !== "string" || value.length > 2048 ||
+            (value && !value.startsWith("/") && !value.toLowerCase().startsWith("https://"))) {
+          return res.status(400).json({ error: "رابط قالب الاستقالة غير صالح." });
+        }
+      }
+      if (k === "resignationCardDesign") {
+        const keys = ["photo", "name"];
+        if (!plainObject(value) || Object.keys(value).some(key => !keys.includes(key)) ||
+            !plainObject(value.photo) || !plainObject(value.name)) {
+          return res.status(400).json({ error: "إعدادات تصميم الاستقالة غير صالحة." });
+        }
+        const photo = value.photo, name = value.name;
+        const clampNumber = (input, fallback, min, max) => {
+          const number = Number(input);
+          return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
+        };
+        const x = clampNumber(photo.x, 379, 0, 1612);
+        const y = clampNumber(photo.y, 439, 0, 881);
+        const color = typeof name.color === "string" && /^#[0-9a-fA-F]{6}$/.test(name.color) ? name.color : "#f1e6d2";
+        const fontFamily = ["Arial", "Tahoma", "Impact", "Georgia", "Trebuchet MS"].includes(name.fontFamily) ? name.fontFamily : "Arial";
+        const align = ["left", "center", "right"].includes(name.align) ? name.align : "center";
+        storedValue = {
+          photo: {
+            x, y,
+            width: clampNumber(photo.width, 268, 60, 1672 - x),
+            height: clampNumber(photo.height, 254, 60, 941 - y),
+            zoom: clampNumber(photo.zoom, 1, 0.5, 3),
+            cropX: clampNumber(photo.cropX, 0, -100, 100),
+            cropY: clampNumber(photo.cropY, 0, -100, 100)
+          },
+          name: {
+            x: clampNumber(name.x, 980, 0, 1672),
+            y: clampNumber(name.y, 586, 0, 941),
+            size: clampNumber(name.size, 44, 12, 120),
+            color, fontFamily, align
+          }
+        };
+      }
+
+      if (k === "warning1TemplateUrl" || k === "warning2TemplateUrl") {
+        if (typeof value !== "string" || value.length > 2048 ||
+            (value && !value.startsWith("/") && !value.toLowerCase().startsWith("https://"))) {
+          return res.status(400).json({ error: "رابط قالب التحذير غير صالح." });
+        }
+      }
+      if (k === "warning1CardDesign" || k === "warning2CardDesign") {
+        const keys = ["photo", "name"];
+        if (!plainObject(value) || Object.keys(value).some(key => !keys.includes(key)) ||
+            !plainObject(value.photo) || !plainObject(value.name)) {
+          return res.status(400).json({ error: "إعدادات تصميم التحذير غير صالحة." });
+        }
+        const photo = value.photo, name = value.name;
+        const clampNumber = (input, fallback, min, max) => {
+          const number = Number(input);
+          return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
+        };
+        const x = clampNumber(photo.x, 327, 0, 1612);
+        const y = clampNumber(photo.y, 148, 0, 881);
+        const color = typeof name.color === "string" && /^#[0-9a-fA-F]{6}$/.test(name.color) ? name.color : "#f1f3f4";
+        const fontFamily = ["Arial", "Tahoma", "Impact", "Georgia", "Trebuchet MS"].includes(name.fontFamily) ? name.fontFamily : "Arial";
+        const align = ["left", "center", "right"].includes(name.align) ? name.align : "center";
+        storedValue = {
+          photo: {
+            x, y,
+            width: clampNumber(photo.width, 403, 60, 1672 - x),
+            height: clampNumber(photo.height, 494, 60, 941 - y),
+            zoom: clampNumber(photo.zoom, 1, 0.5, 3),
+            cropX: clampNumber(photo.cropX, 0, -100, 100),
+            cropY: clampNumber(photo.cropY, 0, -100, 100)
+          },
+          name: {
+            x: clampNumber(name.x, 1200, 0, 1672),
+            y: clampNumber(name.y, 319, 0, 941),
+            size: clampNumber(name.size, 80, 12, 120),
+            color, fontFamily, align
+          }
+        };
+      }
+
+      if (k === "dismissalTemplateUrl") {
+        if (typeof value !== "string" || value.length > 2048 ||
+            (value && !value.startsWith("/") && !value.toLowerCase().startsWith("https://"))) {
+          return res.status(400).json({ error: "رابط قالب الفصل غير صالح." });
+        }
+      }
+      if (k === "dismissalCardDesign") {
+        const keys = ["photo", "name"];
+        if (!plainObject(value) || Object.keys(value).some(key => !keys.includes(key)) ||
+            !plainObject(value.photo) || !plainObject(value.name)) {
+          return res.status(400).json({ error: "إعدادات تصميم الفصل غير صالحة." });
+        }
+        const photo = value.photo, name = value.name;
+        const clampNumber = (input, fallback, min, max) => {
+          const number = Number(input);
+          return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
+        };
+        const x = clampNumber(photo.x, 327, 0, 1612);
+        const y = clampNumber(photo.y, 148, 0, 881);
+        const color = typeof name.color === "string" && /^#[0-9a-fA-F]{6}$/.test(name.color) ? name.color : "#f1f3f4";
+        const fontFamily = ["Arial", "Tahoma", "Impact", "Georgia", "Trebuchet MS"].includes(name.fontFamily) ? name.fontFamily : "Arial";
+        const align = ["left", "center", "right"].includes(name.align) ? name.align : "center";
+        storedValue = {
+          photo: { x, y, width: clampNumber(photo.width, 403, 60, 1672 - x), height: clampNumber(photo.height, 494, 60, 941 - y), zoom: clampNumber(photo.zoom, 1, 0.5, 3), cropX: clampNumber(photo.cropX, 0, -100, 100), cropY: clampNumber(photo.cropY, 0, -100, 100) },
+          name: { x: clampNumber(name.x, 1200, 0, 1672), y: clampNumber(name.y, 319, 0, 941), size: clampNumber(name.size, 80, 12, 120), color, fontFamily, align }
+        };
+      }
       if (k === "textOverrides") {
         if (!plainObject(value) || Object.keys(value).length > 500) return res.status(400).json({ error: "Invalid text overrides" });
         for (const [selector, text] of Object.entries(value)) if (selector.length > 500 || !/^.{1,480}\|text\|\d+$/.test(selector) || typeof text !== "string" || text.length > 2000) return res.status(400).json({ error: "Invalid text override entry" });

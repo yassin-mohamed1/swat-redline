@@ -53,4 +53,6 @@ test("Code Center publishing is owner-only, same-origin protected, and writes on
   assert.match(api, /publishProjectCodePackage/);
   assert.match(publisher, /force: false/);
   assert.doesNotMatch(api, /eval\s*\(|new Function\s*\(/);
+  assert.ok(publisher.includes('const GITHUB_REPOSITORY = "yassin-mohamed1/swat-redline";'));
+  assert.ok(publisher.includes('["index.html", "wrangler.toml"]'));
 });

@@ -1,0 +1,12 @@
+name = "swat-redline"
+account_id = "51ce767ad8797dec7601475b42799943"
+main = "cloudflare/worker.js"
+compatibility_date = "2026-11-25"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+keep_vars = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
