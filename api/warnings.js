@@ -344,16 +344,23 @@ async function listAttendanceDashboard(cfg) {
     order: "completed_at.desc",
     limit: "2000"
   });
-  const [staffResponse, subjectResponse, stateResponse, exemptionResponse, leaveResponse, manualOverrideResponse] = await Promise.all([
+  const automaticActionQuery = new URLSearchParams({
+    actor_name: "eq.S.W.A.T. REDLINE • Attendance Automation",
+    select: "discord_user_id,action_type,warning_level,status,role_sync_status,channel_status,dm_status,error_code,dm_error_code,created_at",
+    order: "created_at.desc",
+    limit: "2000"
+  });
+  const [staffResponse, subjectResponse, stateResponse, exemptionResponse, leaveResponse, manualOverrideResponse, automaticActionResponse] = await Promise.all([
     db(cfg, "staff_profiles?" + staffQuery.toString()),
     db(cfg, "disciplinary_subjects?" + subjectQuery.toString()),
     db(cfg, "attendance_sync_state?" + attendanceStateQuery.toString()),
     db(cfg, "attendance_exemptions?select=discord_user_id,enabled,reason,created_at,updated_at&limit=1000"),
     db(cfg, "attendance_leave_requests?status=eq.approved&select=discord_user_id,start_date,end_date,cutoff_date,created_at&order=end_date.desc&limit=2000"),
-    db(cfg, "disciplinary_actions?" + manualOverrideQuery.toString())
+    db(cfg, "disciplinary_actions?" + manualOverrideQuery.toString()),
+    db(cfg, "disciplinary_actions?" + automaticActionQuery.toString())
   ]);
   if (!staffResponse.ok || !subjectResponse.ok || !stateResponse.ok ||
-      !exemptionResponse.ok || !leaveResponse.ok || !manualOverrideResponse.ok) {
+      !exemptionResponse.ok || !leaveResponse.ok || !manualOverrideResponse.ok || !automaticActionResponse.ok) {
     throw new Error("تعذّر تحميل الأعضاء أو حالات التحذيرات أو إعدادات واستثناءات البصمة.");
   }
   const allStaff = await staffResponse.json();
@@ -362,12 +369,18 @@ async function listAttendanceDashboard(cfg) {
   const exemptionRows = await exemptionResponse.json();
   const approvedLeaveRows = await leaveResponse.json();
   const manualOverrideRows = await manualOverrideResponse.json();
+  const automaticActionRows = await automaticActionResponse.json();
   const subjectById = new Map(subjects.map(subject => [String(subject.discord_user_id), subject]));
   const exemptionById = new Map(exemptionRows.map(row => [String(row.discord_user_id), row]));
   const manualOverrideById = new Map();
   for (const action of manualOverrideRows) {
     const id = String(action.discord_user_id || "");
     if (id && !manualOverrideById.has(id)) manualOverrideById.set(id, action);
+  }
+  const automaticActionById = new Map();
+  for (const action of automaticActionRows) {
+    const id = String(action.discord_user_id || "");
+    if (id && !automaticActionById.has(id)) automaticActionById.set(id, action);
   }
   const leavesById = new Map();
   for (const leave of approvedLeaveRows) {
@@ -527,6 +540,60 @@ async function listAttendanceDashboard(cfg) {
     const absenceBaseline = isAttendanceExempt ? "exempt"
       : isOnApprovedLeave ? "approved_leave"
       : baselineSource;
+
+    const automaticAction = automaticActionById.get(id) || null;
+    const automaticActionAtMs = Date.parse(automaticAction?.created_at || "");
+    const automaticActionInCycle = automaticAction && (
+      !Number.isFinite(cycleStartedAtMs) ||
+      (Number.isFinite(automaticActionAtMs) && automaticActionAtMs >= cycleStartedAtMs)
+    );
+    const actionAfterLastStamp = automaticActionInCycle && (
+      !Number.isFinite(lastAttendanceMs) ||
+      !Number.isFinite(automaticActionAtMs) ||
+      automaticActionAtMs >= lastAttendanceMs
+    );
+    const subjectActionAtMs = Date.parse(subject?.last_action_at || "");
+    const automaticActionSuperseded = Number.isFinite(subjectActionAtMs) &&
+      Number.isFinite(automaticActionAtMs) && subjectActionAtMs > automaticActionAtMs;
+    const currentWarningLevel = subject?.status === "dismissed" ? 3 : Number(subject?.warning_level || 0);
+    const nextAutomaticStage = currentWarningLevel + 1;
+    const warningDelayDate = Number.isFinite(subjectActionAtMs)
+      ? dateOrdinal(riyadhDateKey(new Date(subjectActionAtMs)))
+      : null;
+    const warningDelaySatisfied = currentWarningLevel === 0 || warningDelayDate === null ||
+      todayOrdinal - warningDelayDate >= 7;
+    const automaticStageDue = !isAttendanceExempt && !isOnApprovedLeave &&
+      nextAutomaticStage >= 1 && nextAutomaticStage <= 3 &&
+      daysSinceLast >= nextAutomaticStage * 7 && warningDelaySatisfied;
+    let automaticActionIssue = null;
+    if (automaticActionInCycle && actionAfterLastStamp && !automaticActionSuperseded) {
+      const failedAction = automaticAction.status !== "completed" ||
+        automaticAction.role_sync_status === "failed" ||
+        automaticAction.channel_status === "failed";
+      if (failedAction && Number(automaticAction.warning_level) === nextAutomaticStage) {
+        automaticActionIssue = {
+          status: "failed",
+          warning_level: Number(automaticAction.warning_level),
+          action_type: automaticAction.action_type,
+          error_code: automaticAction.error_code || null
+        };
+      } else if (automaticAction.status === "completed" && automaticAction.dm_status === "failed") {
+        automaticActionIssue = {
+          status: "dm_failed",
+          warning_level: Number(automaticAction.warning_level),
+          action_type: automaticAction.action_type,
+          error_code: automaticAction.dm_error_code || null
+        };
+      }
+    }
+    if (!automaticActionIssue && automaticStageDue) {
+      automaticActionIssue = {
+        status: "pending",
+        warning_level: nextAutomaticStage,
+        action_type: nextAutomaticStage === 3 ? "dismissal" : "warning",
+        error_code: null
+      };
+    }
     const weekCount = daily.filter(([date])=>{const ordinal=dateOrdinal(date);return ordinal!==null&&ordinal>=weekStartOrdinal&&ordinal<=todayOrdinal;}).length;
     let streak=0,previousOrdinal=null;
     for(const [date] of daily){const ordinal=dateOrdinal(date);if(ordinal===null)continue;if(previousOrdinal===null)streak=1;else if(previousOrdinal-ordinal===1)streak++;else break;previousOrdinal=ordinal;}
@@ -542,7 +609,8 @@ async function listAttendanceDashboard(cfg) {
       last_seven_days:weekCount,total_days:daily.length,current_streak_days:streak,
       warning_level:Number(subject?.warning_level||0),warning_status:subject?.status||"clear",
       warning_reason:subject?.last_reason||null,warning_updated_at:subject?.last_action_at||null,
-      warning_expires_at:subject?.warning_expires_at||null
+      warning_expires_at:subject?.warning_expires_at||null,
+      automatic_action_issue:automaticActionIssue
     };
   });
   const activeSwat=members.filter(member=>member.is_swat_member);
