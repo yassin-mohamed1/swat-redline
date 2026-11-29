@@ -16,6 +16,7 @@ test("the English dictionary includes key administration and workflow labels", (
   const translations = JSON.parse(match[1]);
   assert.equal(translations["حالة ربط GitHub"], "GitHub connection status");
   assert.equal(translations["هوية Discord"], "Discord identity");
+  assert.equal(translations["يومان"], "Two days");
   assert.equal(translations["تاريخ بداية الإجازة *"], "Leave start date *");
   assert.equal(translations["الرتبة الرسمية في المدينة (City Rank)"], "Official in-city rank (City Rank)");
   assert.equal(translations["اختيار قالب استقالة جديد أو استبدال القالب الحالي (PNG شفاف)"], "Choose a new resignation template or replace the current one (transparent PNG)");
@@ -32,6 +33,9 @@ test("responsive layout contains overflow and keyboard-focus guardrails", () => 
   assert.match(source, /\.tablewrap\{max-width:100%;overflow-x:auto/);
   assert.match(source, /button:focus-visible,a:focus-visible,input:focus-visible/);
   assert.match(source, /@media\(max-width:720px\)/);
+  assert.ok(source.includes('document.visibilityState==='));
+  assert.ok(source.includes("activePage==='page-dashboard'"));
+  assert.ok(source.includes("activePage==='page-audit'"));
 });
 
 test("person directory thumbnails use lazy loading", () => {
