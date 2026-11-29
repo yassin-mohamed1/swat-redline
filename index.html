@@ -2336,6 +2336,16 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
  </select>
  <div id="automaticNotificationChannelStatus" class="muted">جاري تحميل القناة المحددة...</div>
 </div>
+<div style="border-top:1px solid #292d33;padding-top:16px;display:grid;gap:10px">
+ <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+  <div style="flex:1;min-width:220px"><b>روم إعلانات الموقع الرسمية</b><p class="muted" style="margin:6px 0 0;line-height:1.8">اختر الروم التي تستقبل التعميمات والإعلانات الرسمية المنشورة من صفحة الإعلانات بالموقع. هذا الإعداد مستقل عن قناة الإشعارات التلقائية وروم التحذيرات والبصمة والرسائل الخاصة.</p></div>
+  <button class="btn" type="button" onclick="loadSiteNoticeChannels()">↻ تحديث القنوات</button>
+ </div>
+ <select id="siteNoticeChannelSelect" disabled onchange="saveSiteNoticeChannel(this.value)" style="width:100%;min-height:42px;background:#101318;color:var(--text);border:1px solid #39404a;border-radius:9px;padding:9px 11px">
+  <option value="">جاري تحميل قنوات Discord...</option>
+ </select>
+ <div id="siteNoticeChannelStatus" class="muted">جاري تحميل روم إعلانات الموقع...</div>
+</div>
 <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>السماح للموقع بالنشر في سيرفر Discord</b><p class="muted" style="margin:6px 0 0;line-height:1.8">عند الإيقاف، لن ينشر الموقع التنبيهات في القناة المحددة أعلاه أو قناة الأدلة والملفات. هذا لا يؤثر على الرسائل الخاصة أو الإرسال اليدوي من صفحة «إرسال الرسائل».</p></div><label for="notificationChannelEnabledToggle" style="display:flex;align-items:center;gap:9px;padding:10px 13px;background:#17191d;border:1px solid #343840;border-radius:9px;white-space:nowrap"><input id="notificationChannelEnabledToggle" type="checkbox" disabled onchange="saveNotificationDeliveryPreference('notificationChannelEnabled',this.checked)" style="accent-color:var(--red);width:18px;height:18px"> السماح بالنشر في الروم</label></div><div id="notificationChannelEnabledStatus" class="muted">جاري تحميل إعداد النشر...</div>
 <div style="border-top:1px solid #292d33;padding-top:15px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>السماح بإرسال الرسائل الخاصة للأعضاء</b><p class="muted" style="margin:6px 0 0;line-height:1.8">عند الإيقاف، لن تُرسل رسائل خاصة للأعضاء. وفي وضع التجربة، يستقبل المالك نسخة فقط إذا كان استقبال الرسائل الخاصة مفعّلًا في إعداداته الشخصية.</p></div><label for="notificationMemberDmEnabledToggle" style="display:flex;align-items:center;gap:9px;padding:10px 13px;background:#17191d;border:1px solid #343840;border-radius:9px;white-space:nowrap"><input id="notificationMemberDmEnabledToggle" type="checkbox" disabled onchange="saveNotificationDeliveryPreference('notificationMemberDmEnabled',this.checked)" style="accent-color:var(--red);width:18px;height:18px"> السماح بالخاص للأعضاء</label></div><div id="notificationMemberDmEnabledStatus" class="muted">جاري تحميل إعداد الرسائل الخاصة...</div>
 <div class="muted" style="padding:10px;border-radius:8px;background:#17191d">وضع التجربة: أوقف الخيارين؛ سيصل التنبيه إلى المالك فقط في الخاص، دون نشره في أي روم ودون إرساله لبقية الأعضاء.</div>
@@ -3002,7 +3012,7 @@ const demoPhotos=['https://images.unsplash.com/photo-1500648767791-00dcc994a43e?
 const seed=[];
 if(!localStorage.getItem('redline_cleanup_v3')){['redline_people','redline_operations','redline_reports','redline_audit'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('redline_cleanup_v3','1')}let people=JSON.parse(localStorage.getItem('redline_people')||'null')||[];let cases=JSON.parse(localStorage.getItem('redline_cases')||'null')||[];let investigations=JSON.parse(localStorage.getItem('redline_investigations')||'null')||[];let audit=JSON.parse(localStorage.getItem('redline_audit')||'null')||[];let tasks=JSON.parse(localStorage.getItem('redline_tasks')||'null')||[];let operations=JSON.parse(localStorage.getItem('redline_operations')||'null')||[];let reports=JSON.parse(localStorage.getItem('redline_reports')||'null')||[];let announcements=JSON.parse(localStorage.getItem('redline_announcements')||'null')||[];let siteNotices=JSON.parse(localStorage.getItem('redline_site_notices')||'null')||[];let rules=JSON.parse(localStorage.getItem('redline_rules')||'null')||[['SOP-001','قوانين التعامل مع المطلوبين','آخر تحديث: 18 أكتوبر 2026'],['SOP-002','إجراءات القبض والتفتيش داخل RP','إصدار 1.0'],['SOP-003','قواعد الانضباط والتواصل','إصدار 1.0'],['SOP-004','إجراءات كتابة التقارير','إصدار 1.0']];let deletedRuleIds=JSON.parse(localStorage.getItem('redline_deleted_rule_ids')||'null')||[];let dailyCommands=JSON.parse(localStorage.getItem('redline_daily_commands')||'null')||['مراجعة ملفات المطلوبين ذات الأولوية العالية.','تحديث تقارير العمليات قبل نهاية المناوبة.','تأكيد قراءة آخر تعميم صادر من القيادة.'].map(text=>({text}));
 let currentUser='Discord user';let currentUserId=null;let currentIsOwner=false;let currentIsWebsiteAdmin=false;let currentCanAdmin=false;let currentWebsiteAdminRoleId='';let discordRoleCandidates=[];let discordRoleCandidateSelection=new Set();let discordRoleCandidateScanComplete=true;let discordRoleCandidateBusy=false;let currentCanManageWarnings=false;let attentionAlerts=[];let attentionAlertsBusy=false;let attentionAlertsPollTimer=null;let attentionAlertsLastError="";
-let discordSavedMessages=[];let discordSavedChannels=null;let discordSavedMessagesBusy=false;let discordSavedMessageDelivery={};let discordDmRecipientsState={loaded:false,dm_enabled:false,broadcast_enabled:false,recipients:[],recipient_count:0,max_recipients:200,error:null};let discordSavedChannelsBusy=false;let discordMessageEditingId=null;let discordMessageSaveBusy=false;let discordMessageImages=[];let discordSavedMentionData={roles:[],members_search_available:true,members_search_error:null};let discordMentionSearchResults={};let discordMentionSearchTimers={};let discordMentionPickerOpen={};let discordMentionSelections={};let discordMessageChannelSelections={};let discordMentionSearchState={};let discordPickerPortalState={};let discordMentionSearchQuery={};let discordChannelPickerOpen={};let discordChannelSearchQuery={};let currentCanManageAssignments=false;let warningData={members:[],subjects:[],actions:[]};let attendanceData={members:[],generated_at:null};let attendanceLeaveRequests=[];let myAttendanceLeaveRequests=[];let attendanceLeaveCutTargetId=null;let myAttendanceLeaveLoadBusy=false;let myAttendanceLeaveLoadPromise=null;let myAttendanceLeaveLoadState='idle';let attendanceLeaveReviewTargetId=null;let attendanceLeaveReviewStatus=null;let attendanceExemptionSelection=new Set();let attendanceLeaveLoadBusy=false;let attendanceLeaveSaveBusy=false;let attendanceExemptionSaveBusy=false;let attendanceLoadBusy=false;let attendanceRecordFilter='all';let attendanceNoticeSending=false;let assignmentData={members:[],roles:[],callsigns:[],bot:{can_manage_roles:false,top_role:''}};let assignmentTargetId='';let unitCardOrderIds=[];let unitCardOrderDirty=false;let unitCardOrderBusy=false;const assignmentIdentityBusy=new Set();let warningSourceMode='registered';let warningRecordFilter='all';let warningShowArchived=false;let warningManageTargetId='';let warningEditingActionId='';let siteSettings={accentColor:'#39d69b',backgroundColor:'#090a0c',automaticNotificationChannelId:'',textOverrides:{},styleOverrides:{},siteImages:{banner:'',background:'',gallery:[]},customMenuItems:[]};let visualEditMode=false;let pendingImages=[];let pendingImageDescriptions=[];
+let discordSavedMessages=[];let discordSavedChannels=null;let discordSavedMessagesBusy=false;let discordSavedMessageDelivery={};let discordDmRecipientsState={loaded:false,dm_enabled:false,broadcast_enabled:false,recipients:[],recipient_count:0,max_recipients:200,error:null};let discordSavedChannelsBusy=false;let discordMessageEditingId=null;let discordMessageSaveBusy=false;let discordMessageImages=[];let discordSavedMentionData={roles:[],members_search_available:true,members_search_error:null};let discordMentionSearchResults={};let discordMentionSearchTimers={};let discordMentionPickerOpen={};let discordMentionSelections={};let discordMessageChannelSelections={};let discordMentionSearchState={};let discordPickerPortalState={};let discordMentionSearchQuery={};let discordChannelPickerOpen={};let discordChannelSearchQuery={};let currentCanManageAssignments=false;let warningData={members:[],subjects:[],actions:[]};let attendanceData={members:[],generated_at:null};let attendanceLeaveRequests=[];let myAttendanceLeaveRequests=[];let attendanceLeaveCutTargetId=null;let myAttendanceLeaveLoadBusy=false;let myAttendanceLeaveLoadPromise=null;let myAttendanceLeaveLoadState='idle';let attendanceLeaveReviewTargetId=null;let attendanceLeaveReviewStatus=null;let attendanceExemptionSelection=new Set();let attendanceLeaveLoadBusy=false;let attendanceLeaveSaveBusy=false;let attendanceExemptionSaveBusy=false;let attendanceLoadBusy=false;let attendanceRecordFilter='all';let attendanceNoticeSending=false;let assignmentData={members:[],roles:[],callsigns:[],bot:{can_manage_roles:false,top_role:''}};let assignmentTargetId='';let unitCardOrderIds=[];let unitCardOrderDirty=false;let unitCardOrderBusy=false;const assignmentIdentityBusy=new Set();let warningSourceMode='registered';let warningRecordFilter='all';let warningShowArchived=false;let warningManageTargetId='';let warningEditingActionId='';let siteSettings={accentColor:'#39d69b',backgroundColor:'#090a0c',automaticNotificationChannelId:'',siteNoticeChannelId:'',textOverrides:{},styleOverrides:{},siteImages:{banner:'',background:'',gallery:[]},customMenuItems:[]};let visualEditMode=false;let pendingImages=[];let pendingImageDescriptions=[];
 const attendanceStageAdvanceBusy=new Set();
 let sharedSyncReady=false,sharedSaveTimer=null,sharedUpdatedAt=null,sharedSyncBusy=false,sharedWriteQueued=false,sharedWriteConflict=false,sharedLastSaveError=null;let siteNoticeStatusRefreshBusy=false,siteNoticeStatusCheckedAt=0,editingSiteNoticeId=null;
 function save(){
@@ -6742,12 +6752,83 @@ async function saveAutomaticNotificationChannel(value){
  }
 }
 
+async function loadSiteNoticeChannels(){
+ if(!currentCanAdmin)return;
+ const select=document.getElementById('siteNoticeChannelSelect');
+ const status=document.getElementById('siteNoticeChannelStatus');
+ if(!select||!status)return;
+ select.disabled=true;status.textContent='جارٍ تحميل قنوات Discord...';
+ try{
+  const response=await fetch('/api/notifications/send?action=saved_message_channels',{credentials:'same-origin',cache:'no-store'});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'تعذّر تحميل قنوات Discord.');
+  const channels=(Array.isArray(data.channels)?data.channels:[])
+   .filter(item=>['0','5'].includes(String(item.type))&&String(item.id)!==BLOCKED_AUTOMATIC_NOTIFICATION_CHANNEL_ID);
+  const selected=String(siteSettings.siteNoticeChannelId||'').trim();
+  const options=['<option value="">— اختر روم إعلانات الموقع —</option>'];
+  if(selected&&!channels.some(item=>String(item.id)===selected)){
+   options.push('<option value="'+esc(selected)+'" disabled>الروم المحفوظة غير متاحة حاليًا ('+esc(selected)+')</option>');
+  }
+  for(const channel of channels){
+   const category=channel.category_name?' • '+channel.category_name:'';
+   const label='#'+String(channel.name||'بدون اسم')+category;
+   options.push('<option value="'+esc(String(channel.id))+'" data-available="true">'+esc(label)+'</option>');
+  }
+  select.innerHTML=options.join('');select.value=selected;
+  const current=channels.find(item=>String(item.id)===selected);
+  if(current){
+   status.textContent='الروم الحالية: #'+String(current.name||'Discord channel')+'. كل التعميمات الرسمية الجديدة ستُنشر هنا.';
+  }else if(selected){
+   status.textContent='الروم المحفوظة غير ظاهرة للبوت أو تم حذفها. اختر رومًا أخرى قبل نشر تعميم جديد.';
+  }else{
+   status.textContent='لم يتم اختيار روم مخصصة بعد. اختر الروم الأساسية لاستقبال إعلانات الموقع.';
+  }
+ }catch(error){
+  select.innerHTML='<option value="">تعذّر تحميل القنوات</option>';
+  status.textContent=error.message||'تعذّر تحميل قنوات Discord.';
+ }finally{select.disabled=false;}
+}
+async function saveSiteNoticeChannel(value){
+ if(!currentCanAdmin)return;
+ const select=document.getElementById('siteNoticeChannelSelect');
+ const status=document.getElementById('siteNoticeChannelStatus');
+ if(!select||!status)return;
+ const previous=String(siteSettings.siteNoticeChannelId||'').trim();
+ const next=String(value||'').trim();
+ if(!next){
+  select.value=previous;
+  status.textContent='يجب اختيار روم صالحة لإعلانات الموقع.';
+  return;
+ }
+ if(!/^\d{17,20}$/.test(next)||next===BLOCKED_AUTOMATIC_NOTIFICATION_CHANNEL_ID){
+  select.value=previous;
+  status.textContent='الروم المحددة غير صالحة لإعلانات الموقع.';
+  toast('اختر رومًا نصية أو روم إعلانات من القائمة.');
+  return;
+ }
+ const option=Array.from(select.options).find(item=>item.value===next);
+ if(!option||option.dataset.available!=='true'){
+  select.value=previous;status.textContent='اختر رومًا ظاهرة للبوت ومتاحة للإرسال.';return;
+ }
+ select.disabled=true;status.textContent='جاري حفظ روم إعلانات الموقع...';
+ try{
+  await saveSettingPayload({siteNoticeChannelId:next});
+  siteSettings.siteNoticeChannelId=next;
+  status.textContent='تم حفظ الروم الأساسية: '+option.textContent+'. ستُستخدم في التعميمات الجديدة.';
+  toast('تم حفظ روم إعلانات الموقع');
+ }catch(error){
+  select.value=previous;
+  status.textContent='تعذّر حفظ روم إعلانات الموقع.';
+  toast(error.message||'تعذّر حفظ الروم');
+ }finally{select.disabled=false;}
+}
+
 async function loadSiteSettings(){
- try{const r=await fetch('/api/admin/settings',{credentials:'same-origin',cache:'no-store'}),d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'تعذر تحميل الإعدادات');siteSettings={...siteSettings,...d.settings};siteSettings.automaticNotificationChannelId=typeof siteSettings.automaticNotificationChannelId==='string'?siteSettings.automaticNotificationChannelId:'';siteSettings.textOverrides=siteSettings.textOverrides||{};siteSettings.styleOverrides=siteSettings.styleOverrides||{};siteSettings.siteImages=siteSettings.siteImages||{banner:'',background:'',gallery:[]};document.getElementById('settingAccent').value=siteSettings.accentColor||'#39d69b';document.getElementById('settingBackground').value=siteSettings.backgroundColor||'#090a0c';const mentionToggle=document.getElementById('notificationMentionDisabledToggle'),mentionStatus=document.getElementById('notificationMentionStatus');if(mentionToggle){mentionToggle.checked=siteSettings.notificationRoleMentionDisabled!==false;mentionToggle.disabled=false}if(mentionStatus)mentionStatus.textContent=mentionToggle?.checked?'منشن SWAT متوقف؛ لن يظهر منشن الرتبة في التنبيهات والتحذيرات وقرارات الفصل.':'منشن SWAT مفعّل؛ سيظهر منشن الرتبة في التنبيهات والتحذيرات وقرارات الفصل.';const channelToggle=document.getElementById('notificationChannelEnabledToggle'),channelStatus=document.getElementById('notificationChannelEnabledStatus');if(channelToggle){channelToggle.checked=siteSettings.notificationChannelEnabled===true;channelToggle.disabled=false}if(channelStatus)channelStatus.textContent=channelToggle?.checked?'النشر في روم 🔴 SWAT • WARNING مسموح.':'النشر في روم Discord متوقف؛ لن ينشر الموقع أي رسالة في الروم.';const dmToggle=document.getElementById('notificationMemberDmEnabledToggle'),dmStatus=document.getElementById('notificationMemberDmEnabledStatus');if(dmToggle){dmToggle.checked=siteSettings.notificationMemberDmEnabled===true;dmToggle.disabled=false}if(dmStatus)dmStatus.textContent=dmToggle?.checked?'الرسائل الخاصة مسموحة للأعضاء الذين فعّلوها من إعداداتهم الشخصية.':'إرسال الخاص للأعضاء متوقف؛ وضع المالك فقط يخضع لتفضيله الشخصي أيضًا.';
+ try{const r=await fetch('/api/admin/settings',{credentials:'same-origin',cache:'no-store'}),d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'تعذر تحميل الإعدادات');siteSettings={...siteSettings,...d.settings};siteSettings.automaticNotificationChannelId=typeof siteSettings.automaticNotificationChannelId==='string'?siteSettings.automaticNotificationChannelId:'';siteSettings.siteNoticeChannelId=typeof siteSettings.siteNoticeChannelId==='string'?siteSettings.siteNoticeChannelId:'';siteSettings.textOverrides=siteSettings.textOverrides||{};siteSettings.styleOverrides=siteSettings.styleOverrides||{};siteSettings.siteImages=siteSettings.siteImages||{banner:'',background:'',gallery:[]};document.getElementById('settingAccent').value=siteSettings.accentColor||'#39d69b';document.getElementById('settingBackground').value=siteSettings.backgroundColor||'#090a0c';const mentionToggle=document.getElementById('notificationMentionDisabledToggle'),mentionStatus=document.getElementById('notificationMentionStatus');if(mentionToggle){mentionToggle.checked=siteSettings.notificationRoleMentionDisabled!==false;mentionToggle.disabled=false}if(mentionStatus)mentionStatus.textContent=mentionToggle?.checked?'منشن SWAT متوقف؛ لن يظهر منشن الرتبة في التنبيهات والتحذيرات وقرارات الفصل.':'منشن SWAT مفعّل؛ سيظهر منشن الرتبة في التنبيهات والتحذيرات وقرارات الفصل.';const channelToggle=document.getElementById('notificationChannelEnabledToggle'),channelStatus=document.getElementById('notificationChannelEnabledStatus');if(channelToggle){channelToggle.checked=siteSettings.notificationChannelEnabled===true;channelToggle.disabled=false}if(channelStatus)channelStatus.textContent=channelToggle?.checked?'النشر في روم 🔴 SWAT • WARNING مسموح.':'النشر في روم Discord متوقف؛ لن ينشر الموقع أي رسالة في الروم.';const dmToggle=document.getElementById('notificationMemberDmEnabledToggle'),dmStatus=document.getElementById('notificationMemberDmEnabledStatus');if(dmToggle){dmToggle.checked=siteSettings.notificationMemberDmEnabled===true;dmToggle.disabled=false}if(dmStatus)dmStatus.textContent=dmToggle?.checked?'الرسائل الخاصة مسموحة للأعضاء الذين فعّلوها من إعداداتهم الشخصية.':'إرسال الخاص للأعضاء متوقف؛ وضع المالك فقط يخضع لتفضيله الشخصي أيضًا.';
 const disciplinaryTargetToggle=document.getElementById('disciplinaryTargetMentionToggle'),disciplinaryTargetStatus=document.getElementById('disciplinaryTargetMentionStatus');
 if(disciplinaryTargetToggle){disciplinaryTargetToggle.checked=siteSettings.disciplinaryTargetMentionEnabled!==false;disciplinaryTargetToggle.disabled=false}
 if(disciplinaryTargetStatus)disciplinaryTargetStatus.textContent=disciplinaryTargetToggle?.checked?'منشن العضو المستهدف مفعّل في إعلانات التحذيرات والفصل.':'منشن العضو المستهدف متوقف في إعلانات التحذيرات والفصل.';
-applySiteSettings();renderSiteImageSettings();renderSiteCustomMenus();if(currentCanAdmin)await loadAutomaticNotificationChannels();document.getElementById('settingsStatus').textContent='تم تحميل الإعدادات المحفوظة.'}catch(e){document.getElementById('settingsStatus').textContent=e.message||'تعذر تحميل الإعدادات'}
+applySiteSettings();renderSiteImageSettings();renderSiteCustomMenus();if(currentCanAdmin){await loadAutomaticNotificationChannels();await loadSiteNoticeChannels()}document.getElementById('settingsStatus').textContent='تم تحميل الإعدادات المحفوظة.'}catch(e){document.getElementById('settingsStatus').textContent=e.message||'تعذر تحميل الإعدادات'}
 }
 async function saveNotificationMentionPreference(disabled){
  if(!currentCanAdmin)return;
