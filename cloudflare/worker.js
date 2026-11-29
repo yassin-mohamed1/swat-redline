@@ -67,6 +67,59 @@ async function readBody(request) {
   return text;
 }
 
+function updateMessageEditorCopy(html) {
+  const replacements = [
+    [
+      '"رسالة واحدة فقط في Discord":"One Discord Message Only",',
+      '"تقسيم تلقائي للرسائل الطويلة":"Automatic Long-Message Splitting",'
+    ],
+    [
+      '"النصوص القصيرة تظهر داخل بطاقة رسمية أنيقة. النص الطويل يُرفق كملف TXT واحد داخل نفس الرسالة، من غير تقسيمه إلى عدة رسائل. القنوات مرتبة حسب التصنيفات، وتشمل النصية والصوتية والمنتديات والمحادثات النشطة التي يستطيع البوت رؤيتها.":"Short text appears in a polished embed. Long text is attached as one TXT file to the same message, never split across multiple messages. Channels are grouped by category and include text, voice, forum and active thread channels visible to the bot.",',
+      '"النصوص القصيرة تُرسل كرسالة واحدة، والطويلة تُقسّم تلقائيًا إلى أجزاء متتابعة داخل Discord بدل ملف TXT. أول جزء يحتفظ بالصور والمنشنات والأزرار، وبحد أقصى 50 جزءًا لكل إرسال.":"Short messages are sent as one message. Long messages are automatically split into sequential Discord messages instead of a TXT file. The first part keeps images, mentions and buttons; up to 50 parts per send.",'
+    ],
+    [
+      '"لن نضع حدًا للحروف داخل الموقع. إذا كان النص أطول من حد عرض Discord داخل الـEmbed (4096 حرفًا)، سيُرسل في ملف TXT واحد مرفق مع نفس الرسالة. النص لن يُقسم إلى عدة رسائل. حجم المرفق النهائي يظل خاضعًا لحدود رفع الملفات في Discord.":"The website does not impose a character cap. Text longer than Discord\'s 4,096-character embed description limit is attached as one TXT file to the same message, never split across multiple messages. Discord attachment size limits still apply.",',
+      '"الموقع لا يفرض حدًا عمليًا صغيرًا للنص. عند تجاوز حد الرسالة في Discord، يُقسّم النص تلقائيًا إلى أجزاء متتابعة، بحد أقصى 50 جزءًا لكل عملية إرسال.":"The website supports long text. When the Discord message limit is exceeded, the text is automatically split into sequential messages, up to 50 parts per send.",'
+    ],
+    [
+      "رسالة واحدة فقط في Discord",
+      "تقسيم تلقائي للرسائل الطويلة"
+    ],
+    [
+      "النصوص القصيرة تظهر داخل بطاقة رسمية أنيقة. النص الطويل يُرفق كملف TXT واحد داخل نفس الرسالة، من غير تقسيمه إلى عدة رسائل. القنوات مرتبة حسب التصنيفات، وتشمل النصية والصوتية والمنتديات والمحادثات النشطة التي يستطيع البوت رؤيتها.",
+      "النصوص القصيرة تُرسل كرسالة واحدة، والطويلة تُقسّم تلقائيًا إلى أجزاء متتابعة داخل Discord بدل ملف TXT. أول جزء يحتفظ بالصور والمنشنات والأزرار، وبحد أقصى 50 جزءًا لكل إرسال."
+    ],
+    [
+      "يمكنك ترك الاسم فارغًا لإرسال الرسالة بدون عنوان. إذا تركت النص فارغًا سيستخدم النظام نص الإشعار الافتراضي. إذا كان النص أطول من حد عرض Discord، فسيُرسل في ملف TXT واحد مرفق مع نفس الرسالة دون تقسيمه إلى عدة رسائل.",
+      "يمكنك ترك الاسم فارغًا لإرسال الرسالة بدون عنوان. إذا تركت النص فارغًا سيستخدم النظام نص الإشعار الافتراضي. إذا تجاوز النص حد Discord، سيقسّمه النظام تلقائيًا إلى رسائل متتابعة داخل القناة أو الخاص، دون تحويله إلى ملف TXT. الحد الآمن 50 جزءًا لكل إرسال."
+    ]
+  ];
+  let output = html;
+  for (const [before, after] of replacements) {
+    output = output.replaceAll(before, after);
+  }
+  return output;
+}
+
+async function fetchStaticAsset(request, env) {
+  const response = await env.ASSETS.fetch(request);
+  const contentType = response.headers.get("content-type") || "";
+  if (!response.ok || !contentType.toLowerCase().includes("text/html")) return response;
+
+  const html = await response.text();
+  const updated = updateMessageEditorCopy(html);
+  if (updated === html) return new Response(html, response);
+
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  headers.set("cache-control", "no-store");
+  return new Response(updated, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 function createNodeResponse() {
   let statusCode = 200;
   let body;
@@ -146,7 +199,7 @@ export default {
     const handler = API_ROUTES.get(url.pathname);
 
     if (!url.pathname.startsWith("/api/")) {
-      return env.ASSETS.fetch(request);
+      return fetchStaticAsset(request, env);
     }
     if (!handler) {
       return Response.json({ error: "API route not found" }, { status: 404 });
