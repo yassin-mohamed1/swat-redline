@@ -40,7 +40,9 @@ test("admin alert routing, voice verification, and one-time channel cleanup are 
   assert.match(warnings, /processAttendanceAdminNotifications/);
   assert.match(warnings, /processAttendanceAdminNotifications\(cfg, dashboard\)/);
   assert.match(warnings, /admin_notifications: adminNotifications/);
-  assert.match(warnings, /stage \* 7 \* 86400000/);
+  assert.match(warnings, /absenceStartOrdinal \+ stage \* 7/);
+  assert.match(warnings, /dateKeyFromOrdinal\(lastActionOrdinal \+ 7\)/);
+  assert.match(warnings, /riyadhMidnightIso\(absenceDueDate\)/);
   assert.match(warnings, /voice_verification_status: "eq.pending"/);
   assert.match(warnings, /attendance_date: "lt\." \+ today/);
   assert.match(warnings, /voice_check_status: "eq.pending"/);
