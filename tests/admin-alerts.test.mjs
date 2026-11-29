@@ -42,7 +42,9 @@ test("admin alert routing, voice verification, and one-time channel cleanup are 
   assert.match(warnings, /admin_notifications: adminNotifications/);
   assert.match(warnings, /stage \* 7 \* 86400000/);
   assert.match(warnings, /voice_verification_status: "eq.pending"/);
-  assert.match(warnings, /attendance_date: "lt\." \+ today/);
+  assert.match(warnings, /const voiceCutoff = new Date\(Date\.now\(\) - 24 \* 60 \* 60 \* 1000\)\.toISOString\(\)/);
+  assert.match(warnings, /first_seen_at: "lte\." \+ voiceCutoff/);
+  assert.doesNotMatch(warnings, /attendance_date: "lt\." \+ today/);
   assert.match(warnings, /voice_check_status: "eq.pending"/);
   assert.match(warnings, /voice_check_status: "alerted"/);
   assert.match(statusMigration, /voice_check_status = 'confirmed'/);
