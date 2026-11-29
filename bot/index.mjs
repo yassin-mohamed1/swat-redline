@@ -180,6 +180,12 @@ async function syncSwatMemberRole(member, { grantIfMissing = false } = {}) {
       return;
     }
 
+    // GuildMemberAdd fires for a genuine server re-entry, not for a gateway reconnect.
+    // End an old active cycle first so a missed member-remove event cannot restore stale attendance.
+    if (grantIfMissing && existing?.is_active === true) {
+      await repository.deactivateStaffProfileAfterSwatRoleRemoval(member);
+    }
+
     let liveMember = member;
     if (!member.roles?.cache?.has(config.swatRoleId)) {
       if (!grantIfMissing) return;
