@@ -807,6 +807,8 @@ test("voice-missing notices expire at the next Riyadh midnight and voice joins m
   assert.match(query, /voice_verification_status: "eq.pending"/);
   assert.match(query, /voice_check_status: "eq.pending"/);
   assert.doesNotMatch(query, /first_seen_at: "lte\."/);
+  assert.match(api, /or: "\(voice_verification_status\.is\.null,voice_verification_status\.neq\.notified\)"/);
+  assert.match(api, /voice_verification_status: "neq\.notified"/) === false;
   assert.match(api, /قبل بداية يوم جديد بتوقيت الرياض/);
   assert.match(api, /انتهى اليوم بتوقيت الرياض دون دخول روم صوتية؛ البصمة ملغاة/);
   const voiceStart = bot.indexOf("async function handleVoiceStateUpdate");
@@ -819,6 +821,15 @@ test("voice-missing notices expire at the next Riyadh midnight and voice joins m
   assert.match(sql, /joined_at < \(\(NEW\.attendance_date \+ 1\)::timestamp AT TIME ZONE 'Asia\/Riyadh'\)/);
   assert.match(sql, /joined_at >= NEW\.first_seen_at/);
   assert.doesNotMatch(sql, /interval '24 hours'/);
+  const dashboardStart = api.indexOf("async function listAttendanceDashboard");
+  const dashboardEnd = api.indexOf("async function isAttendanceExempt", dashboardStart);
+  const dashboard = api.slice(dashboardStart, dashboardEnd);
+  assert.match(dashboard, /voice_verification_status\.is\.null,voice_verification_status\.neq\.notified/);
+  assert.match(dashboard, /attendance_restarted_at/);
+  assert.match(dashboard, /automatic_action_issue:automaticActionIssue/);
+  assert.match(sql, /clear_staff_cycle_on_swat_retirement/);
+  assert.match(sql, /DELETE FROM public\.staff_member_identities/);
+  assert.match(sql, /WHERE discord_user_id = NEW\.discord_user_id/);
 });
 
 test("warning card renderer paints the saved template before the member photo so the photo remains visible", async () => {
