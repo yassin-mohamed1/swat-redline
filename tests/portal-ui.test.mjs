@@ -17,6 +17,7 @@ test("the English dictionary includes key administration and workflow labels", (
   assert.equal(translations["حالة ربط GitHub"], "GitHub connection status");
   assert.equal(translations["هوية Discord"], "Discord identity");
   assert.equal(translations["يومان"], "Two days");
+  assert.equal(translations["لا توجد سجلات مطابقة لهذا الاختيار."], "No records match this selection.");
   assert.equal(translations["تاريخ بداية الإجازة *"], "Leave start date *");
   assert.equal(translations["الرتبة الرسمية في المدينة (City Rank)"], "Official in-city rank (City Rank)");
   assert.equal(translations["اختيار قالب استقالة جديد أو استبدال القالب الحالي (PNG شفاف)"], "Choose a new resignation template or replace the current one (transparent PNG)");
