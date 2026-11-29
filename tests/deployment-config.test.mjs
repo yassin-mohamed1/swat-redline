@@ -13,10 +13,10 @@ test("production deployment is configured for Cloudflare", async () => {
   assert.match(workflow, /wrangler@4 deploy/);
   assert.match(workflow, /CLOUDFLARE_API_TOKEN/);
   assert.match(readme, /Cloudflare Worker/);
-  assert.match(assetPrep, /unit-operator-template\\.png/);
-  assert.match(assetPrep, /await fetch\\(templateUrl/);
-  assert.match(assetPrep, /image\\/png/);
-  assert.doesNotMatch(assetPrep, /\\["redline-operator-template\\.png", "unit-operator-template\\.png"\\]/);
+  assert.ok(assetPrep.includes("unit-operator-template.png"));
+  assert.ok(assetPrep.includes("await fetch(templateUrl"));
+  assert.ok(assetPrep.includes("image/png"));
+  assert.ok(!assetPrep.includes('["redline-operator-template.png", "unit-operator-template.png"]'));
 });
 
 test("Cloudflare OAuth callback is based on SITE_URL", async () => {
