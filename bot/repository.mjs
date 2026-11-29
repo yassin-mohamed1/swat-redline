@@ -103,6 +103,122 @@ export class AttentionAlertRepository {
     return rows[0] || null;
   }
 
+  async getStaffProfileState(userId) {
+    if (!/^\d{15,22}$/.test(String(userId || ""))) return null;
+    const query = new URLSearchParams({
+      discord_user_id: "eq." + String(userId),
+      select: "discord_user_id,is_active,is_banned,registration_source",
+      limit: "1"
+    });
+    const rows = await this.request("staff_profiles?" + query, {}, "Read staff profile before SWAT role sync");
+    return rows[0] || null;
+  }
+
+  async syncSwatStaffProfile(member, swatRoleId) {
+    const user = member?.user || {};
+    const userId = String(user.id || member?.id || "");
+    const roleId = String(swatRoleId || "");
+    if (!/^\d{15,22}$/.test(userId) || !/^\d{15,22}$/.test(roleId)) {
+      throw new Error("invalid_swat_profile_sync_request");
+    }
+
+    const existing = await this.getStaffProfileState(userId);
+    if (existing?.is_banned) return { synced: false, skipped: "banned" };
+
+    const roles = member?.roles?.cache
+      ? [...member.roles.cache.keys()].map(String)
+      : Array.isArray(member?.roles) ? member.roles.map(String) : [];
+    if (!roles.includes(roleId)) {
+      throw new Error("swat_access_role_missing_during_profile_sync");
+    }
+    const now = new Date().toISOString();
+    let avatarUrl = null;
+    try {
+      avatarUrl = member.displayAvatarURL?.({ extension: "png", size: 128 }) || null;
+    } catch {}
+    const values = {
+      discord_user_id: userId,
+      display_name: String(member.displayName || user.globalName || user.global_name || user.username || "S.W.A.T. Member").slice(0, 100),
+      username: String(user.username || "").slice(0, 100),
+      avatar_url: avatarUrl,
+      is_active: true,
+      discord_roles: roles,
+      discord_roles_synced_at: now,
+      updated_at: now
+    };
+
+    if (existing) {
+      const query = new URLSearchParams({
+        discord_user_id: "eq." + userId,
+        is_banned: "eq.false"
+      });
+      const rows = await this.request("staff_profiles?" + query, {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify(values)
+      }, "Activate existing SWAT staff profile");
+      if (!rows[0]) {
+        const latest = await this.getStaffProfileState(userId);
+        if (latest?.is_banned) return { synced: false, skipped: "banned" };
+        throw new Error("swat_profile_activation_not_confirmed");
+      }
+      return { synced: true, created: false, profile: rows[0] };
+    }
+
+    const record = {
+      ...values,
+      is_banned: false,
+      is_manual: false,
+      registration_source: "bot_role",
+      notifications_enabled: true,
+      login_count: 0,
+      last_seen: null,
+      last_login: null,
+      created_at: now
+    };
+    try {
+      const rows = await this.request("staff_profiles?select=discord_user_id,is_active,registration_source", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify(record)
+      }, "Create SWAT staff profile from Discord role");
+      if (!rows[0]) throw new Error("swat_profile_creation_not_confirmed");
+      return { synced: true, created: true, profile: rows[0] };
+    } catch (error) {
+      if (Number(error?.status) !== 409) throw error;
+      const latest = await this.getStaffProfileState(userId);
+      if (!latest || latest.is_banned) return { synced: false, skipped: latest?.is_banned ? "banned" : "profile_conflict" };
+      return this.syncSwatStaffProfile(member, roleId);
+    }
+  }
+
+  async deactivateStaffProfileAfterSwatRoleRemoval(member) {
+    const userId = String(member?.user?.id || member?.id || "");
+    if (!/^\d{15,22}$/.test(userId)) return { updated: false, skipped: "invalid_user" };
+    const existing = await this.getStaffProfileState(userId);
+    if (!existing || existing.is_active !== true) return { updated: false, skipped: "not_active" };
+    const roles = member?.roles?.cache
+      ? [...member.roles.cache.keys()].map(String)
+      : Array.isArray(member?.roles) ? member.roles.map(String) : [];
+    const now = new Date().toISOString();
+    const query = new URLSearchParams({
+      discord_user_id: "eq." + userId,
+      is_active: "eq.true",
+      is_banned: "eq.false"
+    });
+    const rows = await this.request("staff_profiles?" + query, {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        is_active: false,
+        discord_roles: roles,
+        discord_roles_synced_at: now,
+        updated_at: now
+      })
+    }, "Deactivate staff profile after SWAT role removal");
+    return { updated: Boolean(rows[0]), profile: rows[0] || null };
+  }
+
   async findPendingLeaveRequest(userId) {
     const query = new URLSearchParams({
       discord_user_id: "eq." + String(userId),
