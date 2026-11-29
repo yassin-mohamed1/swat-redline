@@ -25,6 +25,7 @@ export function readConfig(env = process.env) {
   const config = {
     token: String(env.DISCORD_BOT_TOKEN || ""),
     guildId: String(env.DISCORD_GUILD_ID || ""),
+    swatRoleId: String(env.DISCORD_ROLE_ID || "1561561038263029900"),
     managerRoleId: String(env.DISCORD_WARNING_MANAGER_ROLE_ID || ""),
     leaveRequestChannelId: String(env.LEAVE_REQUEST_CHANNEL_ID || ""),
     resignationRequestChannelId: String(env.RESIGNATION_REQUEST_CHANNEL_ID || "1575682539564171324"),
@@ -56,6 +57,7 @@ export function readConfig(env = process.env) {
   }
   if (!config.token) missing.push("DISCORD_BOT_TOKEN");
   if (!snowflake(config.guildId)) missing.push("DISCORD_GUILD_ID");
+  if (!snowflake(config.swatRoleId)) missing.push("DISCORD_ROLE_ID");
   if (!snowflake(config.managerRoleId)) missing.push("DISCORD_WARNING_MANAGER_ROLE_ID");
   if (!snowflake(config.leaveRequestChannelId)) missing.push("LEAVE_REQUEST_CHANNEL_ID");
   if (!snowflake(config.resignationRequestChannelId)) missing.push("RESIGNATION_REQUEST_CHANNEL_ID");

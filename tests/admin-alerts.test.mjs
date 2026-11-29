@@ -40,7 +40,9 @@ test("admin alert routing, voice verification, and one-time channel cleanup are 
   assert.match(warnings, /processAttendanceAdminNotifications/);
   assert.match(warnings, /processAttendanceAdminNotifications\(cfg, dashboard\)/);
   assert.match(warnings, /admin_notifications: adminNotifications/);
-  assert.match(warnings, /stage \* 7 \* 86400000/);
+  assert.match(warnings, /absenceStartOrdinal \+ stage \* 7/);
+  assert.match(warnings, /dateKeyFromOrdinal\(lastActionOrdinal \+ 7\)/);
+  assert.match(warnings, /riyadhMidnightIso\(absenceDueDate\)/);
   assert.match(warnings, /voice_verification_status: "eq.pending"/);
   assert.match(warnings, /attendance_date: "lt\." \+ today/);
   assert.match(warnings, /voice_check_status: "eq.pending"/);
@@ -49,8 +51,13 @@ test("admin alert routing, voice verification, and one-time channel cleanup are 
   assert.match(index, /id="page-rules"/);
   assert.doesNotMatch(index, /التحقق من دخول الصوت بعد البصمة|باستثناء روم AFK|Post-Stamp Voice Check|must join at least one voice channel|It does not record or listen to audio/);
   assert.match(bot, /Events\.VoiceStateUpdate/);
-  assert.match(bot, /newState\.guild\.afkChannelId/);
+  assert.match(bot, /All guild voice channels, including AFK and channel switches, count as an entry event/);
   assert.match(bot, /recordAttendanceVoiceJoinEvent/);
+  assert.match(bot, /client\.on\(Events\.GuildMemberAdd, member/);
+  assert.match(bot, /syncSwatMemberRole\(member, \{ grantIfMissing: true \}\)/);
+  assert.match(bot, /client\.on\(Events\.GuildMemberUpdate/);
+  assert.match(bot, /deactivateSwatMemberRole\(newMember\)/);
+  assert.match(bot, /if \(grantIfMissing && existing\?\.is_active === true\)/);
   assert.match(bot, /admin_alerts_channel_manage_channels_missing/);
   assert.match(bot, /admin_alerts_channel_privacy_verification_failed/);
   assert.match(bot, /channel\.permissionOverwrites\.set/);

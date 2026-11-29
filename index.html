@@ -3905,12 +3905,31 @@ function attendanceDuration(days){
  return currentPortalLanguage()==='en'?value+(value===1?' day':' days'):value+' أيام';
 }
 function attendanceWarningBadge(member){
- if(member.warning_status==='dismissed')return '<span class="attendance-badge dismissed">فصل</span>';
- if(member.is_attendance_exempt)return '<span class="attendance-badge exempt">معفى</span>';
- if(member.is_on_approved_leave)return '<span class="attendance-badge leave">إجازة</span>';
- if(Number(member.warning_level)===2)return '<span class="attendance-badge warn">الإنذار الثاني</span>';
- if(Number(member.warning_level)===1)return '<span class="attendance-badge warn">الإنذار الأول</span>';
- return '<span class="attendance-badge present">بدون إنذار</span>';
+ const english=currentPortalLanguage()==='en';
+ let current=member.warning_status==='dismissed'
+  ?'<span class="attendance-badge dismissed">'+(english?'Dismissed':'فصل')+'</span>'
+  :member.is_attendance_exempt
+   ?'<span class="attendance-badge exempt">'+(english?'Exempt':'معفى')+'</span>'
+   :member.is_on_approved_leave
+    ?'<span class="attendance-badge leave">'+(english?'On leave':'إجازة')+'</span>'
+    :Number(member.warning_level)===2
+     ?'<span class="attendance-badge warn">'+(english?'Warning 2':'الإنذار الثاني')+'</span>'
+     :Number(member.warning_level)===1
+      ?'<span class="attendance-badge warn">'+(english?'Warning 1':'الإنذار الأول')+'</span>'
+      :'<span class="attendance-badge present">'+(english?'No warning':'بدون إنذار')+'</span>';
+ const issue=member.automatic_action_issue;
+ if(issue){
+  const stage=Number(issue.warning_level)===1?(english?'Warning 1':'الإنذار الأول')
+   :Number(issue.warning_level)===2?(english?'Warning 2':'الإنذار الثاني')
+   :(english?'Dismissal':'الفصل');
+  const label=issue.status==='failed'
+   ?(english?'Automatic '+stage+' failed':'فشل تنفيذ '+stage+' تلقائيًا')
+   :issue.status==='dm_failed'
+    ?(english?stage+' applied; direct message failed':'تم تطبيق '+stage+' لكن فشل إرسال الخاص')
+    :(english?stage+' due — waiting for automation':'مستحق '+stage+' — في انتظار التنفيذ التلقائي');
+  current+=' <span class="attendance-badge warn" title="'+adminEscape(issue.error_code||'')+'">'+adminEscape(label)+'</span>';
+ }
+ return current;
 }
 function setAttendanceFilter(value){
  attendanceRecordFilter=['all','present','missing','warning1','warning2','dismissed','exempt','leave'].includes(value)?value:'all';
