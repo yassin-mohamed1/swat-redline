@@ -80,7 +80,7 @@ test("publishing official notices uses only the configured notification channel 
   const end = api.indexOf("\nexport default async function handler", start);
   assert.ok(start >= 0 && end > start, "official notice publisher exists");
   const publisher = api.slice(start, end);
-  assert.match(publisher, /getSiteNoticeChannelId\(\)/);
+  assert.match(publisher, /getSiteNoticeChannelId\(config\)/);
   assert.match(api, /process\.env\.DISCORD_SITE_NOTICES_CHANNEL_ID/);
   assert.doesNotMatch(publisher, /config\.notificationChannelId/);
   assert.match(publisher, /notificationChannelEnabled/);
@@ -125,6 +125,10 @@ test("only active owner or Website Admin can change the official notices collect
 
 test("portal notice editor has exactly title and description fields and a separate publish action", async () => {
   const html = await read("../index.html");
+  assert.match(html, /id="siteNoticeChannelSelect"/);
+  assert.match(html, /async function loadSiteNoticeChannels\(\)/);
+  assert.match(html, /async function saveSiteNoticeChannel\(value\)/);
+  assert.match(html, /روم إعلانات الموقع الرسمية/);
   assert.match(html, /id="siteNoticesPanel"/);
   assert.match(html, /onclick="openSiteNoticeModal\(\)">＋ إضافة تعميم/);
   assert.match(html, /id="siteNoticeTitle" maxlength="256" required/);
@@ -165,14 +169,18 @@ test("shared state initializes safeData before validating and normalizing offici
 });
 
 
-test("official site notices have a dedicated channel target independent from warning and general notification routes", async () => {
+test("official site notices use a dedicated saved channel and retain the channel for each historical publication", async () => {
   const api = await read("../api/notifications/send.js");
   const start = api.indexOf("async function publishSavedSiteNotice(");
   const end = api.indexOf("\nexport default async function handler", start);
   const publisher = api.slice(start, end);
-  assert.match(api, /function getSiteNoticeChannelId\(\)\s*\{\s*const channelId = String\(process\.env\.DISCORD_SITE_NOTICES_CHANNEL_ID \|\| ""\)\.trim\(\);\s*return channelId === BLOCKED_AUTOMATIC_NOTIFICATION_CHANNEL_ID \? "" : channelId;\s*\}/);
-  assert.match(publisher, /const channelId = getSiteNoticeChannelId\(\)/);
-  assert.match(api, /const channelId = getSiteNoticeChannelId\(\)/);
+  assert.match(api, /async function getSiteNoticeChannelId\(config\)/);
+  assert.match(api, /key: "eq\.siteNoticeChannelId"/);
+  assert.match(publisher, /const channelId = await getSiteNoticeChannelId\(config\)/);
+  assert.match(api, /channel_id: channelId/);
+  assert.match(api, /select: "id,batch_key,entity_id,channel_id,/);
+  assert.match(api, /getSiteNoticeBatchChannelId\(batch\)/);
+  assert.match(publisher, /getSiteNoticeChannelId\(config\)/);
   assert.doesNotMatch(publisher, /config\.notificationChannelId/);
 });
 
@@ -196,6 +204,8 @@ test("editing a published notice updates every stored Discord copy", async () =>
   assert.ok(edit.includes('method: "PATCH"'));
   assert.ok(edit.includes("body: JSON.stringify({ embeds: payload.embeds })"));
   assert.ok(edit.includes("messages_updated: updatedCount"));
+  assert.ok(edit.includes("getSiteNoticeBatchChannelId(batch)"));
+  assert.ok(edit.includes("channel_ids:"));
   assert.equal(edit.includes('method: "POST"'), false);
 });
 
@@ -208,6 +218,8 @@ test("deleting a notice removes every published Discord copy and records deleted
   assert.ok(remove.includes('method: "DELETE"'));
   assert.ok(remove.includes('channel_status: "deleted"'));
   assert.ok(remove.includes("discord_deleted_count: deletedCount"));
+  assert.ok(remove.includes("getSiteNoticeBatchChannelId(batch)"));
+  assert.ok(remove.includes("channel_ids:"));
   assert.ok(remove.includes('channel_status === "pending"'));
 });
 
