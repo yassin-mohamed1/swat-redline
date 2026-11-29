@@ -49,7 +49,7 @@ test("admin alert routing, voice verification, and one-time channel cleanup are 
   assert.match(index, /id="page-rules"/);
   assert.doesNotMatch(index, /التحقق من دخول الصوت بعد البصمة|باستثناء روم AFK|Post-Stamp Voice Check|must join at least one voice channel|It does not record or listen to audio/);
   assert.match(bot, /Events\.VoiceStateUpdate/);
-  assert.match(bot, /newState\.guild\.afkChannelId/);
+  assert.match(bot, /All guild voice channels, including AFK and channel switches, count as an entry event/);
   assert.match(bot, /recordAttendanceVoiceJoinEvent/);
   assert.match(bot, /admin_alerts_channel_manage_channels_missing/);
   assert.match(bot, /admin_alerts_channel_privacy_verification_failed/);
