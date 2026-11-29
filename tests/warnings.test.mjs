@@ -808,7 +808,7 @@ test("voice-missing notices expire at the next Riyadh midnight and voice joins m
   assert.match(query, /voice_check_status: "eq.pending"/);
   assert.doesNotMatch(query, /first_seen_at: "lte\."/);
   assert.match(api, /or: "\(voice_verification_status\.is\.null,voice_verification_status\.neq\.notified\)"/);
-  assert.match(api, /voice_verification_status: "neq\.notified"/) === false;
+  assert.doesNotMatch(api, /voice_verification_status: "neq\.notified"/);
   assert.match(api, /قبل بداية يوم جديد بتوقيت الرياض/);
   assert.match(api, /انتهى اليوم بتوقيت الرياض دون دخول روم صوتية؛ البصمة ملغاة/);
   const voiceStart = bot.indexOf("async function handleVoiceStateUpdate");
