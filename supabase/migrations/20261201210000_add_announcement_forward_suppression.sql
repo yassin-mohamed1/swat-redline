@@ -12,7 +12,8 @@ create table if not exists public.discord_saved_message_channel_sends (
   actor_name text not null,
   created_at timestamptz not null default now(),
   dm_handled_at timestamptz,
-  dm_started_at timestamptz
+  dm_started_at timestamptz,
+  dm_expected boolean not null default false
 );
 
 create index if not exists discord_saved_message_channel_sends_lookup_idx
@@ -23,3 +24,6 @@ grant all on table public.discord_saved_message_channel_sends to service_role;
 
 alter table public.discord_saved_message_channel_sends
   add column if not exists dm_started_at timestamptz;
+
+alter table public.discord_saved_message_channel_sends
+  add column if not exists dm_expected boolean not null default false;
