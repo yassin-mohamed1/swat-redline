@@ -6216,14 +6216,8 @@ async function deleteDiscordSavedMessage(id,button){
  }catch(error){toast(error.message||'تعذّر حذف الرسالة.');}
  finally{if(button){button.disabled=false;button.textContent=old;}}
 }
-const activeSavedDiscordSends = new Set();
 async function sendSavedDiscordMessage(id,button){
  if(!currentCanManageWarnings)return;
- const sendKey=String(id||'');
- if(!sendKey||activeSavedDiscordSends.has(sendKey))return;
- activeSavedDiscordSends.add(sendKey);
- if(button){button.disabled=true;button.dataset.sendLocked='1';}
- try {
  const delivery=savedMessageDeliveryFor(id);
  const mode=delivery.mode;
  const wantsChannels=discordDeliveryModeUsesChannels(mode);
@@ -6355,8 +6349,7 @@ async function sendSavedDiscordMessage(id,button){
    }
   }
  }finally{
-  activeSavedDiscordSends.delete(sendKey);
-  if(button){button.disabled=false;delete button.dataset.sendLocked;button.textContent=old;}
+  if(button){button.disabled=false;button.textContent=old;}
  }
 }
 function renderSiteCustomMenus(){
