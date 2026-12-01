@@ -527,7 +527,7 @@ async function listAssignments(url,key,token,guildId,allowWebsiteAdminRole=false
   const callsigns=[...new Set(callsignRows.filter(row=>row?.is_active!==false).map(row=>String(row.callsign||"")).filter(value=>/^Alpha (0|[1-9][0-9]*)$/.test(value)))].sort((a,b)=>Number(a.slice(6))-Number(b.slice(6)));
   for(const item of assignments)if(item.status==="assigned"&&item.callsign&&!callsigns.includes(item.callsign))callsigns.push(item.callsign);
   callsigns.sort((a,b)=>Number(a.slice(6))-Number(b.slice(6)));
-  return {members,roles,callsigns,departments:APPOINTMENT_DEPARTMENTS,rank_catalog:ASSIGNMENT_RANKS,bot:{can_manage_roles:Boolean(guild?.canManageRoles),top_role:guild?.botTop?.name||"",top_role_position:Number(guild?.botTop?.position||0)},
+  return {members,roles,callsigns,departments:APPOINTMENT_DEPARTMENTS,rank_catalog:CITY_RANKS,bot:{can_manage_roles:Boolean(guild?.canManageRoles),top_role:guild?.botTop?.name||"",top_role_position:Number(guild?.botTop?.position||0)},
     member_sync_warning:guildWarning};
 }
 async function handleAddManualMember(url,key,token,guildId,user,body,res) {
