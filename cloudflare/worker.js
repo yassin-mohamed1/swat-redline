@@ -231,6 +231,21 @@ export default {
       };
 
       const nodeResponse = createNodeResponse();
+      if (
+        url.pathname === "/api/notifications/send" &&
+        request.method === "GET" &&
+        request.headers.has("x-announcement-sync-secret") &&
+        !url.searchParams.has("task")
+      ) {
+        return Response.json(
+          {
+            ok: false,
+            paused: true,
+            error: "Announcement forwarding is temporarily paused to prevent duplicate private messages."
+          },
+          { status: 503, headers: { "cache-control": "no-store" } }
+        );
+      }
       await handler(req, nodeResponse.response);
       return nodeResponse.toResponse();
     } catch (error) {
