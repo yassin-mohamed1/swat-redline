@@ -4627,9 +4627,11 @@ async function renderAssignments(){
    const noRoles=!assignmentData.roles.length;
    notice.style.display=!data.member_sync_warning&&(!assignmentData.bot.can_manage_roles||noRoles)?'block':'none';
    notice.textContent=!assignmentData.bot.can_manage_roles
-    ?'البوت لا يمتلك صلاحية Manage Roles. فعّلها في رتبة البوت حتى يستطيع تنفيذ التعيينات.'
-    :'لم يتم التعرف على رتب S.W.A.T من الصورة في قائمة Discord. تأكد من أسماء الرتب الفعلية في السيرفر.';
+    ?'البوت لا يمتلك صلاحية Manage Roles. فعّلها في رتبة البوت حتى يستطيع تنفيذ التعيينات ومزامنة الرتب.'
+    :'لا توجد رتب قطاعات معروفة في Discord حتى الآن. استخدم زر «إنشاء / مزامنة رتب القطاعات».';
   }
+  const roleSyncButton=document.getElementById('ensureAppointmentRolesButton');
+  if(roleSyncButton)roleSyncButton.disabled=!assignmentData.bot.can_manage_roles;
   renderAssignmentCityRankOptions();
   renderAssignmentRoles();renderAssignmentRows();
   const departmentSelect=document.getElementById('assignmentDepartment');
@@ -4871,7 +4873,8 @@ function openAssignmentModal(id){
   if(callSignNotice)callSignNotice.textContent='المتاح لهذا العضو: '+availableCount+' كود. الأكواد المحجوزة لأعضاء آخرين تظهر معطّلة.';
  }
  const status=document.getElementById('assignmentActionStatus');if(status)status.textContent='';
- const save=document.getElementById('assignmentSaveButton');if(save)save.disabled=!assignmentData.bot.can_manage_roles;
+ const activeDepartment=(assignmentData.departments||[]).find(item=>item.key===(document.getElementById('assignmentDepartment')?.value||'sheriff'));
+ const save=document.getElementById('assignmentSaveButton');if(save)save.disabled=!assignmentData.bot.can_manage_roles||!activeDepartment?.active;
  const remove=document.getElementById('assignmentRemoveButton');if(remove)remove.disabled=!assignmentData.bot.can_manage_roles||(!saved&&!current.some(role=>Boolean(role.key)));
  const modal=document.getElementById('assignmentModal');if(modal)modal.hidden=false;
 }
