@@ -6273,7 +6273,7 @@ async function sendSavedDiscordMessage(id,button){
     const channelId=channelIds[index];
     if(button)button.textContent='جارٍ إرسال القنوات '+(index+1)+'/'+channelIds.length+'...';
     try{
-     const response=await fetch('/api/notifications/send',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'saved_message_send',id,channel_id:channelId,mentions})});
+     const response=await fetch('/api/notifications/send',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'saved_message_send',id,channel_id:channelId,mentions,forward_dm_already_handled:wantsDm})});
      const data=await response.json().catch(()=>({}));
      if(!response.ok)throw new Error(data.error||'تعذّر إرسال الرسالة.');
      succeededChannels.push({channelId,name:data.channel_name||channelNames[index],data});
