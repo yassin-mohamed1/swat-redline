@@ -39,9 +39,13 @@ const ASSIGNMENT_RANKS = [
   { key: "hakem", label: "حاكم", department: "special" }
 ];
 
-const CITY_RANKS = ASSIGNMENT_RANKS.map(({ key, label, department, legacy }) => ({
-  key, label, department, ...(legacy ? { legacy: true } : {})
-}));
+const CITY_RANKS = [
+  ...ASSIGNMENT_RANKS.map(({ key, label, department, legacy }) => ({
+    key, label, department, ...(legacy ? { legacy: true } : {})
+  })),
+  // Keep the previous season's City Role key readable and publishable.
+  { key: "deputy_swat_commander", label: "DEPUTY S.W.A.T COMMANDER", department: "swat", legacy: true }
+];
 const MEMBER_IDENTITIES_CHANNEL_ID = "1561490450953670817";
 
 function parseCookies(header = "") {
