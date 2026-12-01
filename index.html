@@ -1700,8 +1700,11 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
 @media(max-width:760px){#page-assignments .assignment-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#page-assignments .assignment-role-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <div class="sectionhead">
- <div><h2>التعيينات والنداءات</h2><div class="sub">إدارة الرتب الرسمية وأكواد النداء للأعضاء المسجلين في بوابة S.W.A.T. REDLINE</div></div>
- <button class="btn" type="button" onclick="renderAssignments()">↻ تحديث القائمة</button>
+ <div><h2>التعيينات والنداءات</h2><div class="sub">إدارة قطاعات Sheriff وS.W.A.T. وCity Role وأكواد النداء للأعضاء المسجلين</div></div>
+ <div class="assignment-toolbar">
+  <button class="btn primary" id="ensureAppointmentRolesButton" type="button" onclick="ensureAppointmentRoles()">＋ إنشاء / مزامنة رتب القطاعات</button>
+  <button class="btn" type="button" onclick="renderAssignments()">↻ تحديث القائمة</button>
+ </div>
 </div>
 <div class="assignment-summary">
  <div class="panel"><div class="muted">أفراد في الدليل</div><strong id="assignmentTotal">0</strong></div>
@@ -1744,8 +1747,12 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
  </div>
 </div>
 <div class="panel" style="margin-bottom:15px">
- <div class="panelhead"><div><h3>الرتب المتاحة من سيرفر Discord</h3><span class="sub">القائمة تُقرأ مباشرةً من الرتب الموجودة في السيرفر، ولا تنشئ رتبًا جديدة</span></div><span class="tag gray" id="assignmentRoleCount">0 رتبة</span></div>
- <div class="panelbody"><div id="assignmentBotRoleInfo" class="muted" style="margin-bottom:10px"></div><div class="assignment-role-grid" id="assignmentRoleCards"><div class="muted">جارٍ تحميل رتب Discord...</div></div></div>
+ <div class="panelhead"><div><h3>رتب القطاعات الرسمية</h3><span class="sub">المزامنة تنشئ الرتب الناقصة فقط، مع صفر صلاحيات Discord، ولا تكرر الرتب الموجودة</span></div><span class="tag gray" id="assignmentRoleCount">0 رتبة</span></div>
+ <div class="panelbody">
+  <div id="assignmentBotRoleInfo" class="muted" style="margin-bottom:8px"></div>
+  <div id="assignmentCatalogStatus" class="muted" style="margin-bottom:12px" aria-live="polite"></div>
+  <div class="assignment-role-grid" id="assignmentRoleCards"><div class="muted">جارٍ تحميل رتب Discord...</div></div>
+ </div>
 </div>
 <div id="assignmentModal" class="assignment-modal" hidden>
  <div class="assignment-modal-card">
@@ -1756,21 +1763,26 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
   <div class="assignment-modal-body">
    <div id="assignmentLiveSummary" class="notice" style="margin:0"></div>
    <div class="assignment-field">
-    <label>الرتب التي تريد تعيينها</label>
-    <div id="assignmentRankOptions" class="assignment-role-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
-    <div class="muted">يمكن اختيار أكثر من رتبة للشخص نفسه. الرتب غير المتاحة للبوت ستظهر مع سبب تعطيلها.</div>
+    <label for="assignmentDepartment">القطاع</label>
+    <select id="assignmentDepartment" class="assignment-input" style="width:100%" onchange="assignmentDepartmentChanged()">
+     <option value="sheriff">Sheriff — القطاع النشط حاليًا</option>
+     <option value="swat" disabled>S.W.A.T — مُجهّز وسيُفعّل لاحقًا</option>
+     <option value="fbi" disabled>FBI — بانتظار اعتماد قائمة الرتب</option>
+     <option value="special">مناصب خاصة</option>
+    </select>
+    <div class="muted" id="assignmentDepartmentNotice" aria-live="polite">القطاع النشط حاليًا هو Sheriff.</div>
    </div>
    <div class="assignment-field">
-    <label for="assignmentCityRank">الرتبة الرسمية في المدينة (City Rank)</label>
+    <label>رتبة / رتب الموظف داخل القطاع المختار</label>
+    <div id="assignmentRankOptions" class="assignment-role-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+    <div class="muted">يمكن اختيار أكثر من رتبة داخل القطاع نفسه. الرتب الموروثة أو القطاعات غير المفعّلة تظهر للعرض فقط ولا يمكن تعيينها.</div>
+   </div>
+   <div class="assignment-field">
+    <label for="assignmentCityRank">City Role — الرتبة الرسمية للعضو داخل المدينة</label>
     <select id="assignmentCityRank" class="assignment-input" style="width:100%">
-     <option value="">اختر رتبة المدينة</option>
-     <option value="swat_commander">S.W.A.T COMMANDER</option>
-     <option value="deputy_swat_commander">DEPUTY S.W.A.T COMMANDER</option>
-     <option value="swat_team_leader">S.W.A.T TEAM LEADER</option>
-     <option value="swat_supervisor">S.W.A.T SUPERVISOR</option>
-     <option value="swat_operator">S.W.A.T OPERATOR</option>
+     <option value="">جارٍ تحميل قائمة City Role...</option>
     </select>
-    <div class="muted">هذه رتبة العضو الرسمية في المدينة، مستقلة عن Discord Roles والصلاحيات الإدارية.</div>
+    <div class="muted">اختيار مستقل عن القطاع ورول Discord. تستطيع اختيار City Role حتى لو كانت مختلفة عن رتبة الموظف داخل القطاع.</div>
     <button class="btn" type="button" id="saveCityRankButton" onclick="saveAssignmentCityRank()">حفظ City Rank فقط</button>
    </div>
    <div class="assignment-field">
@@ -2559,7 +2571,7 @@ const demoPhotos=['https://images.unsplash.com/photo-1500648767791-00dcc994a43e?
 const seed=[];
 if(!localStorage.getItem('redline_cleanup_v3')){['redline_people','redline_operations','redline_reports','redline_audit'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('redline_cleanup_v3','1')}let people=JSON.parse(localStorage.getItem('redline_people')||'null')||[];let cases=JSON.parse(localStorage.getItem('redline_cases')||'null')||[];let investigations=JSON.parse(localStorage.getItem('redline_investigations')||'null')||[];let audit=JSON.parse(localStorage.getItem('redline_audit')||'null')||[];let tasks=JSON.parse(localStorage.getItem('redline_tasks')||'null')||[];let operations=JSON.parse(localStorage.getItem('redline_operations')||'null')||[];let reports=JSON.parse(localStorage.getItem('redline_reports')||'null')||[];let announcements=JSON.parse(localStorage.getItem('redline_announcements')||'null')||[];let siteNotices=JSON.parse(localStorage.getItem('redline_site_notices')||'null')||[];let rules=JSON.parse(localStorage.getItem('redline_rules')||'null')||[['SOP-001','قوانين التعامل مع المطلوبين','آخر تحديث: 18 أكتوبر 2026'],['SOP-002','إجراءات القبض والتفتيش داخل RP','إصدار 1.0'],['SOP-003','قواعد الانضباط والتواصل','إصدار 1.0'],['SOP-004','إجراءات كتابة التقارير','إصدار 1.0']];let deletedRuleIds=JSON.parse(localStorage.getItem('redline_deleted_rule_ids')||'null')||[];let dailyCommands=JSON.parse(localStorage.getItem('redline_daily_commands')||'null')||['مراجعة ملفات المطلوبين ذات الأولوية العالية.','تحديث تقارير العمليات قبل نهاية المناوبة.','تأكيد قراءة آخر تعميم صادر من القيادة.'].map(text=>({text}));
 let currentUser='Discord user';let currentUserId=null;let currentIsOwner=false;let currentIsWebsiteAdmin=false;let currentCanAdmin=false;let currentWebsiteAdminRoleId='';let discordRoleCandidates=[];let discordRoleCandidateSelection=new Set();let discordRoleCandidateScanComplete=true;let discordRoleCandidateBusy=false;let currentCanManageWarnings=false;let attentionAlerts=[];let attentionAlertsBusy=false;let attentionAlertsPollTimer=null;let attentionAlertsLastError="";
-let discordSavedMessages=[];let discordSavedChannels=null;let discordSavedMessagesBusy=false;let discordSavedMessageDelivery={};let discordDmRecipientsState={loaded:false,dm_enabled:false,broadcast_enabled:false,recipients:[],recipient_count:0,max_recipients:200,error:null};let discordSavedChannelsBusy=false;let discordMessageEditingId=null;let discordMessageSaveBusy=false;let discordMessageImages=[];let discordSavedMentionData={roles:[],members_search_available:true,members_search_error:null};let discordMentionSearchResults={};let discordMentionSearchTimers={};let discordMentionPickerOpen={};let discordMentionSelections={};let discordMessageChannelSelections={};let discordMentionSearchState={};let discordPickerPortalState={};let discordMentionSearchQuery={};let discordChannelPickerOpen={};let discordChannelSearchQuery={};let currentCanManageAssignments=false;let warningData={members:[],subjects:[],actions:[]};let attendanceData={members:[],generated_at:null};let attendanceLeaveRequests=[];let myAttendanceLeaveRequests=[];let attendanceLeaveCutTargetId=null;let myAttendanceLeaveLoadBusy=false;let myAttendanceLeaveLoadPromise=null;let myAttendanceLeaveLoadState='idle';let attendanceLeaveReviewTargetId=null;let attendanceLeaveReviewStatus=null;let attendanceExemptionSelection=new Set();let attendanceLeaveLoadBusy=false;let attendanceLeaveSaveBusy=false;let attendanceExemptionSaveBusy=false;let attendanceLoadBusy=false;let attendanceRecordFilter='all';let attendanceNoticeSending=false;let assignmentData={members:[],roles:[],callsigns:[],bot:{can_manage_roles:false,top_role:''}};let assignmentTargetId='';let unitCardOrderIds=[];let unitCardOrderDirty=false;let unitCardOrderBusy=false;const assignmentIdentityBusy=new Set();let warningSourceMode='registered';let warningRecordFilter='all';let warningShowArchived=false;let warningManageTargetId='';let warningEditingActionId='';let siteSettings={accentColor:'#39d69b',backgroundColor:'#090a0c',automaticNotificationChannelId:'',textOverrides:{},styleOverrides:{},siteImages:{banner:'',background:'',gallery:[]},customMenuItems:[]};let visualEditMode=false;let pendingImages=[];let pendingImageDescriptions=[];
+let discordSavedMessages=[];let discordSavedChannels=null;let discordSavedMessagesBusy=false;let discordSavedMessageDelivery={};let discordDmRecipientsState={loaded:false,dm_enabled:false,broadcast_enabled:false,recipients:[],recipient_count:0,max_recipients:200,error:null};let discordSavedChannelsBusy=false;let discordMessageEditingId=null;let discordMessageSaveBusy=false;let discordMessageImages=[];let discordSavedMentionData={roles:[],members_search_available:true,members_search_error:null};let discordMentionSearchResults={};let discordMentionSearchTimers={};let discordMentionPickerOpen={};let discordMentionSelections={};let discordMessageChannelSelections={};let discordMentionSearchState={};let discordPickerPortalState={};let discordMentionSearchQuery={};let discordChannelPickerOpen={};let discordChannelSearchQuery={};let currentCanManageAssignments=false;let warningData={members:[],subjects:[],actions:[]};let attendanceData={members:[],generated_at:null};let attendanceLeaveRequests=[];let myAttendanceLeaveRequests=[];let attendanceLeaveCutTargetId=null;let myAttendanceLeaveLoadBusy=false;let myAttendanceLeaveLoadPromise=null;let myAttendanceLeaveLoadState='idle';let attendanceLeaveReviewTargetId=null;let attendanceLeaveReviewStatus=null;let attendanceExemptionSelection=new Set();let attendanceLeaveLoadBusy=false;let attendanceLeaveSaveBusy=false;let attendanceExemptionSaveBusy=false;let attendanceLoadBusy=false;let attendanceRecordFilter='all';let attendanceNoticeSending=false;let assignmentData={members:[],roles:[],callsigns:[],departments:[],rank_catalog:[],bot:{can_manage_roles:false,top_role:''}};let assignmentTargetId='';let unitCardOrderIds=[];let unitCardOrderDirty=false;let unitCardOrderBusy=false;const assignmentIdentityBusy=new Set();let warningSourceMode='registered';let warningRecordFilter='all';let warningShowArchived=false;let warningManageTargetId='';let warningEditingActionId='';let siteSettings={accentColor:'#39d69b',backgroundColor:'#090a0c',automaticNotificationChannelId:'',textOverrides:{},styleOverrides:{},siteImages:{banner:'',background:'',gallery:[]},customMenuItems:[]};let visualEditMode=false;let pendingImages=[];let pendingImageDescriptions=[];
 const attendanceStageAdvanceBusy=new Set();
 let sharedSyncReady=false,sharedSaveTimer=null,sharedUpdatedAt=null,sharedSyncBusy=false,sharedWriteQueued=false,sharedWriteConflict=false,sharedLastSaveError=null;let siteNoticeStatusRefreshBusy=false,siteNoticeStatusCheckedAt=0,editingSiteNoticeId=null;
 function save(){
@@ -4444,24 +4456,74 @@ function assignmentRoleUnavailableReason(role){
  if(role.unavailable_reason==='managed')return 'رتبة مُدارة من Discord أو تكامل';
  if(role.unavailable_reason==='everyone')return 'الرتبة العامة لا يمكن تعيينها';
  if(role.unavailable_reason==='permission')return 'البوت يحتاج صلاحية Manage Roles';
+ if(role.selection_reason==='legacy')return 'رتبة قديمة محفوظة للتوافق، وليست ضمن قائمة التعيينات الجديدة';
+ if(role.selection_reason==='department_inactive')return 'هذا القطاع مجهّز لكنه غير مفعّل للتعيينات حتى الآن';
  return '';
+}
+function renderAssignmentCityRankOptions(selectedValue=''){
+ const select=document.getElementById('assignmentCityRank');if(!select)return;
+ const catalog=assignmentData.rank_catalog||[];
+ const departments=assignmentData.departments||[];
+ const groups=departments.map(department=>{
+  const ranks=catalog.filter(rank=>rank.department===department.key);
+  if(!ranks.length)return '';
+  return '<optgroup label="'+assignmentEscape(department.label)+'">'+ranks.map(rank=>
+   '<option value="'+assignmentEscape(rank.key)+'">'+assignmentEscape(rank.label)+(rank.legacy?' • قديمة':'')+'</option>'
+  ).join('')+'</optgroup>';
+ }).join('');
+ select.innerHTML='<option value="">اختر City Role</option>'+groups;
+ if(selectedValue)select.value=selectedValue;
+}
+function assignmentDepartmentChanged(selectedIds=[]){
+ const select=document.getElementById('assignmentDepartment');
+ const departmentKey=select?.value||'sheriff';
+ const department=(assignmentData.departments||[]).find(item=>item.key===departmentKey);
+ const notice=document.getElementById('assignmentDepartmentNotice');
+ if(notice)notice.textContent=!department
+  ?'اختر قطاعًا صحيحًا.'
+  :department.active
+   ?(department.key==='special'?'هذا القسم مخصص للمناصب الخاصة.':'القطاع متاح للتعيينات حاليًا.')
+   :department.key==='swat'
+    ?'رتب S.W.A.T. تم تجهيزها ومزامنتها، لكن تعيين الأفراد فيها متوقف حتى تفعيل القطاع.'
+    :'هذا القطاع غير جاهز؛ لم تُعتمد قائمة رتب FBI بعد.';
+ renderAssignmentRolePicker(selectedIds);
+ const save=document.getElementById('assignmentSaveButton');
+ if(save)save.disabled=!assignmentData.bot.can_manage_roles||!department?.active;
 }
 function renderAssignmentRoles(){
  const root=document.getElementById('assignmentRoleCards');if(!root)return;
- const count=document.getElementById('assignmentRoleCount');if(count)count.textContent=assignmentData.roles.length+' رتبة من السيرفر';
+ const count=document.getElementById('assignmentRoleCount');if(count)count.textContent=assignmentData.roles.length+' رتبة معروفة';
+ const status=document.getElementById('assignmentCatalogStatus');
+ const creatable=(assignmentData.rank_catalog||[]).filter(rank=>!rank.legacy&&(assignmentData.departments||[]).some(department=>department.key===rank.department&&department.createRoles));
+ const existing=new Set(assignmentData.roles.map(role=>role.key));
+ const missing=creatable.filter(rank=>!existing.has(rank.key));
+ if(status)status.textContent=missing.length
+  ?'رتب لم تتم مزامنتها بعد: '+missing.map(rank=>rank.label).join('، ')+'. استخدم زر «إنشاء / مزامنة رتب القطاعات».'
+  :'تم العثور على جميع الرتب المحددة في كتالوج القطاعات.';
  root.innerHTML=assignmentData.roles.map(role=>{
-  const available=role.assignable;
+  const available=Boolean(role.selectable);
   const reason=assignmentRoleUnavailableReason(role);
-  return '<div class="assignment-role-card '+(available?'':'unavailable')+'"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><b>'+assignmentEscape(role.label||role.name)+'</b><span class="tag '+(available?'green':'red')+'">'+(available?'متاحة':'غير متاحة')+'</span></div><div class="muted" style="margin-top:6px">'+assignmentEscape(role.name)+'</div><div class="muted" style="margin-top:5px">Position: '+Number(role.position||0)+'</div>'+(reason?'<div class="muted" style="margin-top:5px;color:#e7a3a3">'+assignmentEscape(reason)+'</div>':'')+'</div>';
- }).join('')||'<div class="empty" style="grid-column:1/-1">لم يتم إرجاع أي رتب من Discord.</div>';
+  const statusLabel=available?'متاحة للتعيين':role.selection_reason==='department_inactive'?'مجهزة لاحقًا':role.selection_reason==='legacy'?'رتبة قديمة':'غير متاحة للبوت';
+  return '<div class="assignment-role-card '+(available?'':'unavailable')+'"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><b>'+assignmentEscape(role.label||role.name)+'</b><span class="tag '+(available?'green':'gray')+'">'+statusLabel+'</span></div><div class="muted" style="margin-top:6px">'+assignmentEscape(role.department_label||'')+' • '+assignmentEscape(role.name)+'</div><div class="muted" style="margin-top:5px">Position: '+Number(role.position||0)+'</div>'+(reason?'<div class="muted" style="margin-top:5px;color:#e7a3a3">'+assignmentEscape(reason)+'</div>':'')+'</div>';
+ }).join('')||'<div class="empty" style="grid-column:1/-1">لم يتم العثور على رتب القطاعات. استخدم زر إنشاء / مزامنة الرتب.</div>';
 }
 function renderAssignmentRolePicker(selectedIds=[]){
  const root=document.getElementById('assignmentRankOptions');if(!root)return;
+ const departmentKey=document.getElementById('assignmentDepartment')?.value||'sheriff';
+ const department=(assignmentData.departments||[]).find(item=>item.key===departmentKey);
  const selected=new Set((selectedIds||[]).map(String));
- root.innerHTML=assignmentData.roles.map(role=>{
-  const reason=assignmentRoleUnavailableReason(role),checked=selected.has(String(role.id)),disabled=!role.assignable;
+ const roles=assignmentData.roles.filter(role=>role.department===departmentKey);
+ if(!department){root.innerHTML='<div class="empty" style="grid-column:1/-1">اختر القطاع أولًا.</div>';return;}
+ if(!roles.length){
+  root.innerHTML='<div class="empty" style="grid-column:1/-1">لا توجد رتب متزامنة لهذا القطاع حتى الآن. استخدم زر «إنشاء / مزامنة رتب القطاعات».</div>';
+  return;
+ }
+ root.innerHTML=roles.map(role=>{
+  const reason=assignmentRoleUnavailableReason(role);
+  const checked=selected.has(String(role.id))&&Boolean(role.selectable);
+  const disabled=!role.selectable;
   return '<label class="assignment-role-choice '+(disabled?'unavailable':'')+'"><input type="checkbox" class="assignment-rank-checkbox" value="'+assignmentEscape(role.id)+'" '+(checked?'checked ':'')+(disabled?'disabled':'')+'><span><b>'+assignmentEscape(role.label||role.name)+'</b><small>'+assignmentEscape(role.name)+(reason?' • '+assignmentEscape(reason):'')+'</small></span></label>';
- }).join('')||'<div class="empty" style="grid-column:1/-1">لا توجد رتب من Discord.</div>';
+ }).join('');
 }
 function selectedAssignmentRoleIds(){
  return Array.from(document.querySelectorAll('#assignmentRankOptions .assignment-rank-checkbox:checked')).map(input=>String(input.value));
@@ -4545,7 +4607,7 @@ async function renderAssignments(){
   const response=await fetch('/api/admin/members?assignments=1',{credentials:'same-origin',cache:'no-store'});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||'تعذّر تحميل قائمة التعيينات.');
-  assignmentData={members:Array.isArray(data.members)?data.members:[],roles:Array.isArray(data.roles)?data.roles:[],callsigns:Array.isArray(data.callsigns)?data.callsigns:[],bot:data.bot||{can_manage_roles:false,top_role:''}};
+  assignmentData={members:Array.isArray(data.members)?data.members:[],roles:Array.isArray(data.roles)?data.roles:[],callsigns:Array.isArray(data.callsigns)?data.callsigns:[],departments:Array.isArray(data.departments)?data.departments:[],rank_catalog:Array.isArray(data.rank_catalog)?data.rank_catalog:[],bot:data.bot||{can_manage_roles:false,top_role:''}};
   unitCardOrderIds=getDefaultUnitCardOrder();
   unitCardOrderDirty=false;
   renderUnitCardOrder();
@@ -4568,7 +4630,10 @@ async function renderAssignments(){
     ?'البوت لا يمتلك صلاحية Manage Roles. فعّلها في رتبة البوت حتى يستطيع تنفيذ التعيينات.'
     :'لم يتم التعرف على رتب S.W.A.T من الصورة في قائمة Discord. تأكد من أسماء الرتب الفعلية في السيرفر.';
   }
+  renderAssignmentCityRankOptions();
   renderAssignmentRoles();renderAssignmentRows();
+  const departmentSelect=document.getElementById('assignmentDepartment');
+  if(departmentSelect)assignmentDepartmentChanged();
  }catch(error){
   if(body)body.innerHTML='<tr><td colspan="7">'+assignmentEscape(error.message||'تعذّر تحميل القائمة.')+'</td></tr>';
   toast(error.message||'تعذّر تحميل التعيينات.');
@@ -4777,7 +4842,12 @@ function openAssignmentModal(id){
  const saved=member.assignment?.status==='assigned'?member.assignment:null;
  const selectedIds=saved?.rank_role_ids?.length?saved.rank_role_ids:(saved?.rank_role_id?[saved.rank_role_id]:[]);
  const savedNames=saved?.rank_role_names?.length?saved.rank_role_names:(saved?.rank_role_name?[saved.rank_role_name]:[]);
- const cityRankSelect=document.getElementById('assignmentCityRank');if(cityRankSelect)cityRankSelect.value=member.identity?.city_rank||'';
+ const savedRole=assignmentData.roles.find(role=>selectedIds.map(String).includes(String(role.id)));
+ const savedCityRank=(assignmentData.rank_catalog||[]).find(rank=>rank.key===member.identity?.city_rank);
+ const departmentSelect=document.getElementById('assignmentDepartment');
+ if(departmentSelect)departmentSelect.value=savedRole?.department||savedCityRank?.department||'sheriff';
+ renderAssignmentCityRankOptions(member.identity?.city_rank||'');
+ assignmentDepartmentChanged(selectedIds);
  const name=document.getElementById('assignmentModalMember');
  if(name)name.textContent=(member.live_name||member.display_name||'عضو')+' • '+assignmentTargetId;
  const live=document.getElementById('assignmentLiveSummary');
@@ -4813,8 +4883,8 @@ function selectedAssignmentCallsign(){
 async function saveAssignmentCityRank(){
  if((!currentCanAdmin&&!currentCanManageAssignments)||!assignmentTargetId)return;
  const cityRank=document.getElementById('assignmentCityRank')?.value||'';
- if(!['swat_commander','deputy_swat_commander','swat_team_leader','swat_supervisor','swat_operator'].includes(cityRank)){
-  toast('اختر الرتبة الرسمية للعضو في المدينة (City Rank).');return;
+ if(!(assignmentData.rank_catalog||[]).some(rank=>rank.key===cityRank)){
+  toast('اختر City Role من القائمة المعتمدة.');return;
  }
  const button=document.getElementById('saveCityRankButton');
  const status=document.getElementById('assignmentActionStatus');
@@ -4859,6 +4929,24 @@ async function publishMemberIdentity(id){
   await renderAssignments();
  }
 }
+async function ensureAppointmentRoles(){
+ if((!currentCanAdmin&&!currentCanManageAssignments)||!assignmentData.bot.can_manage_roles)return;
+ const button=document.getElementById('ensureAppointmentRolesButton');
+ if(button)button.disabled=true;
+ try{
+  const response=await fetch('/api/admin/members',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'ensure_appointment_roles'})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.ok)throw new Error(data.error||'تعذّرت مزامنة رتب القطاعات.');
+  const warning=data.existing_roles_with_permissions?.length
+   ?' توجد رتب قديمة لها صلاحيات موجودة مسبقًا ولم يتم تغييرها: '+data.existing_roles_with_permissions.join('، ')
+   :'';
+  toast((data.message||'تمت مزامنة رتب القطاعات.')+' • جديد: '+Number(data.created_count||0)+' • موجود: '+Number(data.existing_count||0)+warning);
+  await renderAssignments();
+ }catch(error){
+  toast(error.message||'تعذّرت مزامنة رتب القطاعات.');
+  await renderAssignments();
+ }finally{if(button)button.disabled=false;}
+}
 async function addNextCallsign(){
  if(!currentCanAdmin&&!currentCanManageAssignments){toast('ليس لديك صلاحية إضافة أكواد النداء.');return;}
  const button=document.getElementById('addCallsignButton');if(button)button.disabled=true;
@@ -4879,13 +4967,20 @@ async function submitStaffAssignment(action){
  if(!member)return;
  const rankRoleIds=action==='assign'?selectedAssignmentRoleIds():[];
  let callsign=null;
+ const department=document.getElementById('assignmentDepartment')?.value||'';
  if(action==='assign'){
-  if(!rankRoleIds.length){toast('اختار رتبة واحدة على الأقل.');return;}
+  const departmentInfo=(assignmentData.departments||[]).find(item=>item.key===department);
+  if(!departmentInfo?.active){toast('هذا القطاع غير مفعّل للتعيينات حاليًا.');return;}
+  if(!rankRoleIds.length){toast('اختار رتبة واحدة على الأقل داخل القطاع.');return;}
   if(rankRoleIds.length>20){toast('الحد الأقصى 20 رتبة للفرد.');return;}
+  const chosenRoles=assignmentData.roles.filter(item=>rankRoleIds.includes(String(item.id)));
+  if(chosenRoles.length!==rankRoleIds.length||chosenRoles.some(role=>role.department!==department||!role.selectable)){
+   toast('اختار رتبًا متاحة من القطاع المحدد فقط.');return;
+  }
   callsign=selectedAssignmentCallsign();
   const cityRank=document.getElementById('assignmentCityRank')?.value||'';
-  if(!['swat_commander','deputy_swat_commander','swat_team_leader','swat_supervisor','swat_operator'].includes(cityRank)){
-   toast('اختر الرتبة الرسمية للعضو في المدينة (City Rank).');return;
+  if(!(assignmentData.rank_catalog||[]).some(rank=>rank.key===cityRank)){
+   toast('اختر City Role من القائمة المعتمدة.');return;
   }
  }
  const roles=assignmentData.roles.filter(item=>rankRoleIds.includes(String(item.id)));
@@ -4900,7 +4995,7 @@ async function submitStaffAssignment(action){
  const status=document.getElementById('assignmentActionStatus');if(status)status.textContent=currentPortalLanguage()==='en'?'Updating Discord roles and saving the appointment...':'جارٍ تحديث رتب Discord وحفظ التعيين...';
  try{
   const response=await fetch('/api/admin/members',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-   action,discord_user_id:assignmentTargetId,rank_role_ids:rankRoleIds,callsign,
+   action,discord_user_id:assignmentTargetId,department:action==='assign'?department:null,rank_role_ids:rankRoleIds,callsign,
    city_rank:action==='assign'?(document.getElementById('assignmentCityRank')?.value||''):null
   })});
   const data=await response.json().catch(()=>({}));
