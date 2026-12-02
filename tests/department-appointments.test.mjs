@@ -276,3 +276,28 @@ test("SHERIFF uses the SWAT directory and assignment modal layout with gold styl
   assert.ok(overlay.includes('page.querySelector("#openRedlineCardManagerButton")'));
   assert.ok(overlay.includes('page.querySelector("#unitCardOrderPanel")'));
 });
+
+ 
+test("FBI uses the unified blue directory and assignment modal, hides settings, and shows empty catalog states", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const api = await read("../api/admin/members.js");
+  const runtime = overlay.match(/const FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH = String\\.raw\`([\\s\\S]*?)\`;/)?.[1] || "";
+  assert.ok(runtime.includes('id="redlineFbiAssignmentExperienceRuntime"'));
+  assert.ok(runtime.includes('id="fbiAssignmentExperienceModal"'));
+  assert.ok(runtime.includes('workspace.insertBefore(stats,workspace.firstChild)'));
+  assert.ok(runtime.includes("سجل أفراد FBI"));
+  assert.ok(runtime.includes("<th>Call Sign</th>"));
+  assert.ok(!runtime.includes("<th>رتب Discord"));
+  assert.ok(runtime.includes('search.closest(".redline-field").remove()'));
+  assert.ok(runtime.includes("إنهاء تعيين هذا الشخص من قطاع FBI"));
+  assert.ok(runtime.includes("حفظ التعيين ومزامنة Discord"));
+  assert.ok(runtime.includes("#438cf0"));
+  assert.ok(runtime.includes("لا توجد City Rank مضافة لقطاع FBI حتى الآن."));
+  assert.ok(runtime.includes("لا توجد أكواد Call Sign متاحة في FBI حتى الآن."));
+  assert.ok(runtime.includes("لا توجد رتب FBI في Discord حاليًا."));
+  assert.ok(runtime.includes("obsoleteFbiSettingsButton"));
+  assert.ok(runtime.includes("obsoleteFbiSettingsModal"));
+  assert.ok(api.includes('(department!=="sheriff"&&department!=="fbi"&&!requestedIds.length)'));
+  assert.ok(overlay.includes("window.closeFbiAssignmentExperienceModal"));
+  assert.ok(overlay.includes('+"\\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd)'));
+});
