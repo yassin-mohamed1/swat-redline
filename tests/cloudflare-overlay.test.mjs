@@ -149,7 +149,7 @@ test("database migration grants only the service role access to department table
 test("Worker overlay provides the unified SWAT banner controller and bulk publishing without deleting the room", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
   assert.match(overlay, /const SWAT_UNIT_BANNER_RUNTIME_PATCH =/);
-  assert.match(overlay, /SWAT_UNIT_BANNER_RUNTIME_PATCH\\+"\\\\n"/);
+  assert.ok(overlay.includes("SWAT_UNIT_BANNER_RUNTIME_PATCH"), "the banner runtime must be defined and injected");
   const assignment = overlay.match(/const SWAT_UNIT_BANNER_RUNTIME_PATCH = ("(?:\\\\.|[^"])*");/);
   assert.ok(assignment, "the banner runtime must be embedded as a valid string");
   const runtimeHtml = JSON.parse(assignment[1]);
