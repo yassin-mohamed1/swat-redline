@@ -976,7 +976,7 @@ async function handleDepartmentCallsign(url,key,user,body,res) {
     let prefix=String(body.prefix||"").trim();
     if(!prefix||prefix.length>20)return send(res,400,{error:"اكتب بادئة كود نداء من 1 إلى 20 حرفًا."});
     if(prefix.toLowerCase()==="alpha")prefix="Alpha ";
-    else if(!/[\\s-]$/.test(prefix))prefix+=" ";
+    else if(!prefix.endsWith("-"))prefix+=" ";
     const old=await supabase(url,key,"staff_department_call_settings?department=eq."+department+"&select=prefix,next_number&limit=1");
     if(!old.ok)return send(res,503,{error:"تعذّرت قراءة إعدادات كود النداء."});
     const previous=(await old.json())[0];
@@ -1041,7 +1041,7 @@ async function handleDepartmentCallsign(url,key,user,body,res) {
     let prefix=String(body.prefix||"").trim();
     if(!prefix||prefix.length>20)return send(res,400,{error:"اكتب بادئة كود النداء أولًا."});
     if(prefix.toLowerCase()==="alpha")prefix="Alpha ";
-    else if(!/[\\s-]$/.test(prefix))prefix+=" ";
+    else if(!prefix.endsWith("-"))prefix+=" ";
     const settingsRes=await supabase(url,key,"staff_department_call_settings?department=eq."+department+"&select=prefix,next_number&limit=1");
     if(!settingsRes.ok)return send(res,503,{error:"تعذّر قراءة إعدادات كود النداء."});
     const existingSettings=(await settingsRes.json())[0];
