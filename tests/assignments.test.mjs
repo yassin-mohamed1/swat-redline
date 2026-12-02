@@ -310,9 +310,18 @@ test("live assignment overlay stays synchronized with the portal and opens the S
   const end = html.indexOf(endMarker, start);
   assert.ok(start >= 0 && end > start, "portal assignment page boundaries must exist");
   const currentPage = html.slice(start, end);
-  const declaration = overlay.match(/const ASSIGNMENT_PAGE = ("(?:\\\\.|[^"\\\\])*");/s);
-  assert.ok(declaration, "Worker assignment page source must exist");
-  assert.equal(JSON.parse(declaration[1]), currentPage, "Worker overlay must serve the current assignment page");
+  const marker = "const ASSIGNMENT_PAGE = ";
+  const valueStart = overlay.indexOf(marker) + marker.length;
+  assert.ok(valueStart > marker.length && overlay[valueStart] === '"', "Worker assignment page source must exist");
+  let valueEnd = valueStart + 1;
+  let escaped = false;
+  for (; valueEnd < overlay.length; valueEnd++) {
+    const character = overlay[valueEnd];
+    if (escaped) { escaped = false; continue; }
+    if (character === "\\\\") { escaped = true; continue; }
+    if (character === '"') break;
+  }
+  assert.equal(JSON.parse(overlay.slice(valueStart, valueEnd + 1)), currentPage, "Worker overlay must serve the current assignment page");
   assert.match(currentPage, /id="swatUnitBannerEditorPanel"/);
   assert.doesNotMatch(currentPage, /redlineCardEditorPanel|تصميم بطاقة العضو الثلاثية/);
   assert.ok(overlay.includes('window.loadSwatUnitBannerEditor==="function")window.loadSwatUnitBannerEditor();'));
