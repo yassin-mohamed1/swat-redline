@@ -7851,6 +7851,8 @@ async function loadDepartmentData(){
   for(const key of Object.keys(DEFAULT_DESIGN))if(key!=="avatar")state.design[key]={...DEFAULT_DESIGN[key],...(result.cardDesign?.[key]||{})};
   state.design.avatar={...DEFAULT_DESIGN.avatar,...(result.cardDesign?.avatar||{})};
   state.templateUrl=result.cardTemplateUrl||"";
+  state.templateImage=null;
+  if(state.templateUrl){try{state.templateImage=await makeImage(state.templateUrl);}catch{state.templateImage=null;}}
   if(state.selectedId&&!memberById(state.selectedId))state.selectedId="";
   renderTabs();renderWorkspace();renderCardMemberList();redrawCard();
   const notice=$("redlineDepartmentNotice");
@@ -7865,7 +7867,7 @@ function redlineChooseDepartment(department){
  state.department=department;renderTabs();renderWorkspace();
 }
 function chooseMember(id){
- state.selectedId=String(id||"");
+ state.selectedId=String(id||"");state.photoImage=null;
  renderWorkspace();renderCardMemberList();redrawCard();
 }
 function selectHtml(id,items,current,placeholder){
@@ -8025,7 +8027,7 @@ async function redlineSaveAdminRolesInner(remove){
 }
 function renderCardMemberList(){
  const select=$("redlineCardMember");if(!select||!state.data)return;
- const current=select.value||state.selectedId;
+ const current=state.selectedId||select.value;
  select.innerHTML=(state.data.members||[]).map(m=>'<option value="'+esc(m.discord_user_id)+'">'+esc(m.display_name||m.username||m.discord_user_id)+'</option>').join("");
  if(current&&memberById(current))select.value=current;
  select.onchange=()=>{state.selectedId=select.value;redrawCard();};
@@ -8131,7 +8133,7 @@ async function redlinePublishAllCards(){
  const previous=state.selectedId;let sent=0,failed=0;
  for(const member of members){
   try{
-   state.selectedId=String(member.discord_user_id);
+   state.selectedId=String(member.discord_user_id);state.photoImage=null;
    const sel=$("redlineCardMember");if(sel)sel.value=state.selectedId;
    const image_data=await cardImageData();
    await api("POST",{action:"publish_department_member_card",discord_user_id:state.selectedId,image_data});
