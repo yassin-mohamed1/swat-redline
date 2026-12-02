@@ -219,6 +219,43 @@ async function assignmentSendDm(token,targetId,embed) {
   if(!message?.id)throw Object.assign(new Error("لم يؤكد Discord إرسال رسالة التعيين."),{dmStage:"send_message"});
   return {channelId:dm.id,messageId:message.id};
 }
+async function assignmentSendCardDm(token,targetId,imageBytes) {
+  let dm;
+  try {
+    dm=await assignmentDiscord(token,"/users/@me/channels",{
+      method:"POST",body:JSON.stringify({recipient_id:String(targetId)})
+    });
+  } catch(error) {
+    error.dmStage="open_dm";
+    throw error;
+  }
+  if(!dm?.id)throw Object.assign(new Error("Discord لم يؤكد فتح المحادثة الخاصة بالعضو."),{dmStage:"open_dm"});
+  const form=new FormData();
+  form.append("payload_json",JSON.stringify({
+    content:"بطاقة تعيين REDLINE الخاصة بك.",
+    embeds:[],
+    attachments:[{id:0,filename:"redline-personnel-card.png",description:"Your combined REDLINE S.W.A.T., SHERIFF and FBI personnel card"}],
+    allowed_mentions:{parse:[]}
+  }));
+  form.append("files[0]",new Blob([imageBytes],{type:"image/png"}),"redline-personnel-card.png");
+  let message;
+  try {
+    message=await assignmentDiscord(token,"/channels/"+dm.id+"/messages",{method:"POST",body:form});
+  } catch(error) {
+    error.dmStage="send_message";
+    throw error;
+  }
+  if(!message?.id)throw Object.assign(new Error("Discord لم يؤكد إرسال صورة البطاقة في الخاص."),{dmStage:"send_message"});
+  return {channelId:String(dm.id),messageId:String(message.id)};
+}
+function assignmentCardDmFailure(error) {
+  const code=String(error?.code||error?.status||"unknown");
+  let message="تعذّر إرسال البطاقة في الخاص من Discord (رمز الخطأ: "+code+").";
+  if(code==="50007")message="العضو لا يسمح باستقبال رسائل خاصة من البوت (50007).";
+  else if(code==="50278")message="Discord رفض فتح الخاص مع العضو (50278). تأكد من إعدادات خصوصيته وعضويته في السيرفر.";
+  else if(Number(error?.status)===429)message="Discord فرض حدًا مؤقتًا على إرسال الرسائل الخاصة.";
+  return {code,message,stage:error?.dmStage||"send_message"};
+}
 function assignmentDmFailureMessage(error) {
   const code=String(error?.code||"");
   if(code==="50278")return {
@@ -1191,7 +1228,10 @@ async function handlePublishDepartmentCard(url,key,token,guildId,user,body,res,f
     if(forceNew)try{await assignmentDiscord(token,"/channels/"+MEMBER_IDENTITIES_CHANNEL_ID+"/messages/"+encodeURIComponent(String(message.id)),{method:"DELETE"});}catch(cleanupError){console.warn("New department card rollback failed:",cleanupError?.code||cleanupError?.status||"unknown");}
     return send(res,502,{ok:false,message_sent:true,error:"تم إرسال البطاقة لكن تعذّر حفظ مرجع الرسالة في قاعدة البيانات. راجع الاتصال قبل إعادة المحاولة."});
   }
-  return send(res,200,{ok:true,updated:false,created_new:forceNew||!updated,message_id:String(message.id),channel_id:MEMBER_IDENTITIES_CHANNEL_ID,message_url:"https://discord.com/channels/"+guildId+"/"+MEMBER_IDENTITIES_CHANNEL_ID+"/"+message.id,departments:assignments.map(row=>row.department)});
+  let dm=null,dmError=null;
+  try{dm=await assignmentSendCardDm(token,targetId,bytes);}
+  catch(error){dmError=assignmentCardDmFailure(error);console.warn("Department card DM failed:",targetId,dmError.code,dmError.stage);}
+  return send(res,200,{ok:true,updated:false,created_new:forceNew||!updated,message_id:String(message.id),channel_id:MEMBER_IDENTITIES_CHANNEL_ID,message_url:"https://discord.com/channels/"+guildId+"/"+MEMBER_IDENTITIES_CHANNEL_ID+"/"+message.id,dm_sent:Boolean(dm),dm_channel_id:dm?.channelId||null,dm_message_id:dm?.messageId||null,dm_error:dmError,departments:assignments.map(row=>row.department)});
 }
 
 
@@ -1718,7 +1758,7 @@ async function handlePublishAllUnitCards(url,key,token,guildId,user,body,res) {
   const verified=await assignmentMapLimit(ids,4,async id=>{try{return await assignmentDiscord(token,"/guilds/"+guildId+"/members/"+encodeURIComponent(id));}catch(error){return {__error:true,status:error.status||0};}});
   const missing=verified.map((m,index)=>m?.__error?{discord_user_id:ids[index],status:m.status}:null).filter(Boolean);
   if(missing.length)return send(res,409,{error:"لم يبدأ النشر لأن "+missing.length+" عضوًا غير متاح حاليًا داخل سيرفر Discord.",unavailable:missing});
-  let published=0;const publishedCards=[];
+  let published=0,dmSent=0,dmFailed=0;const publishedCards=[],dmFailures=[];
   for(let index=0;index<ids.length;index++){
     const id=ids[index],form=new FormData();
     form.append("payload_json",JSON.stringify({content:"<@"+id+">",embeds:[],attachments:[{id:0,filename:"redline-personnel-card.png",description:"REDLINE combined S.W.A.T., SHERIFF and FBI personnel card"}],allowed_mentions:{parse:[],users:[id]}}));
@@ -1734,11 +1774,15 @@ async function handlePublishAllUnitCards(url,key,token,guildId,user,body,res) {
       try{await assignmentDiscord(token,"/channels/"+UNIT_CARDS_CHANNEL_ID+"/messages/"+encodeURIComponent(String(message.id)),{method:"DELETE"});}catch(cleanupError){console.warn("Bulk unit-card rollback failed:",cleanupError?.code||cleanupError?.status||"unknown");}
       return send(res,502,{ok:false,complete:false,published_count:published,total_count:ids.length,error:"توقف النشر لأن تعذّر حفظ مرجع البطاقة التالية في قاعدة البيانات. تمت المحافظة على البطاقات السابقة."});
     }
-    published++;publishedCards.push({discord_user_id:id,message_id:String(message.id),message_url:"https://discord.com/channels/"+guildId+"/"+UNIT_CARDS_CHANNEL_ID+"/"+message.id});
+    published++;
+    let dm=null,dmError=null;
+    try{dm=await assignmentSendCardDm(token,id,images[index]);dmSent++;}
+    catch(error){dmFailed++;dmError=assignmentCardDmFailure(error);dmFailures.push({discord_user_id:id,code:dmError.code,stage:dmError.stage,message:dmError.message});console.warn("Bulk unit-card DM failed:",id,dmError.code,dmError.stage);}
+    publishedCards.push({discord_user_id:id,message_id:String(message.id),message_url:"https://discord.com/channels/"+guildId+"/"+UNIT_CARDS_CHANNEL_ID+"/"+message.id,dm_sent:Boolean(dm),dm_channel_id:dm?.channelId||null,dm_message_id:dm?.messageId||null,dm_error:dmError});
   }
-  const auditEvent={actor_discord_id:user.id,actor_name:user.displayName||user.username||"Portal administrator",action:"create",entity_type:"discord_unit_cards",entity_id:UNIT_CARDS_CHANNEL_ID,details:{type:"نشر بطاقات REDLINE الثلاثية",detail:"تم نشر "+published+" بطاقة صورة موحّدة لكل عضو لديه تعيين فعال في S.W.A.T أو SHERIFF أو FBI، حسب الترتيب المحفوظ.",channel_id:UNIT_CARDS_CHANNEL_ID,published_count:published}};
+  const auditEvent={actor_discord_id:user.id,actor_name:user.displayName||user.username||"Portal administrator",action:"create",entity_type:"discord_unit_cards",entity_id:UNIT_CARDS_CHANNEL_ID,details:{type:"نشر بطاقات REDLINE الثلاثية",detail:"تم نشر "+published+" بطاقة صورة موحّدة حسب الترتيب المحفوظ. تم إرسال "+dmSent+" نسخة خاصة، وتعذر إرسال "+dmFailed+" رسالة خاصة.",channel_id:UNIT_CARDS_CHANNEL_ID,published_count:published,dm_sent_count:dmSent,dm_failed_count:dmFailed}};
   try{const audit=await supabase(url,key,"audit_logs",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify(auditEvent)});if(audit.ok)await forwardAuditToDiscord(user,auditEvent);}catch(error){console.warn("Unit card publish audit failed:",error?.code||error?.message||"unknown");}
-  return send(res,200,{ok:true,complete:true,published_count:published,total_count:ids.length,channel_id:UNIT_CARDS_CHANNEL_ID,cards:publishedCards});
+  return send(res,200,{ok:true,complete:true,published_count:published,total_count:ids.length,dm_sent_count:dmSent,dm_failed_count:dmFailed,dm_failures:dmFailures,channel_id:UNIT_CARDS_CHANNEL_ID,cards:publishedCards});
 }
 
 async function handleSaveUnitCardOrder(url,key,body,res) {
