@@ -110,6 +110,9 @@ function updateMessageEditorCopy(html) {
     "     lines.push('تعذّر إرسال '+failures.length+' رسالة. التفاصيل:');",
     "     lines.push('تعذّر الإرسال بالكامل أو جزئيًا إلى '+failures.length+' عضوًا، منهم '+partialCount+' وصلتهم أجزاء من الرسالة فقط. التفاصيل:');"
   );
+  output = output.replaceAll("https://swat-redline.vercel.app", "https://swat-redline.swat-redline.workers.dev");
+  output = output.replace(/Vercel/gi, "Cloudflare Workers");
+  output = output.replace(/vercel\\.json/gi, "Cloudflare Worker deployment settings");
   return output;
 }
 
