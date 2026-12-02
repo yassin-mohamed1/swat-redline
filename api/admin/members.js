@@ -1311,15 +1311,21 @@ async function handleSaveDepartmentCardDesign(url,key,user,body,res) {
     const value=design[field];
     if(!value||typeof value!=="object")return send(res,400,{error:"إعدادات موضع الحقل "+field+" غير مكتملة."});
     const x=Number(value.x),y=Number(value.y),size=Number(value.size),rotation=Number(value.rotation||0);
-    if(![x,y,size,rotation].every(Number.isFinite)||x<0||x>1100||y<0||y>550||size<10||size>64||rotation< -45||rotation>45)
-      return send(res,400,{error:"قيم موضع أو حجم الحقل "+field+" خارج النطاق."});
-    output[field]={x,y,size,rotation};
+    const width=value.width===undefined?(field==="name"?680:220):Number(value.width);
+    const color=String(value.color||"#f4f5f7");
+    const align=String(value.align||"center");
+    if(![x,y,size,rotation,width].every(Number.isFinite)||x<0||x>1100||y<0||y>550||size<10||size>64||rotation< -45||rotation>45||width<40||width>1000||!/^#[0-9a-f]{6}$/i.test(color)||!["left","center","right"].includes(align))
+      return send(res,400,{error:"قيم موضع أو حجم أو لون أو محاذاة الحقل "+field+" خارج النطاق."});
+    output[field]={x,y,size,rotation,width,color,align};
   }
   const avatar=design.avatar||{};
+  const avatarX=avatar.x===undefined?918:Number(avatar.x);
+  const avatarY=avatar.y===undefined?267:Number(avatar.y);
+  const avatarSize=avatar.size===undefined?220:Number(avatar.size);
   const zoom=Number(avatar.zoom||1),cropX=Number(avatar.cropX||0),cropY=Number(avatar.cropY||0);
-  if(![zoom,cropX,cropY].every(Number.isFinite)||zoom<1||zoom>3||cropX< -100||cropX>100||cropY< -100||cropY>100)
-    return send(res,400,{error:"إعدادات اقتصاص الصورة غير صحيحة."});
-  output.avatar={zoom,cropX,cropY};
+  if(![avatarX,avatarY,avatarSize,zoom,cropX,cropY].every(Number.isFinite)||avatarX<0||avatarX>1100||avatarY<0||avatarY>550||avatarSize<80||avatarSize>500||zoom<1||zoom>3||cropX< -100||cropX>100||cropY< -100||cropY>100)
+    return send(res,400,{error:"موضع أو حجم أو اقتصاص صورة العضو غير صحيح."});
+  output.avatar={x:avatarX,y:avatarY,size:avatarSize,zoom,cropX,cropY};
   const saved=await supabase(url,key,"site_settings?on_conflict=key",{
     method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=representation"},
     body:JSON.stringify({key:"unitCardDepartmentDesign",value:output,updated_by:user.id,updated_at:new Date().toISOString()})
