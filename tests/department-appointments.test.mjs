@@ -344,22 +344,25 @@ test("portal sections are preloaded during the startup splash and use a short-li
   assert.ok(overlay.includes("dismissPortalSplash();"));
 });
 
-test("Discord Roles has its own navigation page and no longer appears as a department tab", async () => {
+test("Discord Roles opens its own embedded administration workspace, separate from department tabs", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
-  const marker = "const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw";
+  const index = await read("../index.html");
+  const marker = "const ASSIGNMENT_HUB_RUNTIME_PATCH = String.raw";
   const start = overlay.indexOf(marker), end = overlay.indexOf(String.fromCharCode(96) + ";", start);
+  assert.ok(start >= 0 && end > start);
   const runtime = overlay.slice(start, end);
-  assert.ok(runtime.includes('id="page-discord-roles"'));
-  assert.ok(runtime.includes('id="discordRolesNav"'));
-  assert.ok(runtime.includes('navButton.dataset.page="discord-roles"'));
-  assert.ok(runtime.includes("window.renderDedicatedDiscordRolesPage"));
-  assert.ok(runtime.includes("save_admin_role_assignment"));
-  assert.ok(runtime.includes("remove_admin_roles"));
-  assert.ok(runtime.includes("admin_assignment"));
-  assert.ok(runtime.includes("data-admin-role"));
-  assert.ok(runtime.includes('#page-assignments #redlineDepartmentTabs [data-dept="discord"]{display:none!important}'));
-  assert.ok(overlay.includes("'discord-roles':'إدارة رتب وصلاحيات Discord'"));
-  assert.ok(overlay.includes("page==='discord-roles'&&currentCanAdmin"));
+  assert.ok(runtime.includes('id="redlineDiscordRolesEmbedded"'));
+  assert.ok(runtime.includes("function openDiscordRoles()"));
+  assert.ok(runtime.includes("function ensureDiscordRolesPage()"));
+  assert.ok(runtime.includes("data-rah-sector"));
+  assert.ok(overlay.includes("window.renderDedicatedDiscordRolesPage"));
+  assert.ok(overlay.includes("save_admin_role_assignment"));
+  assert.ok(overlay.includes("remove_admin_roles"));
+  assert.ok(overlay.includes("admin_assignment"));
+  assert.ok(overlay.includes("data-admin-role"));
+  assert.ok(overlay.includes('#page-assignments #redlineDepartmentTabs [data-dept="discord"]{display:none!important}'));
+  assert.ok(index.includes('data-dept="discord"'));
+  assert.ok(overlay.includes('id="redlineDiscordRolesEmbedded"'));
 });
 
 test("Discord administrative role updates cannot grant sector roles or remove protected/unmanageable roles", async () => {
@@ -395,7 +398,8 @@ test("Discord Roles page exposes the triple-card editor with persistent per-fiel
   assert.match(overlay, /save_department_card_design/);
   assert.match(overlay, /save_department_card_template/);
   assert.match(overlay, /cityRanksByDepartment/);
-  assert.match(overlay, /unit_sort_order/);
+  assert.match(api, /unit_sort_order/);
+  assert.match(overlay, /window\.renderRedlineTripleCardImageForMember/);
 });
 
 test("triple personnel cards publish as native Discord attachments without an embed wrapper", async () => {
@@ -404,13 +408,15 @@ test("triple personnel cards publish as native Discord attachments without an em
   const end = api.indexOf("async function handleSaveSwatUnitBannerTemplate(", start);
   assert.ok(start >= 0 && end > start);
   const handler = api.slice(start, end);
-  assert.match(handler, /content:"<@"+targetId+">"/);
+  assert.ok(handler.includes('content:"<@"+targetId+">"'));
   assert.match(handler, /embeds:\[\]/);
   assert.match(handler, /files\[0\]/);
   assert.match(handler, /attachments:\[\{id:0,filename:"redline-personnel-card\.png"/);
   assert.doesNotMatch(handler, /const embed\s*=/);
   assert.doesNotMatch(handler, /image:\{url:"attachment:\/\/redline-personnel-card\.png"\}/);
-  assert.match(handler, /allowed_mentions:\{parse:\[\],users:\[targetId\]\}/);
+  assert.ok(handler.includes('allowed_mentions:{parse:[],users:[targetId]}'));
+  assert.ok(handler.includes("if(!forceNew&&identity?.message_id"));
+  assert.ok(api.includes('body,res,true)'));
 });
 
 test("SWAT assignment toolbar no longer renders the legacy add-member card-manager button", async () => {
@@ -422,18 +428,22 @@ test("SWAT assignment toolbar no longer renders the legacy add-member card-manag
   assert.match(overlay, /id=\\"redlineCardManagerModal\\"/);
 });
 
-test("SWAT unit card ordering and channel publishing controls are relocated into Discord Roles", async () => {
+test("SWAT UNITS manual ordering and unified bulk publishing remain inside Discord Roles", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
+  const index = await read("../index.html");
   const start = overlay.indexOf("const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw");
   const end = overlay.indexOf(String.fromCharCode(96) + ";", start);
   assert.ok(start >= 0 && end > start);
   const runtime = overlay.slice(start, end);
   assert.match(runtime, /unitCardOrderPanelRef=\$\("unitCardOrderPanel"\)/);
-  assert.match(runtime, /root\.appendChild\(unitCardOrderPanelRef\)/);
+  assert.match(runtime, /launcher\.insertAdjacentElement\("afterend",unitCardOrderPanelRef\)/);
   assert.match(runtime, /redlineMovedToDiscordRoles/);
   assert.match(runtime, /إدارة وترتيب بطاقات SWAT UNITS/);
-  assert.match(overlay, /function clearUnitChannelMessages/);
-  assert.match(overlay, /function publishUnitCardsInOrder/);
-  assert.match(overlay, /function saveUnitCardOrder/);
-  assert.match(overlay, /resetUnitCardOrderToAlpha/);
+  assert.match(overlay, /window\.publishUnitCardsInOrder=async function/);
+  assert.match(overlay, /window\.renderRedlineTripleCardImages/);
+  assert.match(index, /function clearUnitChannelMessages/);
+  assert.match(index, /function saveUnitCardOrder/);
+  assert.match(index, /function moveUnitCard/);
+  assert.doesNotMatch(index, /onclick="resetUnitCardOrderToAlpha/);
+  assert.doesNotMatch(runtime, /ترتيب حسب Alpha/);
 });
