@@ -308,7 +308,8 @@ test("FBI uses the unified blue directory, a separate settings button/modal, and
   assert.ok(!overlay.includes("obsoleteFbiSettingsModal.remove()"));
   assert.ok(overlay.includes('id="fbiDepartmentSettingsModal"'));
   assert.ok(overlay.includes('settingsButton.addEventListener("click"'));
-  assert.ok(overlay.includes("إدارة كتالوج"));
+  assert.ok(overlay.includes("City Rank Catalog"));
+  assert.ok(overlay.includes("FBI • DEPARTMENT SETTINGS"));
   assert.ok(api.includes('(department!=="sheriff"&&department!=="fbi"&&!requestedIds.length)'));
   assert.ok(overlay.includes("window.closeFbiAssignmentExperienceModal"));
   assert.ok(overlay.includes('+"\\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd)'));
