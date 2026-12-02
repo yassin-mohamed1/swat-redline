@@ -1,13 +1,13 @@
 # S.W.A.T. REDLINE
 
-Secure staff command portal for S.W.A.T. REDLINE. The application is a static single-page portal with Vercel serverless API routes, Supabase-backed shared state, and Discord OAuth/bot integrations.
+Secure staff command portal for S.W.A.T. REDLINE. The application is a static single-page portal with Cloudflare Workers serverless API routes, Supabase-backed shared state, and Discord OAuth/bot integrations.
 
 ## Runtime
 
-- **Hosting:** Vercel, production alias `https://swat-redline.vercel.app`
+- **Hosting:** Cloudflare Workers, production alias `https://swat-redline.swat-redline.workers.dev`
 - **Runtime:** Node.js 24.x
 - **Frontend:** `index.html` (no client build step)
-- **Backend:** `api/**/*.js` Vercel serverless functions
+- **Backend:** `api/**/*.js` Cloudflare Workers serverless functions
 - **Shared storage:** Supabase Postgres + Storage
 - **Messaging:** Discord OAuth and Discord Bot API
 - **Scheduled forwarding:** Supabase `pg_cron` + `pg_net`
@@ -22,7 +22,7 @@ Secure staff command portal for S.W.A.T. REDLINE. The application is a static si
 - `lib/request-security.js` rejects cross-origin browser mutations. Safe GET/HEAD/OPTIONS requests are not blocked.
 - `api/admin/*` contains owner-only member, settings, and site-media operations.
 
-## Required Vercel environment variables
+## Required Cloudflare Workers environment variables
 
 Set these for the **Production** environment. Use the same Supabase project for all Supabase settings.
 
@@ -80,7 +80,7 @@ The site notification route posts announcements to the owner-selected Announceme
 - Dismissal is available only after Warning 2. The bot removes all removable member roles only when its role hierarchy allows every role to be removed; otherwise dismissal is blocked and the unmanageable roles are reported.
 - `DISCORD_BOT_ROLE_ID` must match the **Website** role assigned to the official REDLINE bot account. The bot needs Manage Roles and must be above Warning 1, Warning 2, and every role it is expected to remove.
 - The bot also needs View Channel, Send Messages, and Embed Links in `DISCORD_WARNINGS_CHANNEL_ID`.
-- The expiry worker runs inside the existing `/api/warnings?task=expire` serverless function to stay within Vercel Hobby's function limit. It uses the production-only `CRON_SECRET` and a matching secret held in Supabase Vault; keep both server-side.
+- The expiry worker runs inside the existing `/api/warnings?task=expire` serverless function to stay within Cloudflare Workers Hobby's function limit. It uses the production-only `CRON_SECRET` and a matching secret held in Supabase Vault; keep both server-side.
 - Disciplinary records are stored in `disciplinary_subjects` and `disciplinary_actions`; RLS is enabled and browser-role access is revoked.
 - Only an active owner or Website Admin (through the existing `requireManager` gate) can adjust, edit, or void warning records. No ordinary member-facing permission was added.
 - Managers can edit a completed warning's display name, warning level, reason, and details. If it is the active/latest warning, its Discord warning role and expiry are synchronized; edits still work when an old Discord message was manually deleted.
@@ -90,11 +90,11 @@ The site notification route posts announcements to the owner-selected Announceme
 
 ## Database and storage
 
-- Public-schema tables use RLS and intentionally have no browser-facing policies. Direct `anon` and `authenticated` table access is revoked; Vercel APIs use the service role server-side.
+- Public-schema tables use RLS and intentionally have no browser-facing policies. Direct `anon` and `authenticated` table access is revoked; Cloudflare Workers APIs use the service role server-side.
 - `site-media` is a public bucket limited to JPG, PNG, WEBP, and GIF images up to 2 MB. It contains public branding assets.
 - `swat-media` is private and is intended for staff evidence and other protected media.
 - `discord_announcement_sync_state`, `discord_announcement_forwards`, and `discord_announcement_forward_deliveries` provide durable forwarder cursors and delivery tracking.
-- The `swat-announcement-channel-forwarder` Supabase cron job runs every minute. It requires `pg_cron`, `pg_net`, the Vercel endpoint, and `ANNOUNCEMENT_SYNC_SECRET`.
+- The `swat-announcement-channel-forwarder` Supabase cron job runs every minute. It requires `pg_cron`, `pg_net`, the Cloudflare Workers endpoint, and `ANNOUNCEMENT_SYNC_SECRET`.
 
 ### Migrations
 
@@ -116,13 +116,12 @@ The GitHub Actions workflow `.github/workflows/quality-checks.yml` runs these ch
 The checks cover:
 - Syntax of all API and library JavaScript modules
 - Syntax of the inline portal script
-- JSON validity of `vercel.json`
 - Duplicate migration version prefixes
 - Same-origin request allow/deny behavior
 
 ## Release checklist
 
-1. Confirm the latest Vercel Production deployment is `READY`.
+1. Confirm the latest Cloudflare Workers Production deployment is `READY`.
 2. Confirm Discord OAuth callback, bot token, role IDs, guild ID, and channel IDs are production values.
 3. Confirm the active Supabase project ID matches `SUPABASE_URL`.
 4. Confirm service-role privileges and RLS posture; do not add browser policies as a shortcut.
@@ -133,13 +132,13 @@ The checks cover:
 
 ## Operational limits
 
-Static checks and Vercel deployment status do not replace live browser/Discord testing. Notification batches are bounded to a single serverless request; a larger recipient group needs a durable queue/worker before increasing the limit.
+Static checks and Cloudflare Workers deployment status do not replace live browser/Discord testing. Notification batches are bounded to a single serverless request; a larger recipient group needs a durable queue/worker before increasing the limit.
 
 
 ## SWAT Daily Attendance
 
-- The attendance sync runs as a Vercel API route called by a Supabase `pg_cron` job every 5 seconds. No always-on Railway worker is required.
-- The route is authenticated with the existing `ANNOUNCEMENT_SYNC_SECRET` and uses the existing Discord bot and Supabase service-role environment variables in Vercel.
+- The attendance sync runs as a Cloudflare Workers API route called by a Supabase `pg_cron` job every 5 seconds. No always-on Railway worker is required.
+- The route is authenticated with the existing `ANNOUNCEMENT_SYNC_SECRET` and uses the existing Discord bot and Supabase service-role environment variables in Cloudflare Workers.
 - It polls only attendance channel `1569735227146768434`, reads message author and timestamp metadata, and does not need message text.
 - Only non-bot members in the configured guild who hold `DISCORD_ROLE_ID` and have an active, non-banned `staff_profiles` record can be recorded.
 - The first message per member per Riyadh calendar day is stored in `attendance_records`; additional messages receive an already-recorded confirmation. The unique `(discord_user_id, attendance_date)` constraint makes this idempotent.
@@ -152,7 +151,7 @@ Static checks and Vercel deployment status do not replace live browser/Discord t
 
 ## S.W.A.T. Attention Alert
 
-- The portal remains on Vercel. `bot/` contains a separate, always-on Node.js 22+ Discord Gateway worker using discord.js 14.28.1; the Vercel serverless runtime does not host the persistent Gateway connection.
+- The portal remains on Cloudflare Workers. `bot/` contains a separate, always-on Node.js 22+ Discord Gateway worker using discord.js 14.28.1; the Cloudflare Workers serverless runtime does not host the persistent Gateway connection.
 - The worker registers one guild User Context Menu command named **S.W.A.T. Attention Alert** by upserting that command only. It does not bulk-replace other application commands.
 - The worker listens for `GUILD_VOICE_STATES` and checks `selfDeaf`. For each alert it automatically selects the least occupied existing standard voice channel that the bot can access, excluding the member's original channel and the server AFK channel. It then moves the member to that room and back, one confirmed move at a time; no dedicated channel setting is required. It never changes self-deafen, server-deafen, mute, or microphone state.
 - The Discord command is limited to members with `Move Members` and `DISCORD_WARNING_MANAGER_ROLE_ID`. Before starting and each move, the bot checks its own `View Channel`, `Connect`, and `Move Members` permissions in the original and selected destination channel. The site stop action is restricted server-side to the protected owner or Website Admin.
@@ -160,7 +159,7 @@ Static checks and Vercel deployment status do not replace live browser/Discord t
 - The worker must have these existing server-side settings: `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_WARNING_MANAGER_ROLE_ID`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`. No dedicated attention channel ID is required. Never put the bot token or service-role key in browser code or repository files.
 - Optional private voice-entry notification: set `DISCORD_VOICE_ALERT_OWNER_ID` to the Discord user who should receive the DM and `DISCORD_VOICE_ALERT_TARGET_ID` to the member who has agreed to the notification. The worker sends a DM only when that member joins or switches to a voice channel; it does not post to a server channel or create a separate voice-alert record. The existing staff attendance recorder remains unchanged and may continue to record eligible staff voice attendance. These values belong in the worker's environment, never in committed source.
 - The timing settings are centralized in `bot/config.mjs`: `ATTENTION_ALERT_CYCLE_MS` defaults to 5000, `ATTENTION_ALERT_DWELL_MS` to 0, and `ATTENTION_ALERT_MAX_DURATION_MS` is disabled by default (0) so the alert continues until the member self-undeafens or a moderator stops it. Set a positive maximum between 10 seconds and 15 minutes only if the server explicitly wants an automatic timeout. `ATTENTION_ALERT_COOLDOWN_MS` defaults to 60000, `ATTENTION_ALERT_STOP_POLL_MS` to 1000, and `ATTENTION_ALERT_MOVE_TIMEOUT_MS` to 8000. Timing bounds are validated during worker startup.
-- To host the worker, deploy the `bot/` directory as a long-running Node service with `npm start` and keep one service replica. Use a provider that supports a persistent WebSocket/Gateway process. The site continues to deploy from the repository's existing Vercel Git connection. Deploy the site change first, apply the migration, configure the worker environment, then start the worker so it registers the command.
+- To host the worker, deploy the `bot/` directory as a long-running Node service with `npm start` and keep one service replica. Use a provider that supports a persistent WebSocket/Gateway process. The site continues to deploy from the repository's existing Cloudflare Workers Git connection. Deploy the site change first, apply the migration, configure the worker environment, then start the worker so it registers the command.
 - A worker restart marks old `active` rows as `interrupted`, clears them from the active dashboard, and does not resume or force-move members. If the process stops during the brief channel transition, check the member's current channel and move them manually if needed.
 - Run `node --test bot/*.test.mjs` and the repository quality checks before release. These tests exercise mocked Discord state; a controlled Discord test guild is still required to verify actual role/channel permissions and live move delivery.
 
@@ -182,8 +181,8 @@ Static checks and Vercel deployment status do not replace live browser/Discord t
 - Discord submissions use `source='discord'`, keep the requested duration separately from the approved dates, and remain `pending` until a Website Admin reviews them. The admin leave table shows the military name, reason, requested duration, and source. The approval dialog pre-fills the requested duration but allows the reviewer to change the start date and final duration.
 - The legacy free-text Discord intake is disabled. New messages in the leave room are directed to the green button; the existing poller remains active for channel cleanup.
 - The same website leave request ledger, review permissions, approval/rejection DMs, approved-leave attendance exemptions, and early-cutoff/audit behavior remain in use. The separate website leave form remains available.
-- Required Railway worker setting: `LEAVE_REQUEST_CHANNEL_ID`. The value must be the existing Discord leave room ID and must match the Vercel `LEAVE_REQUEST_CHANNEL_ID` used by the old cleanup poller.
-- Apply the migration `20261120130000_discord_leave_request_modal_fields.sql` to the same Supabase project before deploying the updated Railway worker and Vercel portal.
+- Required Railway worker setting: `LEAVE_REQUEST_CHANNEL_ID`. The value must be the existing Discord leave room ID and must match the Cloudflare Workers `LEAVE_REQUEST_CHANNEL_ID` used by the old cleanup poller.
+- Apply the migration `20261120130000_discord_leave_request_modal_fields.sql` to the same Supabase project before deploying the updated Railway worker and Cloudflare Workers portal.
 
 
 - Staff can submit a leave request from the standalone **الإجازات** portal page and see only their own requests and decisions.
