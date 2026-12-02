@@ -249,9 +249,10 @@ test("S.W.A.T settings provide a styled City Rank and editable Call Sign catalog
   assert.ok(overlay.includes('data-swat-delete-callsign='));
   assert.ok(overlay.includes('data-swat-delete-city-rank='));
   assert.ok(overlay.includes('#page-assignments.redline-swat-step3 #fbiDepartmentSettingsButton{display:none!important}'));
-  assert.ok(api.includes('else if(!prefix.endsWith("-"))prefix+=" ";'));
-  assert.ok(api.includes('const nextNumber=Number(previous?.next_number||1);'));
-  assert.ok(api.includes('let nextNumber=Number(existingSettings?.next_number||1);'));
+  assert.ok(api.includes('else if(department==="swat"&&!prefix.endsWith("-"))prefix+=" ";'));
+  assert.ok(api.includes('const nextNumber=department==="swat"?Number(previous?.next_number||1):(changed?1:Number(previous?.next_number||1));'));
+  assert.ok(api.includes('let nextNumber=department==="swat"?Number(existingSettings?.next_number||1):(String(existingSettings?.prefix||"")===prefix?Number(existingSettings?.next_number||1):1);'));
+  assert.match(api,/department==="swat"&&!prefix\.endsWith\("-"\)/);
   assert.ok(overlay.includes("الكود التالي عند الإضافة"));
   assert.ok(overlay.includes("تم حذف كود النداء"));
 });
