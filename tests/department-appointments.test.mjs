@@ -221,6 +221,7 @@ test("FBI department supports manually added Discord roles, independent City Ran
  
 test("S.W.A.T assignment view uses top statistics, a clean directory and a dedicated assignment modal", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
+  const html = await read("../index.html");
   const runtime = overlay.match(/const SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH = String\.raw`([\s\S]*?)`;/)?.[1] || "";
   assert.ok(runtime.includes('id="redlineSwatAssignmentExperienceRuntime"'));
   assert.ok(runtime.includes('workspace.insertBefore(stats,layout)'));
