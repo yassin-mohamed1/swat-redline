@@ -2183,6 +2183,20 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
  const splash=document.getElementById("portalSplash");
  if(splash)splash.classList.add("is-ready");
  window.setTimeout(function(){try{portalSplashHoldElapsed=true;dismissPortalSplash();}catch{}},10000);
+ window.setTimeout(function(){
+  try{
+   portalSplashHoldElapsed=true;
+   if(!portalBootReady){
+    portalBootReady=true;
+    const app=document.querySelector(".app");
+    if(app&&app.classList.contains("auth-locked")){
+     const gate=document.getElementById("authGate");
+     if(gate)gate.style.display="grid";
+    }
+   }
+   dismissPortalSplash();
+  }catch{}
+ },15000);
  const style=document.createElement("style");
  style.id="redlineStartupAndDiscordRolesStyles";
  style.textContent=
@@ -2350,7 +2364,18 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
    const started=Date.now(),tasks=[],errors=[];
    function add(name,fn){
     if(typeof fn!=="function")return;
-    tasks.push(Promise.resolve().then(fn).catch(error=>{errors.push({name:name,error:String(error?.message||error||"unknown")});}));
+    tasks.push(new Promise(resolve=>{
+     let settled=false;
+     const finish=function(error){
+      if(settled)return;
+      settled=true;
+      clearTimeout(timer);
+      if(error)errors.push({name:name,error:String(error?.message||error||"unknown")});
+      resolve();
+     };
+     const timer=setTimeout(()=>finish(new Error("preload timeout after 4500ms")),4500);
+     Promise.resolve().then(fn).then(()=>finish(),finish);
+    }));
    }
    add("public-site-images-and-gallery",async function(){
     if(typeof loadPublicSiteImages==="function")await loadPublicSiteImages();
@@ -2407,7 +2432,7 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
     addUrl(window.redlineDepartmentState.templateUrl);
     addUrl(window.redlineDepartmentState.data?.swatUnitBanner?.templateUrl);
    }
-   const list=Array.from(urls).slice(0,96);
+   const list=Array.from(urls).slice(0,32);
    let cursor=0;
    async function imageWorker(){
     while(true){
@@ -2415,7 +2440,7 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
      if(n>=list.length)return;
      await new Promise(resolve=>{
       const img=new Image();
-      const timer=setTimeout(()=>{img.onload=null;img.onerror=null;resolve();},2600);
+      const timer=setTimeout(()=>{img.onload=null;img.onerror=null;resolve();},1500);
       img.onload=()=>{clearTimeout(timer);resolve();};
       img.onerror=()=>{clearTimeout(timer);resolve();};
       img.decoding="async";
@@ -2423,8 +2448,8 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
      });
     }
    }
-   await Promise.all(Array.from({length:Math.min(24,list.length)},imageWorker));
-   try{if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,1800))]);}catch{}
+   await Promise.all(Array.from({length:Math.min(16,list.length)},imageWorker));
+   try{if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,800))]);}catch{}
    window.__redlinePreloadSummary={completed:tasks.length,errors:errors,imagesWarmed:list.length,durationMs:Date.now()-started};
    ensureDiscordRolesPage();
    window.renderDedicatedDiscordRolesPage();
@@ -2891,7 +2916,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   const attendanceLeaveOld='  loadAttendanceLeaveRequests();\n }catch(error){';
   if(html.includes(attendanceLeaveOld))html=html.replace(attendanceLeaveOld,'  await loadAttendanceLeaveRequests();\n }catch(error){');
   const startupLoadOld='    loadSiteSettings();\n    renderAll();';
-  const startupLoadNew='    await loadSiteSettings();\n    renderAll();\n    if(typeof window.preloadPortalStartupData!=="function")await new Promise(resolve=>{const timer=setTimeout(resolve,12000);document.addEventListener("redline-startup-runtime-ready",()=>{clearTimeout(timer);resolve();},{once:true});});\n    if(typeof window.preloadPortalStartupData==="function")await window.preloadPortalStartupData();';
+  const startupLoadNew='    const redlineBootDeadline=Date.now()+14000;\n    const waitForRedlineBoot=promise=>Promise.race([Promise.resolve(promise),new Promise(resolve=>setTimeout(resolve,Math.max(0,redlineBootDeadline-Date.now())))]);\n    try{await waitForRedlineBoot(loadSiteSettings());}catch(error){console.warn("REDLINE site settings preload:",error?.message||"timeout");}\n    try{renderAll();}catch(error){console.warn("REDLINE initial render:",error?.message||"unknown");}\n    if(typeof window.preloadPortalStartupData!=="function")await waitForRedlineBoot(new Promise(resolve=>document.addEventListener("redline-startup-runtime-ready",resolve,{once:true})));\n    if(typeof window.preloadPortalStartupData==="function")try{await waitForRedlineBoot(window.preloadPortalStartupData());}catch(error){console.warn("REDLINE startup preload:",error?.message||"timeout");}';
   if(html.includes(startupLoadOld))html=html.replace(startupLoadOld,startupLoadNew);
   else if(!html.includes('await window.preloadPortalStartupData()'))console.warn("Startup preload insertion point was not found.");
   const splashFinishOld='  }finally{\n    portalBootReady=true;\n    document.getElementById(\'portalSplash\')?.classList.add(\'is-ready\');\n    setTimeout(()=>{portalSplashHoldElapsed=true;dismissPortalSplash();},10000);\n  }';
