@@ -2972,7 +2972,10 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
     var result=await api({action:"send_new_department_member_card",discord_user_id:String(discordUserId),image_data:imageData});
     updateCardMessageReference(discordUserId,result);
     button.textContent="إرسال بطاقة تعيين جديدة";
-    if(typeof toast==="function")toast("تم إرسال بطاقة تعيين جديدة إلى روم الهويات.");
+    if(typeof toast==="function"){
+     if(result.dm_sent)toast("تم إرسال البطاقة في روم SWAT UNITS وفي الخاص للعضو.");
+     else toast("تم نشر البطاقة في روم SWAT UNITS، لكن تعذّر إرسالها في الخاص: "+String(result.dm_error?.message||"لم يؤكد Discord التسليم."));
+    }
     var anchor=document.createElement("a");anchor.href=result.message_url;anchor.target="_blank";anchor.rel="noopener noreferrer";anchor.textContent="فتح البطاقة في Discord";
     var statusNode=$("redlineTripleCardStatus");if(statusNode){statusNode.appendChild(document.createTextNode(" "));statusNode.appendChild(anchor);}
    }catch(error){
@@ -3045,7 +3048,11 @@ const REDLINE_UNIT_CARD_WORKFLOW_RUNTIME_PATCH = String.raw`<script id="redlineU
     var countText=Number.isFinite(Number(data.published_count))?" تم نشر "+Number(data.published_count)+" من "+Number(data.total_count||count)+" بطاقة.":"";
     throw new Error((data.error||"تعذّر نشر كل البطاقات.")+countText);
    }
-   toast("تم نشر "+Number(data.published_count||0)+" بطاقة ثلاثية موحّدة بالترتيب المحفوظ.");
+   var channelCount=Number(data.published_count||0);
+   var dmSentCount=Number(data.dm_sent_count||0);
+   var dmFailedCount=Number(data.dm_failed_count||0);
+   toast("تم نشر "+channelCount+" بطاقة في روم SWAT UNITS، وإرسال "+dmSentCount+" نسخة في الخاص."+(dmFailedCount?" تعذّر الخاص لـ "+dmFailedCount+" عضو.":""));
+   if(status)status.textContent="الروم: "+channelCount+" بطاقة. الخاص: "+dmSentCount+" ناجحة، "+dmFailedCount+" متعذرة.";
    await renderAssignments();
   }catch(error){
    toast(error?.message||"تعذّر نشر البطاقات.");
