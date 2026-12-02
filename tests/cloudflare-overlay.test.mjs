@@ -60,7 +60,7 @@ test("appointments overlay keeps department tabs, legacy member controls and the
     "unitCardOrderPanel","unitCardOrderRows",
     "redlineCardEditorPanel","redlineUnitCardCanvas","redlineCardMember",
     "redlineCardTemplateFile","redlineCardField","redlineCardControls",
-    "assignmentRows","assignmentRoleOptions","assignmentCityRank",
+    "assignmentRows","assignmentRankOptions","assignmentCityRank",
     "assignmentCallsignSelect","assignmentModal","assignmentRoleCards"
   ]) {
     assert.ok(overlay.includes(element), "missing merged assignments element "+element);
