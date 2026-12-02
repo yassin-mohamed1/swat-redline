@@ -1718,6 +1718,18 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
 </div>
 <div id="redlineDepartmentNotice" class="redline-warning redline-hidden" style="margin-bottom:12px"></div>
 <div id="redlineDepartmentWorkspace"></div>
+<div class="panel" id="unitCardOrderPanel" style="margin-bottom:14px">
+ <div class="panelhead"><div><h3>ترتيب بطاقات الوحدات</h3><span class="sub">أدوات ترتيب الروم القديم ما زالت متاحة؛ النشر الجديد ينتج بطاقات القطاعات الثلاثة.</span></div><span class="tag gray">REDLINE UNITS</span></div>
+ <div class="panelbody">
+  <div id="unitCardOrderStatus" class="redline-muted">ترتيب البطاقات الحالية محفوظ. استخدم محرر البطاقة الثلاثية أدناه للتحديث دون مسح رسائل الروم.</div>
+  <div id="unitCardOrderRows" class="redline-muted" style="margin-top:10px">سيتم عرض ترتيب البطاقات بعد تحميل بيانات الوحدات.</div>
+  <div class="redline-actions" style="margin-top:12px;justify-content:space-between">
+   <button class="btn danger" id="clearUnitChannelButton" type="button" onclick="clearUnitChannelMessages()">امسح كل رسائل SWAT UNITS</button>
+   <button class="btn primary" id="publishUnitCardsButton" type="button" onclick="redlinePublishAllCards()">انشر/حدّث كل بطاقات القطاعات الثلاثة</button>
+  </div>
+  <div class="redline-warning" style="margin-top:10px">تحذير: زر المسح يحذف رسائل روم SWAT UNITS بالكامل. استخدمه فقط عند الحاجة وبعد التأكد. تحديث البطاقة الثلاثية يتم من المحرر أدناه دون الحاجة إلى المسح.</div>
+ </div>
+</div>
 <div class="panel" id="redlineCardEditorPanel" style="margin-top:16px">
  <div class="panelhead"><div><h3>تصميم بطاقة العضو الثلاثية</h3><span class="sub">قالب واحد يجمع S.W.A.T وSheriff وFBI، مع مواضع منفصلة لكل كود نداء ورتبة مدينة واسم العضو</span></div><span class="tag gray">1100 × 550</span></div>
  <div class="panelbody">
