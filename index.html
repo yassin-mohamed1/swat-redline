@@ -8989,7 +8989,7 @@ renderAssignments();
    setStatus("resignationAdminStatus","جارٍ ضغط صورة البطاقة لتناسب حدود Discord...");
    const encodedCard=encodeResignationCardForDiscord(canvas);
    const imageData=encodedCard.imageData;
-   const result=await postAction("publish_resignation_card",{resignation_request_id:String(id),image_data:imageData});
+   const result=await requestJson("/api/notifications/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"publish_resignation_card",resignation_request_id:String(id),image_data:imageData})});
    const messageUrl=String(result.messageUrl||"");
    setStatus("resignationAdminStatus",result.reused?"البطاقة منشورة بالفعل؛ تم منع التكرار.":"تم إرسال بطاقة الاستقالة مباشرة إلى Discord بنجاح."+(messageUrl?" رابط الرسالة: "+messageUrl:""),"success");
    await loadResignationAdminRequests();
