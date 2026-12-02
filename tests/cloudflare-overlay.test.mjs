@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
@@ -47,4 +48,56 @@ test("Cloudflare card-template upload matches the existing public site-media buc
   assert.match(handler, /1\.9\*1024\*1024/);
   assert.match(handler, /unitCardDepartmentTemplateUrl/);
   assert.match(handler, /png\|webp/);
+});
+
+
+test("restored assignments page keeps original counters, unit ordering and only one card editor", async () => {
+  const html = await read("../index.html");
+  const start = html.indexOf('<section class="page" id="page-assignments">');
+  const end = html.indexOf('<section class="page" id="page-warnings">', start);
+  const page = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  for (const id of ["assignmentTotal","assignmentAssigned","assignmentUnassigned","assignmentInGuild","unitCardOrderPanel","unitCardOrderRows","redlineDepartmentTabs","redlineDepartmentWorkspace","redlineCardEditorPanel"]) {
+    assert.ok(page.includes('id="'+id+'"'), "missing "+id);
+  }
+  assert.equal((page.match(/id="redlineCardEditorPanel"/g)||[]).length,1);
+  assert.equal((page.match(/id="redlineUnitCardCanvas"/g)||[]).length,1);
+  const ids=[...page.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);
+  assert.equal(ids.length,new Set(ids).size,"duplicate IDs in restored assignments page");
+  assert.ok(page.indexOf('redlineDepartmentTabs')<page.indexOf('assignment-summary'));
+});
+
+test("the appended assignments controller is valid JavaScript", async () => {
+  const html=await read("../index.html");
+  const scripts=[...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+    .map(match=>match[1].trim()).filter(Boolean);
+  assert.ok(scripts.length>0);
+  for(let i=0;i<scripts.length;i++) {
+    try { new vm.Script(scripts[i],{filename:"index-inline-"+i+".js"}); }
+    catch(error) { throw new Error("Inline script "+i+" is invalid: "+error.message); }
+  }
+});
+
+test("department sync preserves any role still used by another sector or Discord administration", async () => {
+  const api=await read("../api/admin/members.js");
+  const start=api.indexOf("async function handleSaveDepartmentAssignment(");
+  const end=api.indexOf("async function handleDepartmentCityRank(",start);
+  const sector=api.slice(start,end);
+  assert.match(sector,/otherDepartmentsResponse/);
+  assert.match(sector,/adminAssignmentResponse/);
+  assert.match(sector,/retainedRoleIds/);
+  assert.match(sector,/removablePreviousRoleIds/);
+  const adminStart=api.indexOf("async function handleSaveAdminRoles(");
+  const cardStart=api.indexOf("async function handlePublishDepartmentCard(",adminStart);
+  const admin=api.slice(adminStart,cardStart);
+  assert.match(admin,/retainedDepartmentRoleIds/);
+  assert.match(admin,/removablePreviousAdminRoleIds/);
+});
+
+test("database migration grants only the service role access to department tables", async () => {
+  const sql=await read("../supabase/migrations/20261202043000_grant_service_role_access_for_department_tables.sql");
+  for(const table of ["staff_department_assignments","staff_department_callsigns","staff_department_call_settings","staff_department_city_ranks","staff_admin_role_assignments"]) assert.ok(sql.includes(table));
+  assert.match(sql,/to service_role/);
+  assert.match(sql,/grant select,insert,update,delete/i);
+  assert.doesNotMatch(sql,/to anon|to authenticated/i);
 });
