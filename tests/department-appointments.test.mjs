@@ -422,6 +422,18 @@ test("triple personnel cards publish as native Discord attachments without an em
   const overlay = await read("../cloudflare/worker-overlay.js");
   assert.ok(overlay.includes('if(!/^\\d{15,22}$/.test(id)||seen.has(id))'));
   assert.ok(api.includes('body,res,true)'));
+  const dmStart=api.indexOf("async function assignmentSendCardDm(");
+  const dmEnd=api.indexOf("function assignmentCardDmFailure(",dmStart);
+  assert.ok(dmStart>=0&&dmEnd>dmStart);
+  const cardDm=api.slice(dmStart,dmEnd);
+  assert.match(cardDm,/\/users\/@me\/channels/);
+  assert.match(cardDm,/files\[0\]/);
+  assert.match(cardDm,/redline-personnel-card\.png/);
+  assert.match(cardDm,/method:"POST"/);
+  assert.match(publisher,/assignmentSendCardDm\(token,targetId,bytes\)/);
+  assert.match(publisher,/dm_sent:Boolean\(dm\)/);
+  assert.match(publisher,/dmError=assignmentCardDmFailure/);
+  assert.match(overlay,/تم إرسال البطاقة في روم SWAT UNITS وفي الخاص للعضو/);
 });
 
 test("SWAT assignment toolbar no longer renders the legacy add-member card-manager button", async () => {
