@@ -247,6 +247,7 @@ test("leave and resignation navigation shows two choices and opens separate subp
   assert.ok(overlay.includes('requestJson(\\"/api/notifications/send\\"'), "resignation card action must be sent to the notifications endpoint");
   assert.ok(overlay.includes('action:\\"publish_resignation_card\\"'), "resignation card request must carry the direct-publish action");
   assert.ok(!overlay.includes('postAction(\\"publish_resignation_card\\"'), "resignation card action must not be sent to the warnings endpoint");
+  assert.ok(!overlay.includes('await postAction(\\"publish_resignation_card\\"'), "legacy preview must not route the card action through warnings either");
   assert.ok(overlay.includes("إرسال بطاقة الاستقالة إلى Discord"));
   assert.ok(!overlay.includes('onclick=\\"previewResignationCardPortal'), "approved card action must not open the preview dialog");
   assert.ok(overlay.includes("resignationCardDesign:designerState.design"), "the editor must save only the resignation-specific design key");
