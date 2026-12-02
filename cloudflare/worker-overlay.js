@@ -2437,6 +2437,430 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
 })();
 </script>`;
 
+const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineTripleCardEditorRuntime">
+(function(){
+ "use strict";
+ if(window.__redlineTripleCardEditorInstalled)return;
+ window.__redlineTripleCardEditorInstalled=true;
+ var FIELD_LABELS={
+  name:"اسم العضو",
+  swat_callsign:"S.W.A.T • Call Sign",
+  swat_rank:"S.W.A.T • City Rank",
+  sheriff_callsign:"SHERIFF • Call Sign",
+  sheriff_rank:"SHERIFF • City Rank",
+  fbi_callsign:"FBI • Call Sign",
+  fbi_rank:"FBI • City Rank"
+ };
+ var DEFAULT_DESIGN={
+  name:{x:410,y:432,size:34,width:690,rotation:0,color:"#f4f5f7",align:"center"},
+  swat_callsign:{x:169,y:276,size:20,width:220,rotation:0,color:"#f4f5f7",align:"center"},
+  swat_rank:{x:169,y:351,size:18,width:220,rotation:0,color:"#f4f5f7",align:"center"},
+  sheriff_callsign:{x:419,y:276,size:20,width:220,rotation:0,color:"#f4f5f7",align:"center"},
+  sheriff_rank:{x:419,y:351,size:18,width:220,rotation:0,color:"#f4f5f7",align:"center"},
+  fbi_callsign:{x:665,y:276,size:20,width:220,rotation:0,color:"#f4f5f7",align:"center"},
+  fbi_rank:{x:665,y:351,size:18,width:220,rotation:0,color:"#f4f5f7",align:"center"},
+  avatar:{x:918,y:267,size:220,zoom:1,cropX:0,cropY:0}
+ };
+ var state={
+  data:null,members:[],selectedId:"",search:"",design:clone(DEFAULT_DESIGN),templateUrl:"",
+  templateImage:null,imageCache:new Map(),activeField:"name",dragging:false,busy:false,drawToken:0
+ };
+ function clone(value){return JSON.parse(JSON.stringify(value));}
+ function $(id){return document.getElementById(id);}
+ function esc(value){return String(value===undefined||value===null?"":value).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});}
+ function isActive(member){return member&&member.is_active!==false&&!member.is_banned;}
+ function assignment(member,department){var row=member&&member.departments&&member.departments[department];return row&&row.status==="assigned"?row:null;}
+ function selectedMember(){return state.members.find(function(member){return String(member.discord_user_id)===String(state.selectedId);})||null;}
+ function rankLabel(department,key){
+  var rows=state.data&&state.data.cityRanksByDepartment&&state.data.cityRanksByDepartment[department]||[];
+  var found=rows.find(function(row){return String(row.key)===String(key);});
+  return found&&found.label||"لا شيء";
+ }
+ function cardFieldText(member,key){
+  if(key==="name")return member&&String(member.display_name||member.username||"REDLINE MEMBER")||"REDLINE MEMBER";
+  var department=key.indexOf("swat_")===0?"swat":key.indexOf("sheriff_")===0?"sheriff":"fbi";
+  var row=assignment(member,department);
+  if(!row)return "لا شيء";
+  if(key.endsWith("_callsign"))return String(row.callsign||"لا شيء");
+  return row.city_rank_key?rankLabel(department,row.city_rank_key):"لا شيء";
+ }
+ function activeAssignments(member){return ["swat","sheriff","fbi"].filter(function(department){return Boolean(assignment(member,department));});}
+ function status(message,type){
+  var node=$("redlineTripleCardStatus");
+  if(node){node.textContent=String(message||"");node.className="rtc-status"+(type?" "+type:"");}
+ }
+ function setBusy(value){
+  state.busy=Boolean(value);
+  ["redlineTripleCardSaveDesign","redlineTripleCardUploadTemplate","redlineTripleCardPublish"].forEach(function(id){var button=$(id);if(button)button.disabled=state.busy;});
+ }
+ async function api(body){
+  var response=await fetch("/api/admin/members?departmentAssignments=1",{
+   method:body?"POST":"GET",credentials:"same-origin",cache:"no-store",
+   headers:body?{"Content-Type":"application/json"}:{},
+   body:body?JSON.stringify(body):undefined
+  });
+  var result=await response.json().catch(function(){return {};});
+  if(!response.ok||result.ok===false)throw new Error(result.error||"تعذّر تنفيذ العملية.");
+  return result;
+ }
+ function normalizeDesign(value){
+  var result=clone(DEFAULT_DESIGN);
+  if(value&&typeof value==="object"){
+   Object.keys(FIELD_LABELS).forEach(function(key){
+    if(value[key]&&typeof value[key]==="object")result[key]=Object.assign({},result[key],value[key]);
+   });
+   if(value.avatar&&typeof value.avatar==="object")result.avatar=Object.assign({},result.avatar,value.avatar);
+  }
+  return result;
+ }
+ function image(src){
+  return new Promise(function(resolve,reject){
+   if(!src){reject(new Error("No image source"));return;}
+   var cached=state.imageCache.get(String(src));
+   if(cached){resolve(cached);return;}
+   var img=new Image();
+   if(!String(src).startsWith("data:"))img.crossOrigin="anonymous";
+   img.onload=function(){state.imageCache.set(String(src),img);resolve(img);};
+   img.onerror=function(){reject(new Error("تعذّر تحميل الصورة."));};
+   img.src=src;
+  });
+ }
+ function ensureStyles(){
+  if($("redlineTripleCardEditorStyles"))return;
+  var style=document.createElement("style");style.id="redlineTripleCardEditorStyles";
+  style.textContent=
+   "#redlineDiscordRolesEmbedded .rtc-launch{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:17px 18px;border:1px solid rgba(218,47,62,.58);border-radius:13px;background:linear-gradient(110deg,#20101a,#121b29 58%,#101722);box-shadow:0 12px 30px #0005}"+
+   "#redlineDiscordRolesEmbedded .rtc-launch h3{margin:0 0 5px;color:#fff;font-size:15px;font-weight:950}"+
+   "#redlineDiscordRolesEmbedded .rtc-launch p{margin:0;color:#aab7c8;font-size:11px;line-height:1.8}"+
+   "#redlineDiscordRolesEmbedded .rtc-launch button{min-height:42px;padding:10px 16px;border:1px solid #d92d3b;border-radius:9px;background:linear-gradient(135deg,#e33140,#9e1725);color:#fff;font-weight:900;box-shadow:0 8px 18px #b01b2d35}"+
+   "#redlineTripleCardEditorModal{position:fixed;inset:0;z-index:12500;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(2,4,8,.91);backdrop-filter:blur(10px)}"+
+   "#redlineTripleCardEditorModal[hidden]{display:none!important}"+
+   "#redlineTripleCardEditorModal .rtc-window{width:min(1680px,100%);height:min(96vh,1200px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #414b5b;border-radius:16px;background:linear-gradient(145deg,#131b28,#090e16);box-shadow:0 28px 100px #000d;color:#edf2f8}"+
+   "#redlineTripleCardEditorModal .rtc-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 19px;border-bottom:1px solid #303a49;background:linear-gradient(105deg,#202a39,#111823)}"+
+   "#redlineTripleCardEditorModal .rtc-head h2{margin:0;color:#fff;font-size:19px;font-weight:950}"+
+   "#redlineTripleCardEditorModal .rtc-head p{margin:5px 0 0;color:#a7b4c5;font-size:11px;line-height:1.7}"+
+   "#redlineTripleCardEditorModal .rtc-head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}"+
+   "#redlineTripleCardEditorModal .rtc-head button{min-height:38px;padding:8px 13px;border:1px solid #46536a;border-radius:8px;background:#182334;color:#edf3fa;font-weight:800}"+
+   "#redlineTripleCardEditorModal .rtc-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(330px,.78fr);gap:14px;min-height:0;flex:1;overflow:auto;padding:15px}"+
+   "#redlineTripleCardEditorModal .rtc-panel{min-width:0;border:1px solid #303b4c;border-radius:12px;background:linear-gradient(150deg,#172131,#0d141f);overflow:hidden}"+
+   "#redlineTripleCardEditorModal .rtc-panel-head{padding:12px 14px;border-bottom:1px solid #303b4c;background:#1b2839}"+
+   "#redlineTripleCardEditorModal .rtc-panel-head strong{display:block;color:#f4f6fa;font-size:12px;font-weight:900}"+
+   "#redlineTripleCardEditorModal .rtc-panel-head small{display:block;margin-top:4px;color:#97a7bc;font-size:10px;line-height:1.6}"+
+   "#redlineTripleCardEditorModal .rtc-preview-wrap{padding:13px;display:grid;gap:11px}"+
+   "#redlineTripleCardEditorModal #redlineTripleCardCanvas{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:contain;border:1px solid #45536a;border-radius:9px;background:#080d14;box-shadow:0 15px 35px #0008;touch-action:none;cursor:crosshair}"+
+   "#redlineTripleCardEditorModal .rtc-preview-note{font-size:10px;color:#93a3b8;line-height:1.7}"+
+   "#redlineTripleCardEditorModal .rtc-form{padding:13px;display:grid;gap:11px}"+
+   "#redlineTripleCardEditorModal .rtc-field{display:grid;gap:6px;min-width:0}"+
+   "#redlineTripleCardEditorModal .rtc-field label{color:#cbd5e2;font-size:10px;font-weight:800}"+
+   "#redlineTripleCardEditorModal .rtc-field input:not([type=range]):not([type=color]),#redlineTripleCardEditorModal .rtc-field select{width:100%;min-height:38px;padding:8px 10px;border:1px solid #3a485c;border-radius:8px;background:#0b131e;color:#eef3f8;font:inherit;font-size:11px;box-sizing:border-box}"+
+   "#redlineTripleCardEditorModal .rtc-field input[type=file]{width:100%;color:#c8d2df;font-size:10px}"+
+   "#redlineTripleCardEditorModal .rtc-field input[type=range]{width:100%;accent-color:#e13443}"+
+   "#redlineTripleCardEditorModal .rtc-range{display:grid;grid-template-columns:1fr 58px;gap:8px;align-items:center}"+
+   "#redlineTripleCardEditorModal .rtc-range output{color:#f18b95;font:10px ui-monospace,monospace;text-align:left}"+
+   "#redlineTripleCardEditorModal .rtc-control-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}"+
+   "#redlineTripleCardEditorModal .rtc-control-grid .rtc-wide{grid-column:1/-1}"+
+   "#redlineTripleCardEditorModal .rtc-color-row{display:flex;align-items:center;gap:9px}"+
+   "#redlineTripleCardEditorModal .rtc-color-row input{width:42px;height:32px;padding:0;border:0;background:transparent}"+
+   "#redlineTripleCardEditorModal .rtc-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:3px}"+
+   "#redlineTripleCardEditorModal .rtc-actions button{min-height:40px;padding:9px 12px;border:1px solid #3e4a5d;border-radius:8px;background:#172436;color:#edf3fa;font-size:10px;font-weight:900}"+
+   "#redlineTripleCardEditorModal .rtc-actions button.primary{border-color:#e03140;background:linear-gradient(135deg,#e03342,#a71828);color:white}"+
+   "#redlineTripleCardEditorModal .rtc-actions button:disabled{opacity:.45;cursor:not-allowed}"+
+   "#redlineTripleCardEditorModal .rtc-status{padding:10px 11px;border:1px solid #34445a;border-radius:8px;background:#0a131e;color:#aebfd2;font-size:10px;line-height:1.7;overflow-wrap:anywhere}"+
+   "#redlineTripleCardEditorModal .rtc-status.success{border-color:#27664a;background:#10251e;color:#9de3bd}"+
+   "#redlineTripleCardEditorModal .rtc-status.error{border-color:#743c44;background:#2b171d;color:#ffb4bb}"+
+   "#redlineTripleCardEditorModal .rtc-message-link{color:#8fc2ff;text-decoration:underline;font-weight:800}"+
+   "#redlineTripleCardEditorModal .rtc-sectors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}"+
+   "#redlineTripleCardEditorModal .rtc-sector-chip{padding:8px 7px;border:1px solid #344258;border-radius:7px;background:#0e1927;color:#b9c9dd;font-size:9px;text-align:center}"+
+   "#redlineTripleCardEditorModal .rtc-sector-chip b{display:block;color:#f2f4f8;font-size:10px;margin-bottom:4px}"+
+   "@media(max-width:980px){#redlineTripleCardEditorModal .rtc-body{grid-template-columns:1fr}#redlineTripleCardEditorModal .rtc-form{grid-template-columns:1fr 1fr}#redlineTripleCardEditorModal .rtc-form .rtc-form-full{grid-column:1/-1}}"+
+   "@media(max-width:640px){#redlineTripleCardEditorModal{padding:0}#redlineTripleCardEditorModal .rtc-window{width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0}#redlineTripleCardEditorModal .rtc-head{padding:11px}#redlineTripleCardEditorModal .rtc-head h2{font-size:15px}#redlineTripleCardEditorModal .rtc-body{padding:9px;gap:9px}#redlineTripleCardEditorModal .rtc-form{grid-template-columns:1fr}#redlineTripleCardEditorModal .rtc-form .rtc-form-full{grid-column:auto}#redlineTripleCardEditorModal .rtc-control-grid{grid-template-columns:1fr}}";
+  document.head.appendChild(style);
+ }
+ function ensureModal(){
+  ensureStyles();
+  if($("redlineTripleCardEditorModal"))return $("redlineTripleCardEditorModal");
+  var modal=document.createElement("div");
+  modal.id="redlineTripleCardEditorModal";
+  modal.hidden=true;
+  modal.innerHTML=
+   '<section class="rtc-window" role="dialog" aria-modal="true" aria-labelledby="redlineTripleCardTitle">'+
+    '<header class="rtc-head"><div><h2 id="redlineTripleCardTitle">محرر بطاقة REDLINE الثلاثية</h2><p>معاينة واحدة لأي عضو، وضبط مستقل للاسم والصورة وCall Sign وCity Rank لكل قطاع. الإرسال لا يحدث إلا عند الضغط على زر النشر.</p></div><div class="rtc-head-actions"><button type="button" id="redlineTripleCardRefresh">↻ تحديث البيانات</button><button type="button" id="redlineTripleCardClose">إغلاق ✕</button></div></header>'+
+    '<div class="rtc-body">'+
+     '<section class="rtc-panel"><div class="rtc-panel-head"><strong>المعاينة الحية للقالب الثلاثي</strong><small>اسحب العنصر المحدد فوق البطاقة لتغيير موضعه. التصميم المحفوظ يُطبّق على جميع الأعضاء.</small></div><div class="rtc-preview-wrap">'+
+      '<div class="rtc-field"><label for="redlineTripleCardMember">معاينة عضو</label><select id="redlineTripleCardMember"></select></div>'+
+      '<canvas id="redlineTripleCardCanvas" width="1100" height="550" aria-label="معاينة بطاقة REDLINE"></canvas>'+
+      '<div class="rtc-sectors" id="redlineTripleCardSectors"></div>'+
+      '<div class="rtc-preview-note">القيم مأخوذة من تعيين العضو الفعلي داخل S.W.A.T وSHERIFF وFBI. أي قطاع أو حقل غير معيّن يظهر فيه «لا شيء» دون اختراع Call Sign أو City Rank.</div>'+
+      '<div class="rtc-status" id="redlineTripleCardStatus" aria-live="polite">جارٍ تحميل بيانات الأعضاء والقالب...</div>'+
+     '</div></section>'+
+     '<section class="rtc-panel"><div class="rtc-panel-head"><strong>إعدادات التصميم والنشر</strong><small>اختبر التصميم على اسم طويل قبل الحفظ. التعديلات على التصميم عامة، أما المعاينة فهي للعضو الذي تختاره فقط.</small></div><div class="rtc-form">'+
+      '<div class="rtc-field rtc-form-full"><label for="redlineTripleCardSearch">البحث عن عضو</label><input type="search" id="redlineTripleCardSearch" placeholder="اكتب الاسم أو Discord ID..."></div>'+
+      '<div class="rtc-field rtc-form-full"><label for="redlineTripleCardField">العنصر الذي تريد ضبطه</label><select id="redlineTripleCardField"><option value="name">اسم العضو</option><option value="avatar">الصورة الشخصية</option><option value="swat_callsign">S.W.A.T • Call Sign</option><option value="swat_rank">S.W.A.T • City Rank</option><option value="sheriff_callsign">SHERIFF • Call Sign</option><option value="sheriff_rank">SHERIFF • City Rank</option><option value="fbi_callsign">FBI • Call Sign</option><option value="fbi_rank">FBI • City Rank</option></select></div>'+
+      '<div class="rtc-control-grid rtc-form-full" id="redlineTripleCardControls"></div>'+
+      '<div class="rtc-field rtc-form-full"><label for="redlineTripleCardTemplateFile">قالب البطاقة (PNG / WEBP)</label><input type="file" id="redlineTripleCardTemplateFile" accept="image/png,image/webp"><small id="redlineTripleCardTemplateStatus" style="color:#91a2b7;font-size:9px">جارٍ التحقق من القالب المحفوظ...</small></div>'+
+      '<div class="rtc-actions rtc-form-full"><button type="button" id="redlineTripleCardSaveDesign">حفظ التصميم العام</button><button type="button" id="redlineTripleCardUploadTemplate">رفع / استبدال القالب</button><button type="button" class="primary" id="redlineTripleCardPublish">إرسال / تحديث بطاقة العضو المحدد</button></div>'+
+      '<div class="rtc-preview-note rtc-form-full">سيتم تحديث رسالة العضو الحالية في روم SWAT UNITS عند وجود مرجع محفوظ لها، مع الحفاظ على ترتيبها. إذا لم توجد رسالة سابقة، سيتم إرسال رسالة جديدة.</div>'+
+     '</div></section>'+
+    '</div>'+
+   '</section>';
+  document.body.appendChild(modal);
+  modal.addEventListener("click",function(event){if(event.target===modal)closeEditor();});
+  $("redlineTripleCardClose").addEventListener("click",closeEditor);
+  $("redlineTripleCardRefresh").addEventListener("click",function(){loadEditorData(true);});
+  $("redlineTripleCardMember").addEventListener("change",function(){state.selectedId=this.value;drawPreview();renderSectorSummary();});
+  $("redlineTripleCardField").addEventListener("change",function(){state.activeField=this.value;renderControls();});
+  $("redlineTripleCardSearch").addEventListener("input",renderMemberOptions);
+  $("redlineTripleCardSaveDesign").addEventListener("click",saveDesign);
+  $("redlineTripleCardUploadTemplate").addEventListener("click",uploadTemplate);
+  $("redlineTripleCardPublish").addEventListener("click",publishSelected);
+  $("redlineTripleCardTemplateFile").addEventListener("change",function(){var label=$("redlineTripleCardTemplateStatus");if(label&&this.files&&this.files[0])label.textContent=this.files[0].name+" • جاهز للرفع";});
+  $("redlineTripleCardControls").addEventListener("input",controlChanged);
+  $("redlineTripleCardControls").addEventListener("change",controlChanged);
+  bindCanvas();
+  document.addEventListener("keydown",function(event){if(event.key==="Escape"&&!modal.hidden)closeEditor();});
+  return modal;
+ }
+ function ensureLauncher(){
+  var page=$("redlineDiscordRolesEmbedded");
+  var root=page&&page.querySelector(".droles-root");
+  if(!root||root.querySelector("#drolesTripleCardLaunchPanel"))return;
+  var panel=document.createElement("section");
+  panel.id="drolesTripleCardLaunchPanel";
+  panel.className="rtc-launch";
+  panel.innerHTML='<div><h3>إدارة بطاقة REDLINE الثلاثية</h3><p>محرر مستقل داخل إدارة رتب وصلاحيات Discord لمعاينة أي عضو وضبط القالب والحقول ثم نشر بطاقته أو تحديث رسالته الحالية.</p></div><button type="button" id="drolesTripleCardLaunch">فتح محرر البطاقة الثلاثية</button>';
+  root.appendChild(panel);
+ }
+ function closeEditor(){
+  var modal=$("redlineTripleCardEditorModal");
+  if(modal)modal.hidden=true;
+  document.body.classList.remove("redline-triple-card-open");
+ }
+ async function openEditor(){
+  var modal=ensureModal();
+  modal.hidden=false;
+  document.body.classList.add("redline-triple-card-open");
+  status("جارٍ تحميل أعضاء الدليل والتعيينات والقالب...");
+  await loadEditorData(false);
+ }
+ function renderMemberOptions(){
+  var select=$("redlineTripleCardMember");if(!select)return;
+  var query=String($("redlineTripleCardSearch").value||"").trim().toLowerCase();
+  var members=state.members.filter(function(member){
+   var haystack=[member.display_name,member.username,member.discord_user_id].join(" ").toLowerCase();
+   return !query||haystack.indexOf(query)>=0;
+  });
+  select.innerHTML=members.map(function(member){
+   var id=String(member.discord_user_id);
+   var name=member.display_name||member.username||id;
+   var sectors=activeAssignments(member);
+   return '<option value="'+esc(id)+'">'+esc(name)+' • '+esc(id)+' • '+(sectors.length?esc(sectors.map(function(d){return d.toUpperCase();}).join(" / ")):"بدون تعيين")+'</option>';
+  }).join("")||'<option value="">لا توجد نتائج</option>';
+  if(members.some(function(member){return String(member.discord_user_id)===String(state.selectedId);}))select.value=state.selectedId;
+  else if(members.length){state.selectedId=String(members[0].discord_user_id);select.value=state.selectedId;}
+  else state.selectedId="";
+ }
+ async function loadEditorData(force){
+  try{
+   var result=await api(null);
+   state.data=result;
+   state.members=Array.isArray(result.members)?result.members:[];
+   if(window.redlineDepartmentState)window.redlineDepartmentState.data=result;
+   state.design=normalizeDesign(result.cardDesign);
+   state.templateUrl=String(result.cardTemplateUrl||"");
+   state.templateImage=null;
+   if(state.templateUrl){
+    try{state.templateImage=await image(state.templateUrl);}
+    catch(error){console.warn("Triple card template load failed:",error?.message||"unknown");}
+   }
+   renderMemberOptions();
+   renderControls();
+   renderSectorSummary();
+   var templateStatus=$("redlineTripleCardTemplateStatus");
+   if(templateStatus)templateStatus.textContent=state.templateImage?"القالب المحفوظ جاهز • 1100 × 550":"لا يوجد قالب صالح محمّل. ارفع صورة القالب الثلاثي.";
+   await drawPreview();
+   status("تم تحميل "+state.members.length+" عضوًا. يمكنك تجربة التصميم على أي عضو في القائمة.", "success");
+   if(force)window.renderDedicatedDiscordRolesPage?.();
+  }catch(error){
+   status(error?.message||"تعذّر تحميل بيانات البطاقة.","error");
+  }
+ }
+ function renderSectorSummary(){
+  var root=$("redlineTripleCardSectors"),member=selectedMember();if(!root)return;
+  root.innerHTML=["swat","sheriff","fbi"].map(function(department){
+   var row=assignment(member,department);
+   return '<div class="rtc-sector-chip"><b>'+department.toUpperCase()+'</b>'+(row?esc(row.callsign||"لا شيء"):"لا شيء")+'<br>'+(row&&row.city_rank_key?esc(rankLabel(department,row.city_rank_key)):"لا شيء")+'</div>';
+  }).join("");
+ }
+ function renderControls(){
+  var root=$("redlineTripleCardControls");if(!root)return;
+  var isAvatar=state.activeField==="avatar";
+  var model=state.design[state.activeField];
+  var definitions=isAvatar?[
+   ["x","الموضع الأفقي للصورة",0,1100,1],
+   ["y","الموضع الرأسي للصورة",0,550,1],
+   ["size","حجم الصورة",80,500,1],
+   ["zoom","تكبير الصورة",1,3,.05],
+   ["cropX","قص أفقي",-100,100,1],
+   ["cropY","قص رأسي",-100,100,1]
+  ]:[
+   ["x","الموضع الأفقي",0,1100,1],
+   ["y","الموضع الرأسي",0,550,1],
+   ["size","حجم الخط",10,64,1],
+   ["width","حد العرض",40,1000,1],
+   ["rotation","زاوية الدوران",-45,45,1]
+  ];
+  root.innerHTML=definitions.map(function(item){
+   var key=item[0],value=Number(model[key]===undefined?0:model[key]);
+   return '<div class="rtc-field"><label for="rtcControl_'+key+'">'+item[1]+'</label><div class="rtc-range"><input id="rtcControl_'+key+'" type="range" min="'+item[2]+'" max="'+item[3]+'" step="'+item[4]+'" value="'+value+'" data-card-prop="'+key+'"><output>'+value+'</output></div></div>';
+  }).join("");
+  if(!isAvatar){
+   root.innerHTML+='<div class="rtc-field"><label for="rtcTextColor">لون النص</label><div class="rtc-color-row"><input id="rtcTextColor" type="color" value="'+esc(model.color||"#f4f5f7")+'" data-card-prop="color"><span style="font-size:9px;color:#95a5b8">لون مستقل لكل خانة</span></div></div>';
+   root.innerHTML+='<div class="rtc-field"><label for="rtcTextAlign">محاذاة النص</label><select id="rtcTextAlign" data-card-prop="align"><option value="left" '+(model.align==="left"?"selected":"")+'>يسار</option><option value="center" '+(model.align==="center"?"selected":"")+'>وسط</option><option value="right" '+(model.align==="right"?"selected":"")+'>يمين</option></select></div>';
+  }
+ }
+ function controlChanged(event){
+  var target=event.target,key=target&&target.getAttribute("data-card-prop");
+  if(!key)return;
+  var model=state.design[state.activeField];
+  model[key]=key==="color"||key==="align"?target.value:Number(target.value);
+  var output=target.parentElement&&target.parentElement.querySelector("output");
+  if(output)output.textContent=String(target.value);
+  drawPreview();
+ }
+ async function drawPreview(){
+  var canvas=$("redlineTripleCardCanvas");if(!canvas)return;
+  var token=++state.drawToken,ctx=canvas.getContext("2d"),member=selectedMember();
+  ctx.clearRect(0,0,1100,550);
+  ctx.fillStyle="#070b11";ctx.fillRect(0,0,1100,550);
+  var avatar=member&&member.avatar_url?member.avatar_url:"";
+  if(avatar){
+   try{
+    var img=await image(avatar);
+    if(token!==state.drawToken)return;
+    var p=state.design.avatar,size=Number(p.size)||220,cx=Number(p.x)||918,cy=Number(p.y)||267;
+    var zoom=Number(p.zoom)||1,scale=Math.max(size/img.width,size/img.height)*zoom;
+    var width=img.width*scale,height=img.height*scale;
+    var dx=cx-width/2+(Number(p.cropX)||0)*size/100;
+    var dy=cy-height/2+(Number(p.cropY)||0)*size/100;
+    ctx.save();
+    ctx.beginPath();
+    if(typeof ctx.roundRect==="function")ctx.roundRect(cx-size/2,cy-size/2,size,size,5);
+    else ctx.rect(cx-size/2,cy-size/2,size,size);
+    ctx.clip();
+    ctx.drawImage(img,dx,dy,width,height);
+    ctx.restore();
+   }catch(error){
+    if(token!==state.drawToken)return;
+    ctx.save();ctx.fillStyle="#182438";ctx.fillRect(808,160,220,220);
+    ctx.fillStyle="#e6edf7";ctx.font="900 44px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(String(member.display_name||member.username||"?").trim().slice(0,1).toUpperCase(),918,270);ctx.restore();
+   }
+  }
+  if(state.templateImage){
+   ctx.drawImage(state.templateImage,0,0,1100,550);
+  }else{
+   ctx.fillStyle="#151c28";ctx.fillRect(8,8,1084,534);
+   ctx.strokeStyle="#d92735";ctx.lineWidth=3;ctx.strokeRect(8,8,1084,534);
+   ctx.fillStyle="#f3f5f8";ctx.font="900 22px Arial";ctx.textAlign="center";
+   ctx.fillText("ارفع قالب REDLINE الثلاثي لعرض التصميم الحقيقي",550,70);
+  }
+  if(member){
+   Object.keys(FIELD_LABELS).forEach(function(key){
+    var p=state.design[key],text=cardFieldText(member,key);
+    ctx.save();ctx.translate(Number(p.x)||0,Number(p.y)||0);ctx.rotate((Number(p.rotation)||0)*Math.PI/180);
+    ctx.textAlign=p.align||"center";ctx.textBaseline="middle";
+    var size=Number(p.size)||18,widthLimit=Number(p.width)||220;
+    var family='"Noto Sans Condensed","Noto Kufi Arabic",Arial,sans-serif';
+    var fontSize=size;ctx.font="900 "+fontSize+"px "+family;
+    while(ctx.measureText(text).width>widthLimit&&fontSize>10){fontSize--;ctx.font="900 "+fontSize+"px "+family;}
+    ctx.direction=/[\u0600-\u06ff]/.test(text)?"rtl":"ltr";
+    ctx.shadowColor="rgba(0,0,0,.9)";ctx.shadowBlur=3;ctx.shadowOffsetX=1;ctx.shadowOffsetY=1;
+    ctx.lineWidth=Math.max(1,fontSize*.045);ctx.strokeStyle="rgba(0,0,0,.7)";
+    ctx.strokeText(text,0,0,widthLimit);
+    ctx.fillStyle=p.color||"#f4f5f7";ctx.fillText(text,0,0,widthLimit);
+    ctx.restore();
+   });
+  }
+ }
+ function bindCanvas(){
+  var canvas=$("redlineTripleCardCanvas");if(!canvas)return;
+  canvas.addEventListener("pointerdown",function(event){
+   state.dragging=true;canvas.setPointerCapture?.(event.pointerId);
+  });
+  canvas.addEventListener("pointermove",function(event){
+   if(!state.dragging)return;
+   var rect=canvas.getBoundingClientRect(),x=(event.clientX-rect.left)*1100/rect.width,y=(event.clientY-rect.top)*550/rect.height;
+   var model=state.design[state.activeField];
+   model.x=Math.max(0,Math.min(1100,Math.round(x)));
+   model.y=Math.max(0,Math.min(550,Math.round(y)));
+   var xInput=$("rtcControl_x"),yInput=$("rtcControl_y");
+   if(xInput){xInput.value=model.x;xInput.parentElement.querySelector("output").textContent=model.x;}
+   if(yInput){yInput.value=model.y;yInput.parentElement.querySelector("output").textContent=model.y;}
+   drawPreview();
+  });
+  ["pointerup","pointercancel","lostpointercapture"].forEach(function(name){canvas.addEventListener(name,function(){state.dragging=false;});});
+ }
+ async function saveDesign(){
+  setBusy(true);status("جارٍ حفظ مواضع وحجم وألوان جميع عناصر البطاقة...");
+  try{
+   var result=await api({action:"save_department_card_design",design:state.design});
+   state.design=normalizeDesign(result.design||state.design);
+   status("تم حفظ التصميم العام. سيُستخدم نفس الضبط عند معاينة أي عضو أو نشر بطاقته.","success");
+   await drawPreview();renderControls();
+  }catch(error){status(error?.message||"تعذّر حفظ التصميم.","error");}
+  finally{setBusy(false);}
+ }
+ async function uploadTemplate(){
+  var file=$("redlineTripleCardTemplateFile")?.files?.[0];
+  if(!file){status("اختر قالب PNG أو WEBP أولًا.","error");return;}
+  if(!["image/png","image/webp"].includes(file.type)||file.size>1900000){status("القالب يجب أن يكون PNG أو WEBP وأقل من 1.9MB.","error");return;}
+  setBusy(true);status("جارٍ رفع القالب وحفظه...");
+  try{
+   var data=await new Promise(function(resolve,reject){var reader=new FileReader();reader.onload=function(){resolve(reader.result);};reader.onerror=reject;reader.readAsDataURL(file);});
+   var result=await api({action:"save_department_card_template",image_data:data,mime_type:file.type});
+   state.templateUrl=result.url;state.templateImage=await image(result.url);
+   var label=$("redlineTripleCardTemplateStatus");if(label)label.textContent="تم حفظ القالب الثلاثي في التخزين المشترك.";
+   await drawPreview();status("تم رفع القالب وحفظه. ستظهر البطاقة عليه مباشرة.","success");
+  }catch(error){status(error?.message||"تعذّر رفع القالب.","error");}
+  finally{setBusy(false);}
+ }
+ async function publishSelected(){
+  var member=selectedMember();if(!member){status("اختر عضوًا أولًا.","error");return;}
+  if(!activeAssignments(member).length){status("هذا العضو ليس لديه تعيين في S.W.A.T أو SHERIFF أو FBI؛ يمكن معاينته لكن لا يمكن نشر بطاقة فارغة.","error");return;}
+  if(!state.templateImage){status("ارفع قالب البطاقة الثلاثية أولًا.","error");return;}
+  var existing=member.identity&&member.identity.message_id&&String(member.identity.channel_id||"")==="1561490450953670817";
+  var prompt=existing
+   ?"سيتم تحديث بطاقة "+(member.display_name||member.username||"العضو")+" داخل رسالة Discord الحالية مع الحفاظ على ترتيب البطاقة. هل تتابع؟"
+   :"سيتم إرسال بطاقة جديدة لـ "+(member.display_name||member.username||"العضو")+" إلى روم SWAT UNITS. هل تتابع؟";
+  if(!window.confirm(prompt))return;
+  setBusy(true);status("جارٍ تجهيز صورة البطاقة وإرسالها إلى Discord...");
+  try{
+   await drawPreview();
+   var imageData=$("redlineTripleCardCanvas").toDataURL("image/png");
+   var result=await api({action:"publish_department_member_card",discord_user_id:String(member.discord_user_id),image_data:imageData});
+   status(result.updated?"تم تحديث بطاقة العضو في رسالة Discord الحالية.":"تم نشر بطاقة العضو في رسالة جديدة داخل روم SWAT UNITS.","success");
+   var link=$("redlineTripleCardStatus"),anchor=document.createElement("a");
+   anchor.href=result.message_url;anchor.target="_blank";anchor.rel="noopener noreferrer";anchor.className="rtc-message-link";anchor.textContent="فتح البطاقة في Discord";
+   if(link)link.appendChild(document.createTextNode(" ")),link.appendChild(anchor);
+   await loadEditorData(true);
+  }catch(error){status(error?.message||"تعذّر نشر البطاقة. راجع اتصال Discord وصلاحية إرفاق الملفات.","error");}
+  finally{setBusy(false);}
+ }
+ document.addEventListener("click",function(event){
+  var launch=event.target&&event.target.closest?event.target.closest("#drolesTripleCardLaunch"):null;
+  if(launch){openEditor();return;}
+ });
+ var originalRender=window.renderDedicatedDiscordRolesPage;
+ if(typeof originalRender==="function"&&!originalRender.__tripleCardWrapped){
+  var wrapped=function(){var result=originalRender.apply(this,arguments);window.setTimeout(ensureLauncher,0);return result;};
+  wrapped.__tripleCardWrapped=true;window.renderDedicatedDiscordRolesPage=wrapped;
+ }
+ var observer=new MutationObserver(function(){ensureLauncher();});
+ observer.observe(document.documentElement,{childList:true,subtree:true});
+ ensureLauncher();
+})();
+</script>`;
+
 async function fetchUpdatedIndex(request,env,ctx) {
   const response=await legacy.fetch(request,env,ctx);
   const contentType=response.headers.get("content-type")||"";
@@ -2554,7 +2978,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   html=html.slice(0,start)+ASSIGNMENT_PAGE+html.slice(end);
   const bodyEnd=html.toLowerCase().lastIndexOf("</body>");
   if(bodyEnd<0)return new Response(html,{status:response.status,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
-  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+FBI_DEPARTMENT_RUNTIME_PATCH+"\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
+  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+FBI_DEPARTMENT_RUNTIME_PATCH+"\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH+"\n"+REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
   // Keep the original portal assignment controller from the ASSETS page. Do not override its handlers.
   const headers=new Headers(response.headers);
   headers.delete("content-length");
