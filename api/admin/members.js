@@ -1153,7 +1153,7 @@ async function handleSaveAdminRoles(url,key,token,guildId,user,body,res) {
 async function handlePublishDepartmentCard(url,key,token,guildId,user,body,res,forceNew=false) {
   const targetId=String(body.discord_user_id||""),imageData=String(body.image_data||"");
   if(!/^\\d{15,22}$/.test(targetId))return send(res,400,{error:"اختر عضوًا صحيحًا."});
-  const match=imageData.match(/^data:image\\/png;base64,([A-Za-z0-9+/=]+)$/);
+  const match=imageData.match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/);
   if(!match||match[1].length>8*1024*1024)return send(res,413,{error:"صورة البطاقة غير صالحة أو أكبر من الحد المسموح."});
   const [profileRes,departmentRes,identityRes]=await Promise.all([
     supabase(url,key,"staff_profiles?discord_user_id=eq."+targetId+"&select=discord_user_id,display_name,avatar_url,is_active,is_banned&limit=1"),
@@ -1692,7 +1692,7 @@ async function handlePublishAllUnitCards(url,key,token,guildId,user,body,res) {
     return send(res,400,{error:"قائمة بطاقات النشر غير مكتملة أو تحتوي على عضو مكرر. حدّث الصفحة وحاول مرة أخرى."});
   let totalEncodedLength=0;const images=[];
   for(const card of cards){
-    const match=String(card?.image_data||"").match(/^data:image\\/png;base64,([A-Za-z0-9+/=]+)$/);
+    const match=String(card?.image_data||"").match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/);
     if(!match||match[1].length>8*1024*1024)return send(res,413,{error:"إحدى صور البطاقات غير صالحة أو تتجاوز الحد المسموح."});
     totalEncodedLength+=match[1].length;
     if(totalEncodedLength>45*1024*1024)return send(res,413,{error:"حجم دفعة صور البطاقات كبير جدًا. قلّل عدد البطاقات أو حجم قالب PNG."});
