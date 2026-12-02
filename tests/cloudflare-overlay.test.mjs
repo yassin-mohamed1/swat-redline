@@ -12,7 +12,8 @@ test("Cloudflare overlay replaces only the assignments API and root assignment i
   assert.match(overlay, /url\.pathname==="\/api\/admin\/members"/);
   assert.match(overlay, /legacy\.fetch\(request,env,ctx\)/);
   assert.match(overlay, /ASSIGNMENT_PAGE/);
-  assert.match(overlay, /ASSIGNMENT_SCRIPT/);
+  assert.match(overlay, /Keep the original portal assignment controller from the ASSETS page/);
+  assert.doesNotMatch(overlay, /ASSIGNMENT_SCRIPT|window\\.renderAssignments=/);
   assert.match(overlay, /page-assignments/);
   assert.match(overlay, /page-warnings/);
   assert.doesNotMatch(overlay, /vercel\.app|VERCEL_PROJECT_PRODUCTION_URL/i);
@@ -51,22 +52,32 @@ test("Cloudflare card-template upload matches the existing public site-media buc
 });
 
 
-test("restored assignments page keeps original counters, unit ordering and only one card editor", async () => {
-  const html = await read("../index.html");
-  const start = html.indexOf('<section class="page" id="page-assignments">');
-  const end = html.indexOf('<section class="page" id="page-warnings">', start);
-  const page = html.slice(start, end);
-  assert.ok(start >= 0 && end > start);
-  for (const id of ["assignmentTotal","assignmentAssigned","assignmentUnassigned","assignmentInGuild","unitCardOrderPanel","unitCardOrderRows","redlineDepartmentTabs","redlineDepartmentWorkspace","redlineCardEditorPanel"]) {
+test("restored assignments page exposes the original member table, role picker and appointment dialog", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const marker = "const ASSIGNMENT_PAGE = ";
+  const start = overlay.indexOf(marker) + marker.length;
+  const end = overlay.indexOf(";\\n\\nfunction toNodeHeaders", start);
+  assert.ok(start > marker.length && end > start);
+  const page = JSON.parse(overlay.slice(start, end));
+  for (const id of [
+    "assignmentTotal","assignmentAssigned","assignmentUnassigned","assignmentInGuild",
+    "unitCardOrderPanel","unitCardOrderRows","assignmentRows","assignmentRankOptions",
+    "assignmentCityRank","assignmentCallsignSelect","assignmentModal","assignmentRoleCards"
+  ]) {
     assert.ok(page.includes('id="'+id+'"'), "missing "+id);
   }
-  assert.equal((page.match(/id="redlineCardEditorPanel"/g)||[]).length,1);
-  assert.equal((page.match(/id="redlineUnitCardCanvas"/g)||[]).length,1);
-  const ids=[...page.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);
+  const html = await read("../index.html");
+  for (const action of [
+    "function renderAssignmentRows()","async function renderAssignments()",
+    "function openAssignmentModal(","function closeAssignmentModal()",
+    "async function submitStaffAssignment(","async function addNextCallsign()"
+  ]) {
+    assert.ok(html.includes(action), "missing legacy action "+action);
+  }
+  const ids=[...page.matchAll(/\\bid="([^"]+)"/g)].map(match=>match[1]);
   assert.equal(ids.length,new Set(ids).size,"duplicate IDs in restored assignments page");
-  assert.ok(page.indexOf('<div class=\"redline-dept-tabs\"')<page.indexOf('<div class=\"assignment-summary\"'));
+  assert.doesNotMatch(page,/redlineDepartmentTabs|redlineDepartmentWorkspace/);
 });
-
 test("the appended assignments controller is valid JavaScript", async () => {
   const html=await read("../index.html");
   const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
