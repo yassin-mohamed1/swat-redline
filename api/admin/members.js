@@ -1090,28 +1090,52 @@ async function handleSaveAdminRoles(url,key,token,guildId,user,body,res) {
   if(requested.length>20||new Set(requested).size!==requested.length)return send(res,400,{error:"اختر حتى 20 رتبة مختلفة."});
   const protectedIds=user?.isOwner?[]:[process.env.DISCORD_WEBSITE_ADMIN_ROLE_ID];
   const available=assignmentRankList(guild.roles,Number(guild.botTop.position),guildId,guild.canManageRoles,protectedIds);
-  const roles=requested.map(id=>available.find(role=>String(role.id)===id));
-  if(roles.some(role=>!role||!role.assignable))return send(res,403,{error:"إحدى الرتب المختارة محمية أو أعلى من رتبة البوت."});
-  const previousRes=await supabase(url,key,"staff_admin_role_assignments?discord_user_id=eq."+targetId+"&select=role_ids&limit=1");
+  const adminRoleNamePattern=/(?:s\\.?w\\.?a\\.?t|sheriff|شريف|f\\.?b\\.?i)/i;
+  const allowedAdminRoles=available.filter(role=>!adminRoleNamePattern.test(String(role.name||""))&&String(role.id)!==String(guildId));
+  const roles=requested.map(id=>allowedAdminRoles.find(role=>String(role.id)===id));
+  if(roles.some(role=>!role||!role.assignable))return send(res,403,{error:"إحدى الرتب المختارة ليست رتبة إدارية قابلة للتعيين، أو أنها محمية أو أعلى من رتبة البوت."});
+  const previousRes=await supabase(url,key,"staff_admin_role_assignments?discord_user_id=eq."+targetId+"&select=role_ids,role_names&limit=1");
   if(!previousRes.ok)return send(res,503,{error:"تعذّرت قراءة رتب Discord الإدارية الحالية."});
   const previous=(await previousRes.json())[0]||null;
   const previousIds=Array.isArray(previous?.role_ids)?previous.role_ids.map(String):[];
+  const previousNames=Array.isArray(previous?.role_names)?previous.role_names.map(String):[];
   const departmentAssignmentsResponse=await supabase(url,key,"staff_department_assignments?discord_user_id=eq."+targetId+"&status=eq.assigned&select=rank_role_ids");
   if(!departmentAssignmentsResponse.ok)return send(res,503,{error:"تعذّر التحقق من رتب القطاعات الحالية."});
   const activeDepartmentRows=await departmentAssignmentsResponse.json();
   const retainedDepartmentRoleIds=new Set(activeDepartmentRows.flatMap(row=>Array.isArray(row.rank_role_ids)?row.rank_role_ids.map(String):[]));
-  const removablePreviousAdminRoleIds=previousIds.filter(id=>!retainedDepartmentRoleIds.has(String(id)));
+  const protectedAdminRoleIds=new Set(protectedIds.map(String).filter(Boolean));
+  const allowedAdminRoleById=new Map(allowedAdminRoles.map(role=>[String(role.id),role]));
   let member;
   try{member=await assignmentDiscord(token,"/guilds/"+guildId+"/members/"+targetId);}
   catch(error){return send(res,error.status||502,{error:"تعذّر قراءة رتب العضو من Discord."});}
   const original=(member.roles||[]).map(String);
+  // Only remove old administrative roles that are still explicitly manageable.
+  // Department roles, protected Website Admin roles and roles now above the bot
+  // hierarchy are retained even when the current actor cannot manage them.
+  const removablePreviousAdminRoleIds=previousIds.filter(id=>
+    original.includes(id)&&
+    !retainedDepartmentRoleIds.has(id)&&
+    !protectedAdminRoleIds.has(id)&&
+    allowedAdminRoleById.get(id)?.assignable===true
+  );
+  const retainedPreviousAdminRoleIds=previousIds.filter(id=>
+    original.includes(id)&&
+    !retainedDepartmentRoleIds.has(id)&&
+    !removablePreviousAdminRoleIds.includes(id)
+  );
   const next=new Set(original.filter(id=>!removablePreviousAdminRoleIds.includes(id)));
   for(const role of roles)next.add(String(role.id));
   const desired=[...next];
   const changed=desired.join(",")!==original.join(",");
   if(changed)try{await assignmentDiscord(token,"/guilds/"+guildId+"/members/"+targetId,{method:"PATCH",body:JSON.stringify({roles:desired})});}
   catch(error){return send(res,error.status||502,{error:"تعذّرت مزامنة رتب Discord."});}
-  const row={discord_user_id:targetId,role_ids:action==="save"?requested:[],role_names:action==="save"?roles.map(role=>role.name):[],
+  const persistedAdminRoleIds=[...new Set([...requested,...retainedPreviousAdminRoleIds])];
+  const guildRoleById=new Map((Array.isArray(guild.roles)?guild.roles:[]).map(role=>[String(role.id),role]));
+  const previousNameById=new Map(previousIds.map((id,index)=>[id,previousNames[index]||""]));
+  const persistedAdminRoleNames=persistedAdminRoleIds.map(id=>
+    allowedAdminRoleById.get(id)?.name||guildRoleById.get(id)?.name||previousNameById.get(id)||id
+  );
+  const row={discord_user_id:targetId,role_ids:persistedAdminRoleIds,role_names:persistedAdminRoleNames,
     assigned_by_discord_id:user.id,assigned_by_name:user.displayName||user.username||"Portal manager",updated_at:new Date().toISOString()};
   try{
     const saved=await supabase(url,key,"staff_admin_role_assignments?on_conflict=discord_user_id",{
@@ -1123,7 +1147,7 @@ async function handleSaveAdminRoles(url,key,token,guildId,user,body,res) {
     if(changed)try{await assignmentDiscord(token,"/guilds/"+guildId+"/members/"+targetId,{method:"PATCH",body:JSON.stringify({roles:original})});}catch{rollbackFailed=true;}
     return send(res,502,{error:rollbackFailed?"فشل الحفظ وفشل التراجع عن رتب Discord. يلزم فحص العضو يدويًا.":"تعذّر حفظ رتب Discord الإدارية؛ تم التراجع عن التغيير."});
   }
-  return send(res,200,{ok:true,role_names:roles.map(role=>role.name)});
+  return send(res,200,{ok:true,role_names:persistedAdminRoleNames,retained_role_names:retainedPreviousAdminRoleIds.map(id=>guildRoleById.get(id)?.name||previousNameById.get(id)||id)});
 }
 
 async function handlePublishDepartmentCard(url,key,token,guildId,user,body,res) {
