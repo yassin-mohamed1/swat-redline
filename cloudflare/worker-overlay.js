@@ -2523,7 +2523,7 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
  function rankLabel(department,key){
   var rows=state.data&&state.data.cityRanksByDepartment&&state.data.cityRanksByDepartment[department]||[];
   var found=rows.find(function(row){return String(row.key)===String(key);});
-  return found&&found.label||"لا شيء";
+  return found&&found.label||"";
  }
  function cardFieldText(member,key){
   if(key==="name")return member&&String(member.display_name||member.username||"REDLINE MEMBER")||"REDLINE MEMBER";
@@ -2678,7 +2678,7 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
    launcher=document.createElement("section");
    launcher.id="drolesTripleCardLaunchPanel";
    launcher.className="rtc-launch";
-   launcher.innerHTML='<div><h3>إدارة بطاقة REDLINE الثلاثية</h3><p>محرر مستقل داخل إدارة رتب وصلاحيات Discord لمعاينة أي عضو وضبط القالب والحقول ثم نشر بطاقته أو تحديث رسالته الحالية.</p></div><button type="button" id="drolesTripleCardLaunch">فتح محرر البطاقة الثلاثية</button>';
+   launcher.innerHTML='<div><h3>إدارة بطاقة REDLINE الثلاثية</h3><p>محرر مستقل داخل إدارة رتب وصلاحيات Discord لمعاينة أي عضو وضبط القالب والحقول ثم إرسال بطاقة تعيين جديدة.</p></div><button type="button" id="drolesTripleCardLaunch">فتح محرر البطاقة الثلاثية</button>';
    root.appendChild(launcher);
   }
   if(!unitCardOrderPanelRef)unitCardOrderPanelRef=$("unitCardOrderPanel");
