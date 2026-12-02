@@ -158,7 +158,7 @@ async function assignmentMapLimit(items, limit, worker) {
   return output;
 }
 function assignmentPortalComponents() {
-  const host=process.env.VERCEL_PROJECT_PRODUCTION_URL||process.env.SITE_URL||"swat-redline.vercel.app";
+  const host=process.env.SITE_URL||"swat-redline.swat-redline.workers.dev";
   const url=/^https?:\/\//i.test(host)?host:"https://"+host;
   return [{type:1,components:[{type:2,style:5,label:"فتح بوابة S.W.A.T. REDLINE",url}]}];
 }
