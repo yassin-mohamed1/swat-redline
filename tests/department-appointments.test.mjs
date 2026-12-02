@@ -249,7 +249,7 @@ test("S.W.A.T settings provide a styled City Rank and editable Call Sign catalog
   assert.ok(overlay.includes('data-swat-delete-callsign='));
   assert.ok(overlay.includes('data-swat-delete-city-rank='));
   assert.ok(overlay.includes('#page-assignments.redline-swat-step3 #fbiDepartmentSettingsButton{display:none!important}'));
-  assert.ok(api.includes('else if(!/[\\\\s-]$/.test(prefix))prefix+=" ";'));
+  assert.ok(api.includes('else if(!prefix.endsWith("-"))prefix+=" ";'));
   assert.ok(api.includes('const nextNumber=Number(previous?.next_number||1);'));
   assert.ok(api.includes('let nextNumber=Number(existingSettings?.next_number||1);'));
   assert.ok(overlay.includes("الكود التالي عند الإضافة"));
