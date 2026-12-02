@@ -317,7 +317,7 @@ async function getGuildMemberOrNull(cfg, discordUserId) {
 }
 async function listAttendanceDashboard(cfg) {
   const staffQuery = new URLSearchParams({
-    select: "discord_user_id,display_name,username,avatar_url,is_active,is_banned,created_at",
+    select: "discord_user_id,display_name,username,avatar_url,is_active,is_banned,created_at,attendance_restarted_at",
     is_banned: "eq.false", order: "display_name.asc", limit: "1000"
   });
   const subjectQuery = new URLSearchParams({
@@ -369,11 +369,37 @@ async function listAttendanceDashboard(cfg) {
   const attendanceStartedAt = stateRows[0]?.initialized_at || new Date().toISOString();
   const candidates = allStaff.filter(profile => profile.is_banned !== true &&
     (profile.is_active === true || subjectById.get(String(profile.discord_user_id))?.status === "dismissed"));
-  const membership = await mapConcurrent(candidates, 8, async profile => {
+  const targetIds = new Set(candidates.filter(profile => profile.is_active === true).map(profile => String(profile.discord_user_id)));
+  const liveMembersById = new Map();
+  let memberCursor = null, memberPage = 0, membersExhausted = false;
+  while (targetIds.size && memberPage < 50) {
+    const memberQuery = new URLSearchParams({ limit: "1000" });
+    if (memberCursor) memberQuery.set("after", memberCursor);
+    const batch = await discord(cfg, "/guilds/" + encodeURIComponent(cfg.guildId) + "/members?" + memberQuery.toString());
+    if (!Array.isArray(batch)) throw new Error("Discord returned an invalid member list for attendance.");
+    if (!batch.length) { membersExhausted = true; break; }
+    for (const member of batch) {
+      const id = String(member?.user?.id || "");
+      if (targetIds.has(id)) {
+        liveMembersById.set(id, member);
+        targetIds.delete(id);
+      }
+    }
+    memberCursor = String(batch[batch.length - 1]?.user?.id || "");
+    if (batch.length < 1000) { membersExhausted = true; break; }
+    if (!/^\\d{15,22}$/.test(memberCursor)) throw new Error("Discord returned an invalid attendance member cursor.");
+    const pendingAboveCursor = [...targetIds].some(id => BigInt(id) > BigInt(memberCursor));
+    if (!pendingAboveCursor) break;
+    memberPage++;
+  }
+  if (!membersExhausted && memberPage >= 50 &&
+      [...targetIds].some(id => !memberCursor || BigInt(id) > BigInt(memberCursor))) {
+    throw new Error("Discord member scan exceeded 50 pages; attendance discipline was safely deferred.");
+  }
+  const membership = candidates.map(profile => {
     const id = String(profile.discord_user_id);
     const subject = subjectById.get(id) || null;
-    if (profile.is_active !== true) return { profile, subject, is_swat_member: false };
-    const member = await getGuildMemberOrNull(cfg, id);
+    const member = liveMembersById.get(id) || null;
     return { profile, subject, is_swat_member: Boolean(member && Array.isArray(member.roles) && member.roles.includes(cfg.swatRoleId)) };
   });
   const visible = membership.filter(item => item.is_swat_member || item.subject?.status === "dismissed");
@@ -403,11 +429,16 @@ async function listAttendanceDashboard(cfg) {
     const daily = [...unique.entries()].sort((a,b)=>dateOrdinal(b[0])-dateOrdinal(a[0]));
     const last = daily[0]?.[1] || null, first = daily[daily.length-1]?.[1] || null;
     const lastDate = daily[0]?.[0] || null;
-    const registeredMs = Date.parse(profile.created_at || now.toISOString());
+    const registeredMs = Date.parse(profile.attendance_restarted_at || profile.created_at || now.toISOString());
     const systemMs = Date.parse(attendanceStartedAt);
-    const originalBaselineMs = last ? Date.parse(last.first_seen_at) : Math.max(
-      Number.isFinite(registeredMs)?registeredMs:nowMs,
-      Number.isFinite(systemMs)?systemMs:nowMs
+    const lastAttendanceMs = last ? Date.parse(last.first_seen_at || "") : NaN;
+    const registrationBaselineMs = Math.max(
+      Number.isFinite(registeredMs) ? registeredMs : nowMs,
+      Number.isFinite(systemMs) ? systemMs : nowMs
+    );
+    const originalBaselineMs = Math.max(
+      registrationBaselineMs,
+      Number.isFinite(lastAttendanceMs) ? lastAttendanceMs : -Infinity
     );
     const exemption = exemptionById.get(id) || null;
     const isAttendanceExempt = exemption?.enabled === true;
@@ -438,8 +469,11 @@ async function listAttendanceDashboard(cfg) {
       .filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today);
     const latestLeaveEnd = leaveEndDates.length ? leaveEndDates.sort().at(-1) : null;
     let baselineMs = Number.isFinite(originalBaselineMs) ? originalBaselineMs : nowMs;
-    let baselineSource = last ? "last_attendance"
-      : registeredMs > systemMs ? "member_registration" : "system_activation";
+    let baselineSource = Number.isFinite(lastAttendanceMs) && lastAttendanceMs >= registrationBaselineMs
+      ? "last_attendance"
+      : profile.attendance_restarted_at
+        ? "staff_reactivation"
+        : registeredMs > systemMs ? "member_registration" : "system_activation";
     if (latestLeaveEnd) {
       const leaveEndMs = Date.parse(latestLeaveEnd + "T20:59:59.999Z");
       if (Number.isFinite(leaveEndMs) && leaveEndMs >= baselineMs) {
@@ -607,9 +641,34 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
   };
   const startFunction=manualOverride?"begin_attendance_discipline_override":"begin_disciplinary_action";
   if(manualOverride)startInput.p_expected_previous_level=stage-1;
-  const start=await rpc(cfg,startFunction,startInput);
-  if(start.duplicate){if(start.status==="completed")return {duplicate:true,action_id:start.action_id};throw new Error("disciplinary_action_already_pending");}
-  const expiresAt=actionType==="warning"?new Date(Date.now()+warningValidityDays(level)*86400000).toISOString():null;
+  let resumedPendingAction=null;
+  let start;
+  if(!manualOverride){
+    const pendingQuery=new URLSearchParams({
+      discord_user_id:"eq."+discordUserId,
+      status:"eq.pending",
+      action_type:"eq."+actionType,
+      warning_level:"eq."+level,
+      actor_discord_id:"eq."+actor.id,
+      select:"id,request_id,created_at,reason,details,dm_channel_id,dm_message_id,channel_message_id",
+      limit:"2"
+    });
+    const pendingResponse=await db(cfg,"disciplinary_actions?"+pendingQuery.toString());
+    if(!pendingResponse.ok)throw new Error("تعذّر استعادة الإجراء التأديبي المعلّق.");
+    const pendingRows=await pendingResponse.json();
+    if(pendingRows.length>1)throw new Error("multiple_automation_actions_pending");
+    if(pendingRows.length===1){
+      resumedPendingAction=pendingRows[0];
+      if(resumedPendingAction.reason!==reason)throw new Error("pending_automation_action_reason_mismatch");
+      start={duplicate:true,action_id:resumedPendingAction.id,status:"pending"};
+    }
+  }
+  if(!start)start=await rpc(cfg,startFunction,startInput);
+  if(start.duplicate&&start.status==="completed")return {duplicate:true,action_id:start.action_id};
+  if(start.duplicate&&start.status!=="pending")throw new Error("disciplinary_action_already_pending");
+  const pendingCreatedMs=Date.parse(resumedPendingAction?.created_at||"");
+  const actionBaseMs=Number.isFinite(pendingCreatedMs)?pendingCreatedMs:Date.now();
+  const expiresAt=actionType==="warning"?new Date(actionBaseMs+warningValidityDays(level)*86400000).toISOString():null;
   let roleResult;
   try{roleResult=await updateMemberRoles(cfg,discordUserId,level,actionType==="dismissal");}
   catch(error){
@@ -620,7 +679,7 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
   let dmResult=null;
   if(dmAllowed){
     try{
-      dmResult=await sendDirectNotice(cfg,discordUserId,disciplinaryNoticeEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt));
+      dmResult=await sendOrReuseDirectNotice(cfg,discordUserId,disciplinaryNoticeEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),start.action_id);
       dmStatus="sent";
     }
     catch(error){
@@ -630,7 +689,10 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
     }
   }
   let channelMessage;
-  try{channelMessage=await sendAnnouncement(cfg,announcementEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId);}
+  try{
+    const existingAnnouncement=await findDisciplinaryMessage(cfg,cfg.channelId,start.action_id);
+    channelMessage=existingAnnouncement||await sendAnnouncement(cfg,announcementEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId);
+  }
   catch(error){
     let rollbackFailed=false;try{await restoreMemberRoles(cfg,discordUserId,roleResult.originalRoles);}catch{rollbackFailed=true;}
     if(dmResult){try{await deleteDirectNotice(cfg,dmResult);}catch{}}
@@ -1175,17 +1237,26 @@ function buildDisciplinaryEmbed(action, level, target, reason, details, actor, a
 function disciplinaryNoticeEmbed(action, level, target, reason, details, actor, actionId, expiresAt) {
   return buildDisciplinaryEmbed(action, level, target, reason, details, actor, actionId, expiresAt);
 }
-async function sendDirectNotice(cfg, targetId, embed) {
+async function findDisciplinaryMessage(cfg, channelId, actionId) {
+  const messages = await discord(cfg, "/channels/" + encodeURIComponent(channelId) + "/messages?limit=50");
+  if (!Array.isArray(messages)) throw new Error("Discord message history response was invalid.");
+  return messages.find(message => (message.embeds || []).some(embed =>
+    (embed.fields || []).some(field => field.name === "الرقم المرجعي" && String(field.value) === String(actionId))
+  )) || null;
+}
+async function sendOrReuseDirectNotice(cfg, targetId, embed, actionId) {
   const dm = await discord(cfg, "/users/@me/channels", {
     method: "POST", body: JSON.stringify({ recipient_id: targetId })
   });
   if (!dm?.id) throw Object.assign(new Error("لم يتمكن ديسكورد من إنشاء محادثة خاصة مع هذا العضو."), { code: "dm_channel_missing" });
+  const existing = await findDisciplinaryMessage(cfg, dm.id, actionId);
+  if (existing?.id) return { channelId: dm.id, messageId: existing.id, reused: true };
   const sent = await discord(cfg, "/channels/" + dm.id + "/messages", {
     method: "POST",
     body: JSON.stringify({ embeds: [embed], components: portalLinkComponents(), allowed_mentions: { parse: [] } })
   });
   if (!sent?.id) throw Object.assign(new Error("لم يؤكد ديسكورد إرسال الرسالة الخاصة."), { code: "dm_message_missing" });
-  return { channelId: dm.id, messageId: sent.id };
+  return { channelId: dm.id, messageId: sent.id, reused: false };
 }
 async function deleteDirectNotice(cfg, dm) {
   if (!dm?.channelId || !dm?.messageId) return;
