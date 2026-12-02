@@ -4600,7 +4600,17 @@ async function submitManualMember(){
 }
 async function renderAssignments(){
  if(!currentCanAdmin&&!currentCanManageAssignments)return;
- await loadDepartmentData();
+ if(typeof window.loadDepartmentData!=="function"){
+  const message="محمّل بيانات التعيينات لم يتم تهيئته. حدّث الصفحة وحاول مرة أخرى.";
+  const unitStatus=document.getElementById("unitCardOrderStatus");
+  const memberRows=document.getElementById("assignmentRows");
+  const roleCards=document.getElementById("assignmentRoleCards");
+  if(unitStatus)unitStatus.textContent=message;
+  if(memberRows)memberRows.innerHTML='<tr><td colspan="9">'+assignmentEscape(message)+'</td></tr>';
+  if(roleCards)roleCards.innerHTML='<div class="empty">'+assignmentEscape(message)+'</div>';
+  return;
+ }
+ await window.loadDepartmentData();
 }
 const UNIT_CARD_CHANNEL_ID='1561490450953670817';
 function unitCardCallsignNumber(member){
@@ -7985,10 +7995,20 @@ async function loadDepartmentData(){
   if(document.getElementById("assignmentRows"))renderAssignmentRows();
   if(document.getElementById("assignmentRoleCards"))renderAssignmentRoles();
  }catch(error){
+  const message=error?.message||"تعذّر تحميل بيانات الأعضاء والرتب.";
+  const safe=esc(message);
   const workspace=$("redlineDepartmentWorkspace");
-  if(workspace)workspace.innerHTML='<div class="panel"><div class="redline-warning">'+esc(error.message||"تعذّر تحميل البيانات")+'</div></div>';
+  if(workspace)workspace.innerHTML='<div class="panel"><div class="redline-warning">'+safe+'</div></div>';
   const status=$("redlineDeptStatus");
-  if(status){status.textContent=error.message||"تعذّر تحميل البيانات";status.className="redline-status error";}
+  if(status){status.textContent=message;status.className="redline-status error";}
+  const orderStatus=document.getElementById("unitCardOrderStatus");
+  const orderRows=document.getElementById("unitCardOrderRows");
+  const memberRows=document.getElementById("assignmentRows");
+  const roleCards=document.getElementById("assignmentRoleCards");
+  if(orderStatus)orderStatus.textContent="تعذّر تحميل ترتيب البطاقات: "+message;
+  if(orderRows)orderRows.innerHTML='<div class="empty">'+safe+'</div>';
+  if(memberRows)memberRows.innerHTML='<tr><td colspan="9">'+safe+'</td></tr>';
+  if(roleCards)roleCards.innerHTML='<div class="empty">'+safe+'</div>';
  }
 }
 function redlineChooseDepartment(department){
@@ -8645,6 +8665,9 @@ window.redlinePublishAllCards=redlinePublishAllCards;
 const photoInput=$("redlineCardPhotoFile");
 bindDesigner();
 $("redlineCardMember")?.addEventListener("change",redrawCard);
+// The assignment page controller is declared in the earlier portal script.
+// Expose this IIFE-owned loader so the global navigation controller can call it.
+window.loadDepartmentData=loadDepartmentData;
 renderAssignments();
 })();
 </script>
