@@ -8590,6 +8590,8 @@ function openRedlineCardManager(){
   }
   body.appendChild(node);
  }
+ const bannerEditor=$("swatUnitBannerEditorPanel");
+ if(bannerEditor)body.appendChild(bannerEditor);
  modal.hidden=false;
  modal.setAttribute("aria-hidden","false");
  document.body.classList.add("redline-card-manager-open");
