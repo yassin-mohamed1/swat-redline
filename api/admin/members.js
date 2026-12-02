@@ -280,7 +280,7 @@ async function assignmentGuildContext(token,guildId) {
   }
 }
 async function assignmentGuildMembers(token,guildId,profiles) {
-  const targetIds=new Set(profiles.map(profile=>String(profile.discord_user_id)).filter(id=>/^\\d{15,22}$/.test(id)));
+  const targetIds=new Set(profiles.map(profile=>String(profile.discord_user_id)).filter(id=>/^\d{15,22}$/.test(id)));
   const found=new Map();
   if(!targetIds.size)return {found,complete:true,scannedThrough:null};
   const pending=new Set(targetIds);
@@ -297,7 +297,7 @@ async function assignmentGuildMembers(token,guildId,profiles) {
     }
     scannedThrough=String(batch[batch.length-1]?.user?.id||"");
     if(batch.length<1000){complete=true;break;}
-    if(!/^\\d{15,22}$/.test(scannedThrough))break;
+    if(!/^\d{15,22}$/.test(scannedThrough))break;
     const pendingAboveCursor=Array.from(pending).some(id=>BigInt(id)>BigInt(scannedThrough));
     if(!pendingAboveCursor)break;
     after=scannedThrough;
@@ -1743,7 +1743,7 @@ async function handleSaveUnitCardOrder(url,key,body,res) {
     ?body.discord_user_ids.map(value=>String(value||"").trim())
     :[];
   if(!discordUserIds.length||discordUserIds.length>250||
-     discordUserIds.some(id=>!/^\\d{15,22}$/.test(id))||
+     discordUserIds.some(id=>!/^\d{15,22}$/.test(id))||
      new Set(discordUserIds).size!==discordUserIds.length) {
     return send(res,400,{error:"قائمة ترتيب البطاقات غير صالحة. حدّث القائمة وحاول مرة أخرى."});
   }
