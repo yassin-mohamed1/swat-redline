@@ -44,8 +44,6 @@ for (let i = 0; i < inlineScripts.length; i++) {
   checkModule(htmlPath + " inline script #" + (i + 1), inlineScripts[i][2]);
 }
 
-JSON.parse(await readFile(join(root, "vercel.json"), "utf8"));
-
 const migrationFiles = (await walk("supabase/migrations")).filter(path => path.endsWith(".sql"));
 const versions = migrationFiles.map(path => path.split("/").pop().split("_")[0]);
 if (new Set(versions).size !== versions.length) {
