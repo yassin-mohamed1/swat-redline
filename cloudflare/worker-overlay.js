@@ -68,6 +68,66 @@ async function fetchDepartmentApi(request,url) {
   await adminMembers(req,nodeResponse.response);
   return nodeResponse.toResponse();
 }
+const CITY_RANK_RUNTIME_PATCH = `<script id="redlineCityRankRuntimePatch">
+(function(){
+ const ranks=[
+  ["swat_commander","S.W.A.T COMMANDER"],
+  ["deputy_swat_commander","DEPUTY S.W.A.T COMMANDER"],
+  ["swat_team_leader","S.W.A.T TEAM LEADER"],
+  ["swat_supervisor","S.W.A.T SUPERVISOR"],
+  ["swat_operator","S.W.A.T OPERATOR"]
+ ];
+ function ensureCityRankOptions(){
+  const select=document.getElementById("assignmentCityRank");
+  if(!select)return;
+  const previous=String(select.value||"");
+  const existing=Array.from(select.options||[]).map(option=>String(option.value));
+  const complete=ranks.every(([value])=>existing.includes(value));
+  if(!complete){
+   select.innerHTML='<option value="">اختر City Role</option>'+
+    ranks.map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join("");
+  }
+  select.style.display="";
+  select.removeAttribute("aria-hidden");
+  select.removeAttribute("tabindex");
+  select.style.width="100%";
+  select.style.colorScheme="dark";
+  if(ranks.some(([value])=>value===previous))select.value=previous;
+ }
+ function patchOpenHandler(){
+  const current=window.openAssignmentModal;
+  if(typeof current!=="function"||current.__redlineCityRankPatched)return;
+  const wrapped=function(){
+   ensureCityRankOptions();
+   const result=current.apply(this,arguments);
+   ensureCityRankOptions();
+   return result;
+  };
+  wrapped.__redlineCityRankPatched=true;
+  window.openAssignmentModal=wrapped;
+ }
+ function initialise(){
+  ensureCityRankOptions();
+  patchOpenHandler();
+ }
+ if(document.readyState==="loading"){
+  document.addEventListener("DOMContentLoaded",initialise,{once:true});
+ }else initialise();
+ document.addEventListener("click",function(event){
+  if(event.target&&event.target.closest&&event.target.closest('[onclick*="openAssignmentModal"]')){
+   ensureCityRankOptions();
+   patchOpenHandler();
+   window.setTimeout(ensureCityRankOptions,0);
+  }
+ },true);
+ const observer=new MutationObserver(function(){
+  const select=document.getElementById("assignmentCityRank");
+  if(select&&select.options.length!==ranks.length+1)ensureCityRankOptions();
+  patchOpenHandler();
+ });
+ observer.observe(document.documentElement,{subtree:true,childList:true});
+})();
+</script>`;
 async function fetchUpdatedIndex(request,env,ctx) {
   const response=await legacy.fetch(request,env,ctx);
   const contentType=response.headers.get("content-type")||"";
@@ -85,6 +145,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   html=html.slice(0,start)+ASSIGNMENT_PAGE+html.slice(end);
   const bodyEnd=html.toLowerCase().lastIndexOf("</body>");
   if(bodyEnd<0)return new Response(html,{status:response.status,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
+  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd);
   // Keep the original portal assignment controller from the ASSETS page. Do not override its handlers.
   const headers=new Headers(response.headers);
   headers.delete("content-length");
