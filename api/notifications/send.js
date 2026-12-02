@@ -135,7 +135,7 @@ async function publishSavedRuleToDiscord(user, ruleId, destination = "city") {
   const destinationLabel = destination === "server" ? "Server Rules" : "S.W.A.T. City Rules";
   const config = getConfig();
   if (config.error === "bot_token_missing") {
-    throw Object.assign(new Error("Discord bot is not connected. Add DISCORD_BOT_TOKEN to Vercel."), { status: 503 });
+    throw Object.assign(new Error("Discord bot is not connected. Add DISCORD_BOT_TOKEN to Cloudflare Worker secrets."), { status: 503 });
   }
   if (config.error) {
     throw Object.assign(new Error("Rules storage is not configured."), { status: 503 });
@@ -754,12 +754,12 @@ async function deleteSiteNoticePublication(user, noticeId) {
 async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = {}) {
   const config = getConfig();
   if (config.error === "bot_token_missing") {
-    throw Object.assign(new Error("Discord bot is not connected. Add DISCORD_BOT_TOKEN to Vercel."), { status: 503 });
+    throw Object.assign(new Error("Discord bot is not connected. Add DISCORD_BOT_TOKEN to Cloudflare Worker secrets."), { status: 503 });
   }
   if (config.error) throw Object.assign(new Error("Notification storage is not configured."), { status: 503 });
   const channelId = getSiteNoticeChannelId();
   if (!/^\d{17,20}$/.test(channelId)) {
-    throw Object.assign(new Error("روم التعاميم 🔴 SWAT • WARNING غير مضبوطة. راجع DISCORD_SITE_NOTICES_CHANNEL_ID في Vercel."), { status: 503 });
+    throw Object.assign(new Error("روم التعاميم 🔴 SWAT • WARNING غير مضبوطة. راجع DISCORD_SITE_NOTICES_CHANNEL_ID في أسرار Cloudflare Worker."), { status: 503 });
   }
   if (!await isActiveStaffForNotifications(config, user)) {
     throw Object.assign(new Error("حساب الإدارة غير نشط أو تعذّر التحقق منه."), { status: 403 });
@@ -1090,7 +1090,7 @@ async function readJsonRequestBody(req) {
     }
   }
 
-  // Some Vercel Node handlers can reach this route without a parsed req.body.
+  // Cloudflare Worker requests may reach this route without a pre-parsed req.body.
   // Read the stream only when the framework has not already provided a body.
   if (req.readableEnded || req.destroyed) return {};
   const chunks = [];
@@ -1118,7 +1118,7 @@ export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
 
   if (req.method === "GET" && req.headers["x-announcement-sync-secret"] !== undefined) {
-    const schedulerUrl = new URL(req.url, "https://swat-redline.vercel.app");
+    const schedulerUrl = new URL(req.url, "https://swat-redline.swat-redline.workers.dev");
     if (schedulerUrl.searchParams.get("task") === "attendance") {
       const poller = await import("../../lib/attendance-poller.mjs");
       return poller.handleAttendancePoller(req, res);
@@ -1139,7 +1139,7 @@ export default async function handler(req, res) {
 
   const user = readSession(req);
   if (!user) return res.status(401).json({ error: "Unauthorized." });
-  const statusUrl = new URL(req.url, "https://swat-redline.vercel.app");
+  const statusUrl = new URL(req.url, "https://swat-redline.swat-redline.workers.dev");
   if (req.method === "GET" && statusUrl.searchParams.get("site_notice_status") === "1") {
     try {
       return await getSiteNoticePublicationStatuses(user, statusUrl, res);
@@ -1183,7 +1183,7 @@ export default async function handler(req, res) {
           ok: false, botTokenConfigured: true, guildConfigured: true,
           tokenValid: false, botInGuild: false, errorCode: code,
           message: code === "50014" || code === "40001"
-            ? "Bot Token is invalid. Update DISCORD_BOT_TOKEN in Vercel."
+            ? "Bot Token is invalid. Update DISCORD_BOT_TOKEN in Cloudflare Worker secrets."
             : "Could not authenticate the Discord bot."
         });
       }
@@ -1310,7 +1310,7 @@ export default async function handler(req, res) {
 
   const config = getConfig();
   if (config.error === "bot_token_missing") {
-    return res.status(503).json({ error: "Discord bot is not connected yet. Add DISCORD_BOT_TOKEN to Vercel Production." });
+    return res.status(503).json({ error: "Discord bot is not connected yet. Add DISCORD_BOT_TOKEN to Cloudflare Worker secrets." });
   }
   if (config.error) return res.status(503).json({ error: "Notification storage is not configured." });
   if (!await isActiveStaffForNotifications(config, user)) {
@@ -1318,7 +1318,7 @@ export default async function handler(req, res) {
   }
 
   if (!config.notificationRoleId || !/^\d{17,20}$/.test(config.notificationRoleId)) {
-    return res.status(503).json({ error: "Set DISCORD_NOTIFICATION_ROLE_ID in Vercel to the exact SWAT role ID. No notification will be sent until the role ping is configured." });
+    return res.status(503).json({ error: "Set DISCORD_NOTIFICATION_ROLE_ID in Cloudflare Worker secrets to the exact SWAT role ID. No notification will be sent until the role ping is configured." });
   }
 
   try {
@@ -1455,7 +1455,7 @@ export default async function handler(req, res) {
 
     const summary = describeRecord(type, record);
     const { images: notificationImages, skipped: skippedImageCount } = extractNotificationImages(record);
-    const siteHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.SITE_URL || "swat-redline.vercel.app";
+    const siteHost = process.env.SITE_URL || "swat-redline.swat-redline.workers.dev";
     const siteUrl = siteHost
       ? (siteHost.startsWith("http") ? siteHost : "https://" + siteHost)
       : "";
