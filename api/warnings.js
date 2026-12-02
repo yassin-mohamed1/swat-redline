@@ -701,7 +701,7 @@ async function processAttendanceAdminNotifications(cfg, dashboard) {
           { name: "آخر بصمة", value: member.last_attendance_at ? formatRiyadhDate(member.last_attendance_at) : "لا توجد بصمة سابقة", inline: true },
           { name: "موعد الاستحقاق المتوقع", value: formatRiyadhDate(dueAt), inline: true }
         ],
-        url: process.env.SITE_URL || "https://swat-redline.vercel.app",
+        url: process.env.SITE_URL || "https://swat-redline.swat-redline.workers.dev",
         buttonLabel: "مراجعة سجل الحضور"
       }
     });
@@ -750,7 +750,7 @@ async function processAttendanceAdminNotifications(cfg, dashboard) {
           { name: "وقت البصمة", value: row.first_seen_at ? formatRiyadhDate(row.first_seen_at) : "غير متاح", inline: true },
           { name: "حالة التحقق", value: "لم يدخل رومًا صوتيًا بعد البصمة قبل منتصف الليل", inline: false }
         ],
-        url: process.env.SITE_URL || "https://swat-redline.vercel.app",
+        url: process.env.SITE_URL || "https://swat-redline.swat-redline.workers.dev",
         buttonLabel: "مراجعة سجل الحضور"
       }
     });
@@ -1195,7 +1195,7 @@ function announcementEmbed(action, level, target, reason, details, actor, action
   return buildDisciplinaryEmbed(action, level, target, reason, details, actor, actionId, expiresAt);
 }
 function portalLinkComponents() {
-  const configuredHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.SITE_URL || "swat-redline.vercel.app";
+  const configuredHost = process.env.SITE_URL || "swat-redline.swat-redline.workers.dev";
   const url = /^https?:\/\//i.test(configuredHost) ? configuredHost : "https://" + configuredHost;
   return [{
     type: 1,
