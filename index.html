@@ -4612,9 +4612,36 @@ function unitCardCallsignNumber(member){
  const match=value.match(/^Alpha (0|[1-9][0-9]*)$/i);
  return match?Number(match[1]):Number.MAX_SAFE_INTEGER;
 }
+function memberHasDepartmentAppointment(member){
+ return ["swat","sheriff","fbi"].some(department=>
+  member?.departments?.[department]?.status==="assigned"
+ );
+}
+function memberPrimaryDepartmentCallsign(member){
+ return member?.departments?.swat?.callsign||
+        member?.departments?.sheriff?.callsign||
+        member?.departments?.fbi?.callsign||
+        "بدون كود نداء";
+}
+function memberPrimaryDepartmentRank(member){
+ const labels=["swat","sheriff","fbi"].map(department=>{
+  const assignment=member?.departments?.[department];
+  return assignment?.status==="assigned"?(assignment.city_rank_label||assignment.city_rank_key||""): "";
+ }).filter(Boolean);
+ return labels.join(" • ")||"City Rank غير محددة";
+}
+function memberOrderNumber(member){
+ const all=["swat","sheriff","fbi"].map(department=>
+  String(member?.departments?.[department]?.callsign||"").trim()
+ ).filter(Boolean);
+ const alpha=all.map(value=>value.match(/^Alpha (0|[1-9][0-9]*)$/i)).find(Boolean);
+ if(alpha)return Number(alpha[1]);
+ const numeric=all.map(value=>value.match(/(?:^|[^0-9])(0|[1-9][0-9]*)$/)).find(Boolean);
+ return numeric?Number(numeric[1]):Number.MAX_SAFE_INTEGER;
+}
 function getDefaultUnitCardOrder(){
- const cards=assignmentData.members.filter(member=>
-  member.identity?.city_rank&&member.assignment?.status==='assigned'
+ const cards=(assignmentData.members||[]).filter(member=>
+  memberHasDepartmentAppointment(member)
  );
  cards.sort((a,b)=>{
   const aOrder=Number.isInteger(a.identity?.unit_sort_order)?a.identity.unit_sort_order:null;
@@ -4622,9 +4649,9 @@ function getDefaultUnitCardOrder(){
   if(aOrder!==null&&bOrder!==null&&aOrder!==bOrder)return aOrder-bOrder;
   if(aOrder!==null&&bOrder===null)return -1;
   if(aOrder===null&&bOrder!==null)return 1;
-  const byCallsign=unitCardCallsignNumber(a)-unitCardCallsignNumber(b);
+  const byCallsign=memberOrderNumber(a)-memberOrderNumber(b);
   if(byCallsign!==0)return byCallsign;
-  return String(a.live_name||a.display_name||'').localeCompare(String(b.live_name||b.display_name||''));
+  return String(a.live_name||a.display_name||"").localeCompare(String(b.live_name||b.display_name||""));
  });
  return cards.map(member=>String(member.discord_user_id));
 }
