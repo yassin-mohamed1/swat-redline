@@ -9057,7 +9057,7 @@ renderAssignments();
    let imageData=activePreview.canvas.toDataURL("image/jpeg",.78);
    if(imageData.length>930000)imageData=activePreview.canvas.toDataURL("image/jpeg",.62);
    if(imageData.length>950000)throw new Error("حجم البطاقة أكبر من الحد المسموح؛ قلّل جودة الصورة أو حجم القالب.");
-   await postAction("publish_resignation_card",{resignation_request_id:activePreview.id,image_data:imageData});
+   await requestJson("/api/notifications/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"publish_resignation_card",resignation_request_id:String(activePreview.id),image_data:imageData})});
    setStatus("resignationCardPreviewStatus","تم إرسال بطاقة الاستقالة وتسجيل رابطها في الطلب.","success");
    await loadResignationAdminRequests();
    setTimeout(()=>closeResignationCardPreview(),900);
