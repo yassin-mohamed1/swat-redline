@@ -1090,7 +1090,7 @@ async function handleSaveAdminRoles(url,key,token,guildId,user,body,res) {
   if(requested.length>20||new Set(requested).size!==requested.length)return send(res,400,{error:"اختر حتى 20 رتبة مختلفة."});
   const protectedIds=user?.isOwner?[]:[process.env.DISCORD_WEBSITE_ADMIN_ROLE_ID];
   const available=assignmentRankList(guild.roles,Number(guild.botTop.position),guildId,guild.canManageRoles,protectedIds);
-  const adminRoleNamePattern=/(?:s\\.?w\\.?a\\.?t|sheriff|شريف|f\\.?b\\.?i)/i;
+  const adminRoleNamePattern=/(?:s\.?w\.?a\.?t|sheriff|شريف|f\.?b\.?i)/i;
   const allowedAdminRoles=available.filter(role=>!adminRoleNamePattern.test(String(role.name||""))&&String(role.id)!==String(guildId));
   const roles=requested.map(id=>allowedAdminRoles.find(role=>String(role.id)===id));
   if(roles.some(role=>!role||!role.assignable))return send(res,403,{error:"إحدى الرتب المختارة ليست رتبة إدارية قابلة للتعيين، أو أنها محمية أو أعلى من رتبة البوت."});
