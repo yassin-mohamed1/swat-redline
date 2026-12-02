@@ -783,7 +783,7 @@ async function listDepartmentAssignments(url,key,token,guildId,user) {
     used_by:callsignUsage[row.department][row.callsign]||null
   });
   const prefixes={swat:{prefix:"Alpha ",next_number:0},sheriff:{prefix:"",next_number:1},fbi:{prefix:"FBI",next_number:1}};
-  for(const row of callSettings) prefixes[row.department]={prefix:row.prefix,next_number:Number(row.next_number||0)};
+  for(const row of callSettings) if(row.department!=="sheriff") prefixes[row.department]={prefix:row.prefix,next_number:Number(row.next_number||0)};
   const cityRanksByDepartment={swat:[],sheriff:[],fbi:[]};
   for(const row of cityRanks) if(cityRanksByDepartment[row.department]) cityRanksByDepartment[row.department].push({
     key:row.rank_key,label:row.label,sort_order:Number(row.sort_order||0)
@@ -965,6 +965,8 @@ async function handleDepartmentCityRank(url,key,user,body,res) {
 async function handleDepartmentCallsign(url,key,user,body,res) {
   const department=String(body.department||"");
   if(!DEPARTMENT_DEFINITIONS[department])return send(res,400,{error:"القطاع غير صحيح."});
+  if(department==="sheriff"&&(body.action==="set_department_call_prefix"||body.action==="add_department_callsign"))
+    return send(res,400,{error:"قطاع SHERIFF يستخدم Badge / Call Sign يدويًا فقط، بدون بادئة أو ترقيم تلقائي."});
   if(body.action==="set_department_call_prefix"){
     let prefix=String(body.prefix||"").trim();
     if(!prefix||prefix.length>20)return send(res,400,{error:"اكتب بادئة كود نداء من 1 إلى 20 حرفًا."});
