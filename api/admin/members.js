@@ -1152,7 +1152,7 @@ async function handleSaveAdminRoles(url,key,token,guildId,user,body,res) {
 
 async function handlePublishDepartmentCard(url,key,token,guildId,user,body,res,forceNew=false) {
   const targetId=String(body.discord_user_id||""),imageData=String(body.image_data||"");
-  if(!/^\\d{15,22}$/.test(targetId))return send(res,400,{error:"اختر عضوًا صحيحًا."});
+  if(!/^\d{15,22}$/.test(targetId))return send(res,400,{error:"اختر عضوًا صحيحًا."});
   const match=imageData.match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/);
   if(!match||match[1].length>8*1024*1024)return send(res,413,{error:"صورة البطاقة غير صالحة أو أكبر من الحد المسموح."});
   const [profileRes,departmentRes,identityRes]=await Promise.all([
@@ -1685,10 +1685,10 @@ async function handleClearUnitCardChannel(url,key,token,user,res) {
 
 async function handlePublishAllUnitCards(url,key,token,guildId,user,body,res) {
   if(!user?.isOwner&&!user?.isWebsiteAdmin)return send(res,403,{error:"Website Admin permission required to publish all unit cards."});
-  if(!token||!/^\\d{15,22}$/.test(String(guildId||"")))return send(res,503,{error:"إعدادات بوت Discord والسيرفر غير مكتملة."});
+  if(!token||!/^\d{15,22}$/.test(String(guildId||"")))return send(res,503,{error:"إعدادات بوت Discord والسيرفر غير مكتملة."});
   const ids=Array.isArray(body.discord_user_ids)?body.discord_user_ids.map(value=>String(value||"").trim()):[];
   const cards=Array.isArray(body.cards)?body.cards:[];
-  if(!ids.length||ids.length>100||ids.some(id=>!/^\\d{15,22}$/.test(id))||new Set(ids).size!==ids.length||cards.length!==ids.length||cards.some((card,index)=>String(card?.discord_user_id||"")!==ids[index]))
+  if(!ids.length||ids.length>100||ids.some(id=>!/^\d{15,22}$/.test(id))||new Set(ids).size!==ids.length||cards.length!==ids.length||cards.some((card,index)=>String(card?.discord_user_id||"")!==ids[index]))
     return send(res,400,{error:"قائمة بطاقات النشر غير مكتملة أو تحتوي على عضو مكرر. حدّث الصفحة وحاول مرة أخرى."});
   let totalEncodedLength=0;const images=[];
   for(const card of cards){
