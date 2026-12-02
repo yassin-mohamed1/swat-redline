@@ -187,3 +187,33 @@ test("Discord Roles list shows every server role without changing department rol
   assert.match(overlay, /discordRoles:result\.discordRoles\|\|\[\]/);
   assert.match(overlay, /const discordRolesRenderer=String\.raw/);
 });
+
+test("leave and resignation portal restores the existing Discord resignation workflow", async () => {
+  const html = await read("../index.html");
+  const overlay = await read("../cloudflare/worker-overlay.js");
+
+  for (const item of [
+    'الإجازات والاستقالات',
+    'id="resignationRequestPanel"',
+    'id="myResignationRows"',
+    'id="resignationAdminPanel"',
+    'id="resignationCardPreviewModal"',
+    'id="resignationCardPreviewCanvas"',
+    'submit_resignation_request',
+    'review_resignation_request',
+    'publish_resignation_card',
+    'my_resignation_requests=1',
+    'resignation_requests=1',
+    'channels/1561480198325543052/1575682539564171324'
+  ]) {
+    assert.ok(html.includes(item), "missing resignation restoration item: " + item);
+  }
+
+  assert.match(overlay, /const RESIGNATION_PAGE_HTML =/);
+  assert.match(overlay, /const RESIGNATION_RUNTIME_PATCH =/);
+  assert.match(overlay, /id="resignationRequestPanel"/);
+  assert.match(overlay, /id="resignationCardPreviewModal"/);
+  assert.match(overlay, /RESIGNATION_RUNTIME_PATCH/);
+  assert.match(overlay, /id="page-leaves"/);
+  assert.match(overlay, /الإجازات والاستقالات/);
+});
