@@ -224,7 +224,7 @@ export default {
         headers: toNodeHeaders(request.headers, url),
         query: toNodeQuery(url.searchParams),
         body: await readBody(request),
-        // API handlers expect Vercel's body parser to have consumed the stream.
+        // API handlers receive the request body parsed by the Cloudflare Worker adapter.
         readableEnded: true,
         destroyed: true,
         socket: { encrypted: url.protocol === "https:" },
