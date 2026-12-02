@@ -236,7 +236,7 @@ test("S.W.A.T assignment view uses top statistics, a clean directory and a dedic
   assert.ok(html.includes('state.selectedId=id;renderWorkspace();renderCardMemberList();redrawCard();\n  if(typeof loadAuditLog==="function")loadAuditLog();'));
   assert.ok(runtime.includes('#legacyAssignmentMarkup'));
   assert.ok(runtime.includes('#unitCardOrderPanel') === false);
-  assert.ok(overlay.includes('+"\\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd)'));
+  assert.ok(overlay.includes('REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH+"\\n"+REDLINE_UNIT_CARD_WORKFLOW_RUNTIME_PATCH'));
 });
 
  
@@ -312,7 +312,7 @@ test("FBI uses the unified blue directory, a separate settings button/modal, and
   assert.ok(overlay.includes("FBI • DEPARTMENT SETTINGS"));
   assert.ok(api.includes('(department!=="sheriff"&&department!=="fbi"&&!requestedIds.length)'));
   assert.ok(overlay.includes("window.closeFbiAssignmentExperienceModal"));
-  assert.ok(overlay.includes('+"\\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd)'));
+  assert.ok(overlay.includes('REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH+"\\n"+REDLINE_UNIT_CARD_WORKFLOW_RUNTIME_PATCH'));
 });
 
  
@@ -327,13 +327,13 @@ test("portal sections are preloaded during the startup splash and use a short-li
   assert.ok(runtime.includes("apiInflight"));
   assert.ok(runtime.includes("window.preloadPortalStartupData=async function()"));
   for (const loader of [
-    'add("public-site-images"',
+    'add("public-site-images-and-gallery"',
     'add("personnel-and-login-activity"',
     'add("department-assignments"',
     'add("warnings"',
     'add("attention-alerts"',
-    'add("attendance-and-leaves"',
-    'add("saved-discord-messages"',
+    'add("attendance-and-administrative-leave-requests"',
+    'add("saved-discord-messages-and-recipients"',
     'add("discord-message-channels"',
     'add("discord-message-mentions"'
   ]) assert.ok(runtime.includes(loader), "missing startup preload task: " + loader);
@@ -347,14 +347,17 @@ test("portal sections are preloaded during the startup splash and use a short-li
 test("Discord Roles opens its own embedded administration workspace, separate from department tabs", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
   const index = await read("../index.html");
-  const marker = "const ASSIGNMENT_HUB_RUNTIME_PATCH = String.raw";
-  const start = overlay.indexOf(marker), end = overlay.indexOf(String.fromCharCode(96) + ";", start);
-  assert.ok(start >= 0 && end > start);
-  const runtime = overlay.slice(start, end);
-  assert.ok(runtime.includes('id="redlineDiscordRolesEmbedded"'));
-  assert.ok(runtime.includes("function openDiscordRoles()"));
-  assert.ok(runtime.includes("function ensureDiscordRolesPage()"));
-  assert.ok(runtime.includes("data-rah-sector"));
+  const hubMarker = "const ASSIGNMENT_HUB_RUNTIME_PATCH = String.raw";
+  const hubStart = overlay.indexOf(hubMarker), hubEnd = overlay.indexOf(String.fromCharCode(96) + ";", hubStart);
+  const startupMarker = "const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw";
+  const startupStart = overlay.indexOf(startupMarker), startupEnd = overlay.indexOf(String.fromCharCode(96) + ";", startupStart);
+  assert.ok(hubStart >= 0 && hubEnd > hubStart && startupStart >= 0 && startupEnd > startupStart);
+  const hubRuntime = overlay.slice(hubStart, hubEnd);
+  const startupRuntime = overlay.slice(startupStart, startupEnd);
+  assert.ok(startupRuntime.includes('dedicatedPage.id="redlineDiscordRolesEmbedded"'));
+  assert.ok(startupRuntime.includes("function ensureDiscordRolesPage()"));
+  assert.ok(hubRuntime.includes("function openDiscordRoles()"));
+  assert.ok(hubRuntime.includes("data-rah-sector"));
   assert.ok(overlay.includes("window.renderDedicatedDiscordRolesPage"));
   assert.ok(overlay.includes("save_admin_role_assignment"));
   assert.ok(overlay.includes("remove_admin_roles"));
@@ -362,8 +365,7 @@ test("Discord Roles opens its own embedded administration workspace, separate fr
   assert.ok(overlay.includes("data-admin-role"));
   assert.ok(overlay.includes('#page-assignments #redlineDepartmentTabs [data-dept="discord"]{display:none!important}'));
   assert.ok(index.includes('data-dept="discord"'));
-  assert.ok(overlay.includes('id="redlineDiscordRolesEmbedded"'));
-});
+});;
 
 test("Discord administrative role updates cannot grant sector roles or remove protected/unmanageable roles", async () => {
   const api = await read("../api/admin/members.js");
