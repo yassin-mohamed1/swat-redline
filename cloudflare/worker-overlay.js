@@ -688,6 +688,259 @@ schedule();
 })();
 </script>`;
 
+const SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH = String.raw`<script id="redlineSheriffAssignmentExperienceRuntime">
+(function(){
+"use strict";
+var page=document.getElementById("page-assignments");
+if(!page||page.dataset.redlineSheriffExperienceReady==="1")return;
+page.dataset.redlineSheriffExperienceReady="1";
+var workspace=page.querySelector("#redlineDepartmentWorkspace");
+if(!workspace)return;
+var modal=null,modalBody=null,personName=null,personHandle=null,personAvatar=null,personStatus=null;
+var currentPanel=null,queued=false,framePending=false;
+function readState(){return window.redlineDepartmentState||null;}
+function getData(){var s=readState();return s&&s.data||null;}
+function isSheriff(){var s=readState();return Boolean(s&&String(s.department||"")==="sheriff");}
+function esc(value){
+ return String(value==null?"":value).replace(/[&<>"']/g,function(ch){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];
+ });
+}
+var style=document.createElement("style");
+style.id="redlineSheriffAssignmentExperienceStyles";
+style.textContent="\n#page-assignments.redline-sheriff-step4 .rah-back-button{border:1px solid rgba(215,165,44,.6)!important;background:linear-gradient(135deg,#342b17,#171a20)!important;color:#fff1c7!important}\n#page-assignments.redline-sheriff-step4 .rah-back-button .rah-back-arrow{color:#e4bd5d!important}\n#page-assignments.redline-sheriff-step4 #openRedlineCardManagerButton,#page-assignments.redline-sheriff-step4 #unitCardOrderPanel{display:none!important}\n#page-assignments.redline-sheriff-step4 .sheriff4-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:0 0 15px}\n#page-assignments.redline-sheriff-step4 .sheriff4-stat{padding:15px 16px;border:1px solid #49402c;border-radius:12px;background:linear-gradient(145deg,#252217,#111722);box-shadow:0 8px 20px #0003;display:grid;gap:8px}\n#page-assignments.redline-sheriff-step4 .sheriff4-stat span{color:#c4b58b;font-size:11px;font-weight:700}\n#page-assignments.redline-sheriff-step4 .sheriff4-stat strong{color:#fff5d9;font-size:25px;line-height:1.1;font-weight:950}\n#page-assignments.redline-sheriff-step4 #redlineDepartmentWorkspace>.panel{margin-top:0!important}\n#page-assignments.redline-sheriff-step4 #redlineDepartmentWorkspace>.panel .panelhead{padding:16px 18px}\n#page-assignments.redline-sheriff-step4 #redlineDepartmentWorkspace>.panel .panelhead h3{font-size:16px;font-weight:900}\n#page-assignments.redline-sheriff-step4 #redlineDepartmentWorkspace>.panel .panelhead .sub{font-size:11px;line-height:1.7}\n#page-assignments.redline-sheriff-step4 #redlineDepartmentWorkspace>.panel .panelbody{padding:14px 16px}\n#page-assignments.redline-sheriff-step4 #redlineDepartmentWorkspace .redline-table-wrap{overflow-x:auto;border:1px solid #3b372c;border-radius:12px;background:#0d1521}\n#page-assignments.redline-sheriff-step4 #redlineDepartmentWorkspace .redline-table{width:100%;min-width:690px;border-collapse:separate;border-spacing:0}\n#page-assignments.redline-sheriff-step4 #redlineDepartmentWorkspace .redline-table thead th{padding:14px 13px;background:linear-gradient(180deg,#302a1c,#211e17);color:#e4d2a0;font-size:11px;font-weight:850;white-space:nowrap;border-bottom:1px solid #5c4c2e}\n#page-assignments.redline-sheriff-step4 #redlineDepartmentWorkspace .redline-table tbody tr{background:#101a29;transition:background .15s ease}\n#page-assignments.redline-sheriff-step4 #redlineDepartmentWorkspace .redline-table tbody tr:nth-child(even){background:#171d24}\n#page-assignments.redline-sheriff-step4 #redlineDepartmentWorkspace .redline-table tbody tr:hover{background:#282316}\n#page-assignments.redline-sheriff-step4 #redlineDepartmentWorkspace .redline-table tbody td{padding:12px 13px;border-bottom:1px solid #3a3425;color:#f0ead8;font-size:12px;vertical-align:middle}\n#page-assignments.redline-sheriff-step4 #redlineDepartmentWorkspace .redline-table tbody tr:last-child td{border-bottom:0}\n#page-assignments .sheriff5-member{display:flex;align-items:center;gap:11px;min-width:190px}\n#page-assignments .sheriff5-member img{width:39px;height:39px;flex:0 0 39px;border-radius:50%;object-fit:cover;border:1px solid #78643c;background:#111b2a}\n#page-assignments .sheriff5-member-info{display:grid;gap:4px;min-width:0}\n#page-assignments .sheriff5-member-info strong{color:#fff5dc;font-size:12px;font-weight:900;overflow-wrap:anywhere}\n#page-assignments .sheriff5-member-info small{color:#b2a37d;font-size:10px;direction:ltr;text-align:right}\n#page-assignments .sheriff5-state{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #5e5236;border-radius:999px;background:#211c10;color:#e8d5a0;font-size:10px;font-weight:850;white-space:nowrap}\n#page-assignments .sheriff5-state:before{content:'';width:6px;height:6px;border-radius:50%;background:#a99d7c}\n#page-assignments .sheriff5-state.assigned{border-color:rgba(57,177,122,.42);background:rgba(34,137,89,.13);color:#9be2bd}\n#page-assignments .sheriff5-state.assigned:before{background:#50d392;box-shadow:0 0 9px #50d392}\n#page-assignments .sheriff5-state.unassigned{border-color:rgba(206,158,73,.4);background:rgba(206,158,73,.11);color:#edc779}\n#page-assignments .sheriff5-state.unassigned:before{background:#e8b956}\n#page-assignments .sheriff5-state.inactive{border-color:rgba(215,80,80,.4);background:rgba(175,48,48,.12);color:#ffaaaa}\n#page-assignments .sheriff5-state.inactive:before{background:#f16b6b}\n#page-assignments .sheriff5-badge{display:inline-flex;min-width:65px;justify-content:center;padding:7px 10px;border:1px solid #655633;border-radius:8px;background:#17160f;color:#f1d180;font:800 11px/1.2 ui-monospace,Consolas,monospace;direction:ltr}\n#page-assignments .sheriff5-muted{color:#9d9275;font-size:11px}\n#page-assignments .sheriff5-action{min-width:120px;padding:9px 13px;border:1px solid #97752e;border-radius:9px;background:linear-gradient(135deg,#87651e,#584315);color:#fff5dc;font-size:11px;font-weight:900;cursor:pointer;box-shadow:0 5px 14px rgba(114,85,21,.2);transition:filter .15s ease,transform .15s ease}\n#page-assignments .sheriff5-action:hover{filter:brightness(1.16);transform:translateY(-1px)}\n#page-assignments .sheriff5-action:disabled{opacity:.45;cursor:not-allowed;transform:none}\n.sheriff5-assignment-modal{position:fixed;inset:0;z-index:14005;display:flex;align-items:center;justify-content:center;padding:clamp(10px,2.5vw,28px);background:rgba(2,5,10,.84);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}\n.sheriff5-assignment-modal[hidden]{display:none!important}\n.sheriff5-assignment-dialog{position:relative;display:flex;flex-direction:column;width:min(900px,100%);max-height:min(94vh,1050px);overflow:hidden;border:1px solid #78643c;border-radius:18px;background:linear-gradient(145deg,#211f17 0%,#0d131e 58%,#111720 100%);box-shadow:0 30px 110px #000d,0 0 0 1px rgba(215,165,44,.08);color:#f4f6fa}\n.sheriff5-assignment-dialog:before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#d7a52c 18%,#f2d27a 50%,#d7a52c 82%,transparent)}\n.sheriff5-assignment-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:22px 24px 17px;border-bottom:1px solid #3c3524;background:linear-gradient(110deg,rgba(48,41,25,.86),rgba(17,24,36,.95))}\n.sheriff5-assignment-title{display:grid;gap:6px;min-width:0}\n.sheriff5-assignment-kicker{color:#e4bd5d;font-size:10px;font-weight:950;letter-spacing:1.8px}\n.sheriff5-assignment-title h2{margin:0;color:#fff4d4;font-size:22px;font-weight:950;letter-spacing:.1px}\n.sheriff5-assignment-title p{margin:0;color:#b6a77d;font-size:11px;line-height:1.7}\n.sheriff5-assignment-close{width:39px;height:39px;flex:0 0 39px;border:1px solid #6b5933;border-radius:10px;background:#171b22;color:#f5e8c4;font-size:19px;cursor:pointer}\n.sheriff5-assignment-close:hover{border-color:#d7a52c;background:#2c2516}\n.sheriff5-person-summary{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:17px 20px 0;padding:13px 15px;border:1px solid #51452c;border-radius:12px;background:linear-gradient(110deg,#2a261a,#111a28)}\n.sheriff5-person-identity{display:flex;align-items:center;gap:12px;min-width:0}\n.sheriff5-person-avatar{width:48px;height:48px;flex:0 0 48px;border:1px solid #78643c;border-radius:50%;object-fit:cover;background:#0c1521}\n.sheriff5-person-info{display:grid;gap:4px;min-width:0}\n.sheriff5-person-info small{color:#e4bd5d;font-size:9px;font-weight:900;letter-spacing:1.1px}\n.sheriff5-person-info strong{color:#fff4d4;font-size:14px;font-weight:950;overflow-wrap:anywhere}\n.sheriff5-person-info span{color:#b6a77d;font-size:10px;direction:ltr;text-align:right}\n.sheriff5-person-status{padding:7px 10px;border:1px solid #5e5236;border-radius:999px;background:#211c10;color:#d9c58f;font-size:10px;font-weight:850;white-space:nowrap}\n.sheriff5-person-status.assigned{border-color:rgba(58,177,123,.4);background:rgba(34,137,89,.12);color:#9be2bd}\n.sheriff5-person-status.unassigned{border-color:rgba(206,158,73,.35);color:#edc779}\n.sheriff5-assignment-body{flex:1;min-height:0;overflow:auto;padding:16px 20px 18px;overscroll-behavior:contain}\n.sheriff5-assignment-body>.panel{margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important}\n.sheriff5-assignment-body>.panel>.panelhead{display:none!important}\n.sheriff5-assignment-body>.panel>.panelbody{padding:0!important;display:grid!important;gap:16px!important}\n.sheriff5-assignment-body .redline-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}\n.sheriff5-assignment-body .redline-field{min-width:0;padding:13px;border:1px solid #51452c;border-radius:11px;background:rgba(24,22,15,.84)}\n.sheriff5-assignment-body .redline-field>label,.sheriff5-assignment-body .redline-field>div>label{display:block;margin-bottom:8px;color:#e4d7b3;font-size:11px;font-weight:850}\n.sheriff5-assignment-body .redline-field .redline-control{width:100%;min-height:46px;border:1px solid #665638;border-radius:9px;background:#0b1421;color:#f4f6fa;padding:10px 12px;font:inherit;box-sizing:border-box}\n.sheriff5-assignment-body .redline-field .redline-control:focus{outline:2px solid rgba(215,165,44,.3);border-color:#d7a52c}\n.sheriff5-assignment-body #redlineDeptRoleOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}\n.sheriff5-assignment-body .redline-role-option{display:flex;align-items:center;gap:10px;min-width:0;padding:11px 12px;border:1px solid #51452c;border-radius:9px;background:#1a1b17;color:#f1ead6;font-size:11px;font-weight:750;cursor:pointer}\n.sheriff5-assignment-body .redline-role-option:has(input:checked){border-color:#987526;background:rgba(177,139,41,.16)}\n.sheriff5-assignment-body .redline-role-option input{width:16px;height:16px;flex:0 0 16px;accent-color:#d7a52c}\n.sheriff5-assignment-body .redline-role-option span{min-width:0;overflow-wrap:anywhere}\n.sheriff5-assignment-body .redline-role-option small{display:block;margin-top:4px;color:#d6bd82;font-size:9px}\n.sheriff5-assignment-body .redline-warning{margin-top:9px;padding:9px 11px;border:1px solid rgba(204,151,57,.35);border-radius:8px;background:rgba(167,112,26,.1);color:#e7c27a;font-size:10px}\n.sheriff5-assignment-footer{display:grid;gap:9px;padding:13px 20px 19px;border-top:1px solid #3c3524;background:rgba(10,16,25,.72)}\n.sheriff5-assignment-footer .redline-status{min-height:18px;margin:0;color:#d9c58f;font-size:11px}\n.sheriff5-assignment-footer .redline-status.success{color:#8ee0b6}\n.sheriff5-assignment-footer .redline-status.error{color:#ff9e9e}\n.sheriff5-assignment-footer .redline-actions{display:flex;gap:10px;flex-wrap:wrap}\n.sheriff5-assignment-footer .redline-actions .btn{min-height:44px;padding:10px 15px;border-radius:9px;font-size:11px;font-weight:900}\n.sheriff5-assignment-footer #redlineSaveDept{flex:1 1 240px;border:1px solid #d7a52c;background:linear-gradient(135deg,#c59a33,#72571f);color:#fff;box-shadow:0 7px 18px rgba(145,110,34,.24)}\n.sheriff5-assignment-footer #redlineRemoveDept{flex:1 1 240px;border:1px solid #78643c;background:linear-gradient(135deg,#2d291b,#1c1b17);color:#f0e1b3}\n.sheriff5-assignment-footer .redline-actions .btn:disabled{opacity:.4;cursor:not-allowed}\nbody.sheriff5-assignment-open{overflow:hidden}\n@media(max-width:720px){.sheriff5-assignment-dialog{max-height:96vh;border-radius:13px}.sheriff5-assignment-head{padding:16px}.sheriff5-assignment-title h2{font-size:18px}.sheriff5-person-summary{margin:12px 12px 0;padding:10px}.sheriff5-assignment-body{padding:12px}.sheriff5-assignment-footer{padding:11px 12px 14px}.sheriff5-assignment-body .redline-form-grid{grid-template-columns:1fr}.sheriff5-assignment-body #redlineDeptRoleOptions{grid-template-columns:1fr}.sheriff5-person-avatar{width:42px;height:42px;flex-basis:42px}.sheriff5-person-info strong{font-size:12px}}\n@media(max-width:420px){.sheriff5-person-summary{align-items:flex-start;flex-direction:column}.sheriff5-assignment-footer .redline-actions{display:grid;grid-template-columns:1fr}.sheriff5-assignment-footer .redline-actions .btn{width:100%}}\n/* Sheriff settings use the same catalogue geometry as the approved SWAT settings, in gold. */\n.sheriff4-settings-dialog{width:min(1040px,100%);max-height:min(94vh,1100px)}\n.sheriff4-settings-content{padding:20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start}\n.sheriff4-settings-note{grid-column:1/-1;display:grid;gap:6px;padding:14px 16px;border:1px solid rgba(215,165,44,.35);border-radius:11px;background:linear-gradient(110deg,rgba(141,109,31,.13),rgba(17,25,37,.85))}\n.sheriff4-settings-note strong{color:#f0d99a;font-size:13px}\n.sheriff4-settings-note span{color:#b6a77d;font-size:11px;line-height:1.7}\n.sheriff4-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;grid-column:1/-1}\n.sheriff4-settings-section{min-width:0;padding:16px;border:1px solid #594a2c;border-radius:13px;background:linear-gradient(145deg,#211f17,#0d1521);display:grid;gap:13px}\n.sheriff4-settings-section h3{margin:0;color:#f0d99a;font-size:16px;font-weight:950}\n.sheriff4-settings-section p{margin:5px 0 0;color:#a99e80;font-size:10px;line-height:1.75}\n.sheriff4-settings-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}\n.sheriff4-settings-form label{display:block;margin-bottom:7px;color:#e4d7b3;font-size:11px;font-weight:850}\n.sheriff4-settings-form input{width:100%;min-height:44px;box-sizing:border-box;border:1px solid #6b5933;border-radius:9px;background:#0a1320;color:#fff;padding:10px 12px;font:inherit}\n.sheriff4-settings-form input:focus{outline:2px solid rgba(215,165,44,.28);border-color:#d7a52c}\n.sheriff4-settings-form button{min-height:41px;padding:9px 13px;border:1px solid #94753b;border-radius:9px;background:linear-gradient(135deg,#87651e,#584315);color:#fff4d8;font-size:11px;font-weight:900;cursor:pointer}\n.sheriff4-catalog-list{display:grid;gap:7px;max-height:270px;overflow:auto;padding:2px 3px 2px 0}\n.sheriff4-catalog-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:10px 11px;border:1px solid #51452c;border-radius:9px;background:#101a28;color:#f3ead1;font-size:11px}\n.sheriff4-catalog-row strong{color:#fff3d2;font-size:11px;font-weight:850;overflow-wrap:anywhere}\n.sheriff4-catalog-row small{display:block;color:#a89d81;font-size:9px;margin-top:4px}\n.sheriff4-catalog-row button{border:1px solid rgba(201,74,74,.45);border-radius:7px;background:rgba(173,60,60,.16);color:#ffb0a8;padding:6px 9px;cursor:pointer;flex:0 0 auto}\n.sheriff4-catalog-row button:disabled{opacity:.35;cursor:not-allowed}\n.sheriff4-catalog-empty{padding:17px 12px;border:1px dashed #665638;border-radius:9px;color:#a99e80;text-align:center;font-size:10px;line-height:1.7}\n.sheriff4-settings-status{grid-column:1/-1;min-height:18px;padding:9px 11px;border:1px solid #51452c;border-radius:8px;background:#0e1927;color:#d9c58f;font-size:10px}\n@media(max-width:800px){.sheriff4-settings-grid,.sheriff4-settings-content{grid-template-columns:1fr}.sheriff4-settings-note,.sheriff4-settings-status{grid-column:1}.sheriff4-settings-section{padding:13px}}\n@media(max-width:720px){#page-assignments.redline-sheriff-step4 .sheriff4-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sheriff5-assignment-dialog{max-height:96vh}.sheriff4-settings-backdrop{padding:8px}.sheriff4-settings-dialog{max-height:96vh;border-radius:12px}.sheriff4-settings-head{padding:14px}.sheriff4-settings-content{padding:12px}.sheriff4-settings-grid{grid-template-columns:1fr}.sheriff4-settings-form{grid-template-columns:1fr}}\n";
+document.head.appendChild(style);
+
+
+function ensureModal(){
+ if(modal&&modal.isConnected)return;
+ modal=document.getElementById("sheriffAssignmentExperienceModal");
+ if(!modal){
+  modal=document.createElement("div");
+  modal.id="sheriffAssignmentExperienceModal";
+  modal.className="sheriff5-assignment-modal";
+  modal.hidden=true;
+  modal.setAttribute("aria-hidden","true");
+  modal.innerHTML=
+   '<section class="sheriff5-assignment-dialog" role="dialog" aria-modal="true" aria-labelledby="sheriff4AssignmentTitle">'+
+    '<header class="sheriff5-assignment-head">'+
+     '<div class="sheriff5-assignment-title"><span class="sheriff5-assignment-kicker">SHERIFF • PERSONNEL COMMAND</span><h2 id="sheriff4AssignmentTitle">إدارة تعيين عضو SHERIFF</h2><p>حدد City Rank وBadge / Badge / Call Sign ورتبة الشريف، ثم احفظ التعيين لمزامنته مع Discord.</p></div>'+
+     '<button type="button" class="sheriff5-assignment-close" aria-label="إغلاق نافذة التعيين">✕</button>'+
+    '</header>'+
+    '<div class="sheriff5-person-summary">'+
+     '<div class="sheriff5-person-identity"><img class="sheriff5-person-avatar" id="sheriff4PersonAvatar" alt=""><div class="sheriff5-person-info"><small>PERSONNEL RECORD</small><strong id="sheriff4PersonName">اختر عضوًا من الدليل</strong><span id="sheriff4PersonHandle"></span></div></div>'+
+     '<span class="sheriff5-person-status unassigned" id="sheriff4PersonStatus">غير معيّن</span>'+
+    '</div>'+
+    '<div class="sheriff5-assignment-body" id="sheriff4AssignmentBody"></div>'+
+    '<footer class="sheriff5-assignment-footer" id="sheriff4AssignmentFooter"></footer>'+
+   '</section>';
+  document.body.appendChild(modal);
+ }
+ modalBody=modal.querySelector("#sheriff4AssignmentBody");
+ personName=modal.querySelector("#sheriff4PersonName");
+ personHandle=modal.querySelector("#sheriff4PersonHandle");
+ personAvatar=modal.querySelector("#sheriff4PersonAvatar");
+ personStatus=modal.querySelector("#sheriff4PersonStatus");
+ modal.querySelector(".sheriff5-assignment-close").addEventListener("click",closeModal);
+ modal.addEventListener("click",function(event){if(event.target===modal)closeModal();});
+}
+function findSelectedMember(){
+ var s=readState(),d=s&&s.data,memberId=String(s&&s.selectedId||"");
+ return d&&Array.isArray(d.members)?d.members.find(function(m){return String(m.discord_user_id)===memberId;})||null:null;
+}
+function updatePerson(){
+ var member=findSelectedMember(),assignment=member&&member.departments&&member.departments.sheriff;
+ if(personName)personName.textContent=member?(member.display_name||member.username||member.discord_user_id):"اختر عضوًا من الدليل";
+ if(personHandle)personHandle.textContent=member?(member.username?"@"+member.username+" • "+member.discord_user_id:member.discord_user_id):"";
+ if(personAvatar){
+  if(member&&member.avatar_url){personAvatar.src=member.avatar_url;personAvatar.style.display="block";}
+  else{personAvatar.removeAttribute("src");personAvatar.style.display="none";}
+ }
+ if(personStatus){
+  var assigned=Boolean(assignment&&assignment.status==="assigned");
+  personStatus.textContent=assigned?"مُعيّن في SHERIFF":"غير معيّن";
+  personStatus.classList.toggle("assigned",assigned);
+  personStatus.classList.toggle("unassigned",!assigned);
+ }
+}
+function currentEditorPanel(){
+ var layout=workspace.querySelector(".redline-dept-layout");
+ if(!layout)return null;
+ var field=layout.querySelector("#redlineDeptMember");
+ return field?field.closest(".panel"):null;
+}
+function moveEditorIntoModal(){
+ if(!isSheriff())return;
+ ensureModal();
+ var layout=workspace.querySelector(".redline-dept-layout");
+ var panel=currentEditorPanel();
+ if(layout){
+  var stats=workspace.querySelector(".sheriff4-stats");
+  if(stats&&stats.parentNode!==workspace)workspace.insertBefore(stats,workspace.firstChild);
+  else if(stats&&layout.parentNode===workspace&&stats.nextElementSibling!==layout)workspace.insertBefore(stats,layout);
+  layout.classList.add("sheriff5-editor-placeholder");
+ }
+ if(!panel)return;
+ if(currentPanel&&currentPanel!==panel){var oldFooter=modal.querySelector("#sheriff4AssignmentFooter");if(oldFooter)oldFooter.innerHTML="";if(currentPanel.parentNode)currentPanel.remove();}
+ if(panel.parentNode!==modalBody){
+  modalBody.appendChild(panel);
+  currentPanel=panel;
+ }
+ panel.classList.add("sheriff5-editor-panel");
+ var head=panel.querySelector(".panelhead");
+ if(head)head.style.display="none";
+ var memberField=panel.querySelector("#redlineDeptMember");
+ if(memberField&&memberField.closest(".redline-field"))memberField.closest(".redline-field").style.display="none";
+ var prefix=panel.querySelector("#redlineDeptPrefix");
+ if(prefix&&prefix.closest(".redline-field"))prefix.closest(".redline-field").style.display="none";
+ var roleField=panel.querySelector("#redlineDeptRoleOptions");
+ if(roleField){
+  var roleFieldWrap=roleField.closest(".redline-field");
+  if(roleFieldWrap){
+   roleFieldWrap.classList.add("sheriff5-rank-field");
+   var label=roleFieldWrap.querySelector("label");
+   if(label)label.textContent="رتب SHERIFF المرتبطة بالتعيين";
+  }
+ }
+ var notes=panel.querySelectorAll(".redline-muted");
+ notes.forEach(function(note){if((note.textContent||"").indexOf("التعيين قد يجمع")>=0)note.style.display="none";});
+ var status=panel.querySelector("#redlineDeptStatus");
+ var actions=panel.querySelector(".redline-actions");
+ var footer=modal.querySelector("#sheriff4AssignmentFooter");
+ if(status&&status.parentNode!==footer)footer.appendChild(status);
+ if(actions){
+  var remove=actions.querySelector("#redlineRemoveDept");
+  if(remove)remove.textContent="إنهاء تعيين هذا الشخص من قطاع SHERIFF";
+  var save=actions.querySelector("#redlineSaveDept");
+  if(save)save.textContent="حفظ التعيين ومزامنة Discord";
+  if(actions.parentNode!==footer)footer.appendChild(actions);
+ }
+ updatePerson();
+}
+function openModal(){
+ if(!isSheriff())return;
+ ensureModal();
+ moveEditorIntoModal();
+ updatePerson();
+ modal.hidden=false;
+ modal.setAttribute("aria-hidden","false");
+ document.body.classList.add("sheriff5-assignment-open");
+ var close=modal.querySelector(".sheriff5-assignment-close");if(close)close.focus();
+}
+function closeModal(){
+ if(!modal)return;
+ modal.hidden=true;
+ modal.setAttribute("aria-hidden","true");
+ document.body.classList.remove("sheriff5-assignment-open");
+}
+window.closeSheriffAssignmentExperienceModal=closeModal;
+function clearOldEditor(){
+ closeModal();
+ if(currentPanel&&currentPanel.parentNode)currentPanel.remove();
+ currentPanel=null;
+ if(modalBody)modalBody.innerHTML="";
+ var footer=modal&&modal.querySelector("#sheriff4AssignmentFooter");if(footer)footer.innerHTML="";
+}
+function renderDirectory(){
+ if(!isSheriff())return;
+ var data=getData();if(!data||!Array.isArray(data.members))return;
+ var tbody=workspace.querySelector("#redlineDeptRows");
+ if(!tbody)return;
+ var panel=tbody.closest(".panel");if(!panel)return;
+ var heading=panel.querySelector(".panelhead h3"),sub=panel.querySelector(".panelhead .sub"),count=panel.querySelector(".panelhead .tag");
+ if(heading)heading.textContent="سجل أفراد SHERIFF";
+ if(sub)sub.textContent="جميع أعضاء الدليل، مع حالة انتساب كل عضو لقطاع SHERIFF وإمكانية بدء التعيين أو تعديله.";
+ if(count)count.textContent=data.members.length+" فرد";
+ var search=panel.querySelector("#redlineDeptSearch");
+ if(search&&search.closest(".redline-field"))search.closest(".redline-field").remove();
+ var table=tbody.closest("table"),thead=table&&table.querySelector("thead");
+ if(thead)thead.innerHTML="<tr><th>العضو</th><th>حالة التعيين</th><th>City Rank</th><th>Badge / Call Sign</th><th>الإجراء</th></tr>";
+ var cityRanks=data.cityRanksByDepartment&&Array.isArray(data.cityRanksByDepartment.sheriff)?data.cityRanksByDepartment.sheriff:[];
+ tbody.innerHTML=data.members.map(function(member){
+  var assignment=member.departments&&member.departments.sheriff&&member.departments.sheriff.status==="assigned"?member.departments.sheriff:null;
+  var city=assignment&&assignment.city_rank_key?((cityRanks.find(function(rank){return rank.key===assignment.city_rank_key;})||{}).label||"لا شيء"):"—";
+  var badge=assignment&&assignment.callsign?assignment.callsign:"—";
+  var banned=member.is_banned===true,inactive=member.is_active===false;
+  var state=banned?"محظور":inactive?"موقوف":assignment?"مُعيّن":"غير معيّن";
+  var stateClass=banned||inactive?"inactive":assignment?"assigned":"unassigned";
+  var name=member.display_name||member.username||member.discord_user_id;
+  var avatar=member.avatar_url?'<img src="'+esc(member.avatar_url)+'" alt="" loading="lazy">':"";
+  var action=banned||inactive?'<button type="button" class="sheriff5-action" disabled>الحساب '+(banned?"محظور":"موقوف")+'</button>':'<button type="button" class="sheriff5-action" data-sheriff-edit="'+esc(member.discord_user_id)+'">'+(assignment?"تعديل التعيين":"بدء التعيين")+'</button>';
+  return '<tr><td><div class="sheriff5-member">'+avatar+'<div class="sheriff5-member-info"><strong>'+esc(name)+'</strong><small>'+esc(member.username?"@"+member.username:member.discord_user_id)+'</small></div></div></td><td><span class="sheriff5-state '+stateClass+'">'+state+'</span></td><td>'+esc(city)+'</td><td><span class="sheriff5-badge">'+esc(badge)+'</span></td><td>'+action+'</td></tr>';
+ }).join("")||'<tr><td colspan="5" class="sheriff5-muted">لا يوجد أعضاء في الدليل حاليًا.</td></tr>';
+}
+function ensureStats(){
+ var data=getData()||{},members=Array.isArray(data.members)?data.members:[];
+ var roles=data.rolesByDepartment&&Array.isArray(data.rolesByDepartment.sheriff)?data.rolesByDepartment.sheriff:[];
+ var assigned=members.filter(function(member){var a=member.departments&&member.departments.sheriff;return a&&a.status==="assigned";}).length;
+ var stats=workspace.querySelector(".sheriff4-stats");
+ if(!stats){
+  stats=document.createElement("div");stats.className="sheriff4-stats";
+  stats.innerHTML='<div class="sheriff4-stat"><span>إجمالي أفراد الدليل</span><strong data-sheriff-stat="total">0</strong></div><div class="sheriff4-stat"><span>تعيينات SHERIFF</span><strong data-sheriff-stat="assigned">0</strong></div><div class="sheriff4-stat"><span>بدون تعيين SHERIFF</span><strong data-sheriff-stat="unassigned">0</strong></div><div class="sheriff4-stat"><span>رتب SHERIFF المعروفة</span><strong data-sheriff-stat="roles">0</strong></div>';
+ }
+ var layout=workspace.querySelector(".redline-dept-layout");
+ if(stats.parentNode!==workspace)workspace.insertBefore(stats,workspace.firstChild);
+ else if(layout&&stats.nextElementSibling!==layout)workspace.insertBefore(stats,layout);
+ var set=function(key,value){var node=stats.querySelector('[data-sheriff-stat="'+key+'"]');if(node)node.textContent=String(value);};
+ set("total",members.length);set("assigned",assigned);set("unassigned",Math.max(0,members.length-assigned));set("roles",roles.length);
+}
+function apply(){
+ var sheriff=isSheriff();
+ page.classList.toggle("redline-sheriff-experience-step5",sheriff);
+ if(!sheriff){clearOldEditor();return;}
+ ensureStats();
+ var oldSummary=page.querySelector(".assignment-summary");
+ if(oldSummary)oldSummary.style.setProperty("display","none","important");
+ ["legacyAssignmentMarkup","assignmentModal","assignmentBotNotice","assignmentSyncNotice","redlineDepartmentNotice"].forEach(function(id){
+  var node=page.querySelector("#"+id);if(node)node.style.setProperty("display","none","important");
+ });
+ var tabs=page.querySelector("#redlineDepartmentTabs");
+ if(tabs)tabs.style.setProperty("display","none","important");
+ var layout=workspace.querySelector(".redline-dept-layout");
+ var stats=workspace.querySelector(".sheriff4-stats");
+ if(stats&&layout&&stats.parentNode===workspace&&stats.nextElementSibling!==layout)workspace.insertBefore(stats,layout);
+ if(layout)layout.classList.add("sheriff5-editor-placeholder");
+ moveEditorIntoModal();
+ renderDirectory();
+}
+function schedule(){
+ if(queued)return;
+ queued=true;
+ window.requestAnimationFrame(function(){queued=false;apply();});
+}
+ensureModal();
+document.addEventListener("keydown",function(event){if(event.key==="Escape"&&modal&&!modal.hidden)closeModal();});
+document.addEventListener("click",function(event){
+ var nav=event.target&&event.target.closest?event.target.closest("[data-page]"):null;
+ if(nav&&nav.getAttribute("data-page")!=="assignments")closeModal();
+ var back=event.target&&event.target.closest?event.target.closest(".rah-back-button"):null;
+ if(back)closeModal();
+});
+var originalEdit=window.redlineEditMember;
+if(typeof originalEdit==="function"&&!originalEdit.__sheriffExperienceWrapped){
+ var wrappedEdit=function(id){
+  var sheriff=isSheriff();
+  var result=originalEdit.apply(this,arguments);
+  if(sheriff){
+   window.requestAnimationFrame(function(){
+    window.requestAnimationFrame(function(){moveEditorIntoModal();renderDirectory();openModal();});
+   });
+  }
+  return result;
+ };
+ wrappedEdit.__sheriffExperienceWrapped=true;
+ window.redlineEditMember=wrappedEdit;
+}
+function selectedRoleIds(){return Array.prototype.map.call(document.querySelectorAll("#redlineDeptRoleOptions input:checked"),function(input){return String(input.value);}).sort();}
+function memberBySelectedId(id){
+ var d=getData();return d&&Array.isArray(d.members)?d.members.find(function(m){return String(m.discord_user_id)===String(id);})||null:null;
+}
+var observer=new MutationObserver(schedule);
+observer.observe(workspace,{childList:true});
+schedule();
+})();
+</script>`;
+
 const SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH = String.raw`<script id="redlineSwatAssignmentExperienceRuntime">
 (function(){
 "use strict";
@@ -1265,7 +1518,7 @@ if(!modal){
  modal.className="sheriff4-settings-backdrop";
  modal.hidden=true;
  modal.setAttribute("aria-hidden","true");
- modal.innerHTML='<section class="sheriff4-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="sheriff4SettingsTitle"><header class="sheriff4-settings-head"><div><span class="sheriff4-settings-kicker">SHERIFF • DEPARTMENT SETTINGS</span><h2 id="sheriff4SettingsTitle">إعدادات قطاع SHERIFF</h2><p>كتالوج الشريف فقط. لا توجد بادئة تلقائية ولا أكواد Alpha.</p></div><button type="button" class="sheriff4-settings-close" aria-label="إغلاق الإعدادات">✕</button></header><div class="sheriff4-settings-content" id="sheriff4SettingsDynamic"></div></section>';
+ modal.innerHTML='<section class="sheriff4-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="sheriff4SettingsTitle"><header class="sheriff4-settings-head"><div><span class="sheriff4-settings-kicker">SHERIFF • DEPARTMENT SETTINGS</span><h2 id="sheriff4SettingsTitle">إعدادات قطاع SHERIFF</h2><p>كتالوج الشريف فقط. يعتمد القطاع على Badge / Call Sign اليدوي دون ترقيم تلقائي.</p></div><button type="button" class="sheriff4-settings-close" aria-label="إغلاق الإعدادات">✕</button></header><div class="sheriff4-settings-content" id="sheriff4SettingsDynamic"></div></section>';
  document.body.appendChild(modal);
 }
 var modalContent=modal.querySelector("#sheriff4SettingsDynamic");
@@ -1305,7 +1558,7 @@ function renderSettingsPanel(){
   }).length;
  };
  modalContent.innerHTML=
- '<div class="sheriff4-settings-note"><strong>إعدادات الشريف مستقلة</strong><span>أضف Badge / Call Sign يدويًا بالاسم الذي تختاره، وأضف أو احذف City Rank. الشريف لا يستخدم Alpha ولا الترقيم التلقائي، ولا توجد أي إعدادات خاصة بـ S.W.A.T داخل هذه النافذة.</span></div>'+
+ '<div class="sheriff4-settings-note"><strong>إعدادات الشريف مستقلة</strong><span>أضف Badge / Call Sign يدويًا بالاسم الذي تختاره، وأضف أو احذف City Rank. الشريف لا يستخدم Alpha ولا الترقيم التلقائي، وإعدادات هذا القطاع مستقلة عن بقية الأقسام.</span></div>'+
  '<div class="sheriff4-settings-grid">'+
   '<section class="sheriff4-settings-section"><div><h3>Badge / Call Sign Catalog</h3><p>قائمة أكواد الشريف فقط. الكود المستخدم في تعيين حالي لا يمكن حذفه.</p></div>'+
    '<div class="sheriff4-settings-form"><div><label for="sheriff4ManualBadgeInput">Badge / Call Sign جديد</label><input id="sheriff4ManualBadgeInput" maxlength="40" autocomplete="off" placeholder="مثال: C-1 أو Charlie 01"></div><button type="button" data-sheriff-add-badge>＋ إضافة</button></div>'+
@@ -1411,7 +1664,7 @@ function renderStats(){
  var stats=workspace.querySelector(".sheriff4-stats");
  if(!stats){
   stats=document.createElement("div");stats.className="sheriff4-stats";
-  stats.innerHTML='<div class="sheriff4-stat"><span>إجمالي أفراد الدليل</span><strong data-sheriff-stat="total">0</strong></div><div class="sheriff4-stat"><span>تعيينات SHERIFF</span><strong data-sheriff-stat="assigned">0</strong></div><div class="sheriff4-stat"><span>بدون تعيين SHERIFF</span><strong data-sheriff-stat="unassigned">0</strong></div><div class="sheriff4-stat"><span>رولات SHERIFF المكتشفة</span><strong data-sheriff-stat="roles">0</strong></div>';
+  stats.innerHTML='<div class="sheriff4-stat"><span>إجمالي أفراد الدليل</span><strong data-sheriff-stat="total">0</strong></div><div class="sheriff4-stat"><span>تعيينات SHERIFF</span><strong data-sheriff-stat="assigned">0</strong></div><div class="sheriff4-stat"><span>بدون تعيين SHERIFF</span><strong data-sheriff-stat="unassigned">0</strong></div><div class="sheriff4-stat"><span>رتب SHERIFF المعروفة</span><strong data-sheriff-stat="roles">0</strong></div>';
   var layout=workspace.querySelector(".redline-dept-layout");if(layout)layout.insertAdjacentElement("afterend",stats);
  }
  var put=function(key,value){var node=stats.querySelector('[data-sheriff-stat="'+key+'"]');if(node)node.textContent=String(value);};
@@ -1425,7 +1678,7 @@ function renderMembers(){
  var panel=tbody.closest(".panel");if(!panel)return;
  var h=panel.querySelector(".panelhead h3"),sub=panel.querySelector(".panelhead .sub"),count=panel.querySelector(".panelhead .tag");
  if(h)h.textContent="دليل أفراد SHERIFF";
- if(sub)sub.textContent="يعرض هذا الدليل تعيينات الشريف فقط. رتب S.W.A.T وأكواد Alpha لا تظهر هنا.";
+ if(sub)sub.textContent="يعرض هذا السجل جميع أفراد الدليل وحالة تعيين كل عضو في قطاع SHERIFF.";
  if(count)count.textContent=data.members.length+" فرد";
  var search=panel.querySelector("#redlineDeptSearch");
  if(search){search.placeholder="ابحث بالاسم أو Discord ID أو Badge / Call Sign...";search.removeAttribute("oninput");search.oninput=renderMembers;}
@@ -1652,6 +1905,11 @@ async function fetchUpdatedIndex(request,env,ctx) {
   const swatAssignmentSuccessNew='state.selectedId=id;renderWorkspace();renderCardMemberList();redrawCard();\n  if(dept==="swat"&&typeof window.closeSwatAssignmentExperienceModal==="function")window.closeSwatAssignmentExperienceModal();\n  if(typeof loadAuditLog==="function")loadAuditLog();';
   if(html.includes(swatAssignmentSuccessOld))html=html.replace(swatAssignmentSuccessOld,swatAssignmentSuccessNew);
   else if(!html.includes('window.closeSwatAssignmentExperienceModal();'))console.warn("S.W.A.T modal success-close hook was not found in the embedded save handler.");
+  const sheriffAssignmentSuccessOld='state.selectedId=id;renderWorkspace();renderCardMemberList();redrawCard();\n  if(dept==="swat"&&typeof window.closeSwatAssignmentExperienceModal==="function")window.closeSwatAssignmentExperienceModal();\n  if(typeof loadAuditLog==="function")loadAuditLog();';
+  const sheriffAssignmentSuccessNew='state.selectedId=id;renderWorkspace();renderCardMemberList();redrawCard();\n  if(dept==="swat"&&typeof window.closeSwatAssignmentExperienceModal==="function")window.closeSwatAssignmentExperienceModal();\n  if(dept==="sheriff"&&typeof window.closeSheriffAssignmentExperienceModal==="function")window.closeSheriffAssignmentExperienceModal();\n  if(typeof loadAuditLog==="function")loadAuditLog();';
+  if(html.includes(sheriffAssignmentSuccessOld))html=html.replace(sheriffAssignmentSuccessOld,sheriffAssignmentSuccessNew);
+  else if(!html.includes('window.closeSheriffAssignmentExperienceModal();'))console.warn("SHERIFF assignment modal success-close hook was not found in the embedded portal source.");
+
   const startMarker='<section class="page" id="page-assignments">';
   const endMarker='<section class="page" id="page-warnings">';
   const start=html.indexOf(startMarker),end=html.indexOf(endMarker,start);
@@ -1665,7 +1923,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   html=html.slice(0,start)+ASSIGNMENT_PAGE+html.slice(end);
   const bodyEnd=html.toLowerCase().lastIndexOf("</body>");
   if(bodyEnd<0)return new Response(html,{status:response.status,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
-  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+FBI_DEPARTMENT_RUNTIME_PATCH+"\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
+  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+FBI_DEPARTMENT_RUNTIME_PATCH+"\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
   // Keep the original portal assignment controller from the ASSETS page. Do not override its handlers.
   const headers=new Headers(response.headers);
   headers.delete("content-length");
