@@ -567,6 +567,133 @@ schedule();
 })();
 </script>`;
 
+const FBI_DEPARTMENT_RUNTIME_PATCH = String.raw`<script id="redlineFbiDepartmentRuntime">
+(function(){
+"use strict";
+var page=document.getElementById("page-assignments");
+if(!page||page.dataset.redlineFbiStep5Ready==="1")return;
+page.dataset.redlineFbiStep5Ready="1";
+var workspace=page.querySelector("#redlineDepartmentWorkspace"),header=page.querySelector(".sectionhead");
+if(!workspace)return;
+var title=header&&header.querySelector("h2"),subtitle=header&&header.querySelector(".sub");
+var originalTitle=title?title.textContent:"التعيينات والنداءات",originalSubtitle=subtitle?subtitle.textContent:"";
+var current="swat",queued=false;
+function app(){try{if(typeof state!=="undefined"&&state)return state;}catch(e){}return window.redlineDepartmentState||null;}
+function data(){var s=app();return s&&s.data||null;}
+function active(){var s=app();return String(s&&s.department||current)==="fbi";}
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function listRanks(d){return d&&d.cityRanksByDepartment&&Array.isArray(d.cityRanksByDepartment.fbi)?d.cityRanksByDepartment.fbi:[];}
+function listCalls(d){return d&&d.callsignsByDepartment&&Array.isArray(d.callsignsByDepartment.fbi)?d.callsignsByDepartment.fbi:[];}
+function listRoles(d){return d&&d.rolesByDepartment&&Array.isArray(d.rolesByDepartment.fbi)?d.rolesByDepartment.fbi:[];}
+function assignment(m){var a=m&&m.departments&&m.departments.fbi;return a&&a.status==="assigned"?a:null;}
+var css=document.createElement("style");
+css.id="redlineFbiStep5Css";
+css.textContent=[
+"#page-assignments.redline-fbi-step5 .redline-dept-layout{grid-template-columns:minmax(0,1fr)!important}",
+"#page-assignments.redline-fbi-step5 .redline-dept-layout>.panel:nth-child(2){display:none!important}",
+"#page-assignments.redline-fbi-step5 .assignment-summary,#page-assignments.redline-fbi-step5 #unitCardOrderPanel,#page-assignments.redline-fbi-step5 #legacyAssignmentMarkup,#page-assignments.redline-fbi-step5 #assignmentBotNotice,#page-assignments.redline-fbi-step5 #assignmentSyncNotice,#page-assignments.redline-fbi-step5 #openRedlineCardManagerButton,#page-assignments.redline-fbi-step5 #swatDepartmentSettingsButton,#page-assignments.redline-fbi-step5 .sheriff4-settings-trigger,#page-assignments.redline-fbi-step5 #assignmentRoleCards,#page-assignments.redline-fbi-step5 #redlineDepartmentTabs{display:none!important}",
+"#page-assignments.redline-fbi-step5 .redline-dept-layout>.panel{width:100%;min-width:0}",
+"#page-assignments.redline-fbi-step5 .redline-control{border-color:#395778;background:#101a28;color:#f4f7fc}",
+"#page-assignments #redlineFbiStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}",
+"#page-assignments .fbi5-stat{padding:13px 15px;border:1px solid #304966;border-radius:11px;background:linear-gradient(145deg,#172b43,#101722);display:grid;gap:6px}",
+"#page-assignments .fbi5-stat span{font-size:11px;color:#a9c5e5}#page-assignments .fbi5-stat strong{font-size:23px;color:#eff6ff}",
+"#page-assignments .fbi5-member{display:flex;align-items:center;gap:9px;min-width:170px}#page-assignments .fbi5-member img{width:34px;height:34px;object-fit:cover;border-radius:50%;border:1px solid #43678d}#page-assignments .fbi5-member span{display:grid;gap:3px}#page-assignments .fbi5-member small{font-size:10px;color:#91a9c7;direction:ltr}",
+"#page-assignments .fbi5-state{display:inline-block;padding:5px 8px;border-radius:20px;font-size:10px;background:#1b3049;color:#c9e0fb}#page-assignments .fbi5-state.assigned{background:#123528;color:#a6e5c1}#page-assignments .fbi5-state.inactive{background:#411d22;color:#ffb2b2}",
+"#page-assignments .fbi5-action{border:1px solid #426b97;background:#1c3959;color:#edf6ff;border-radius:7px;padding:7px 10px;font-weight:800;cursor:pointer}",
+".fbi5-modal{position:fixed;inset:0;z-index:13020;background:#020711dc;display:flex;align-items:center;justify-content:center;padding:14px}.fbi5-modal[hidden]{display:none!important}.fbi5-dialog{width:min(920px,100%);max-height:94vh;overflow:auto;border:1px solid #3c6088;border-radius:14px;background:#101a28;color:#edf4fd;box-shadow:0 22px 70px #000c}.fbi5-head{display:flex;justify-content:space-between;align-items:center;padding:17px 20px;border-bottom:1px solid #304760;background:#172a40}.fbi5-head h3{margin:5px 0;font-size:19px}.fbi5-head p{margin:0;color:#9fb7d3;font-size:11px}.fbi5-close{width:36px;height:36px;border:1px solid #426184;border-radius:8px;background:#142033;color:#fff;font-size:17px;cursor:pointer}.fbi5-content{padding:16px;display:grid;gap:13px}.fbi5-note{padding:11px 13px;border:1px solid #35577d;border-radius:9px;background:#14243a;color:#aecaeb;font-size:11px;line-height:1.7}.fbi5-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fbi5-section{padding:13px;border:1px solid #304760;border-radius:10px;background:#121e2d;display:grid;gap:10px;min-width:0}.fbi5-section h4{margin:0;color:#c9e2ff;font-size:13px}.fbi5-section p{margin:0;color:#91a9c7;font-size:10px;line-height:1.7}.fbi5-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:end}.fbi5-form label{display:block;margin-bottom:5px;font-size:10px;color:#bdd0e6}.fbi5-form input{width:100%;min-height:39px;padding:8px 10px;border:1px solid #3a5573;border-radius:7px;background:#0b1420;color:#fff;box-sizing:border-box}.fbi5-form button,.fbi5-row button{min-height:39px;padding:7px 10px;border:1px solid #426f9f;border-radius:7px;background:#1b3b5d;color:#edf6ff;font-weight:800;cursor:pointer}.fbi5-form button:disabled,.fbi5-row button:disabled{opacity:.4;cursor:not-allowed}.fbi5-list{display:grid;gap:6px;max-height:210px;overflow:auto}.fbi5-row{display:flex;justify-content:space-between;align-items:center;gap:9px;padding:8px 9px;border:1px solid #2b4058;border-radius:7px;background:#101a27;font-size:11px}.fbi5-row small{display:block;color:#91a9c7;font-size:9px;margin-top:3px}.fbi5-row button{min-height:30px;padding:5px 8px;background:#2b2025;border-color:#74404a;color:#ffc2c2}.fbi5-empty{padding:11px;border:1px dashed #3a5878;border-radius:8px;text-align:center;color:#91a9c7;font-size:10px}.fbi5-status{min-height:16px;color:#bdd5f2;font-size:11px}",
+"@media(max-width:720px){#page-assignments #redlineFbiStats{grid-template-columns:repeat(2,minmax(0,1fr))}.fbi5-grid{grid-template-columns:1fr}.fbi5-form{grid-template-columns:1fr}.fbi5-head{padding:12px}.fbi5-content{padding:10px}}"
+].join("\n");
+document.head.appendChild(css);
+var stats=page.querySelector("#redlineFbiStats");
+if(!stats){stats=document.createElement("div");stats.id="redlineFbiStats";stats.innerHTML='<div class="fbi5-stat"><span>إجمالي أفراد الدليل</span><strong data-fbi-stat="total">0</strong></div><div class="fbi5-stat"><span>تعيينات FBI</span><strong data-fbi-stat="assigned">0</strong></div><div class="fbi5-stat"><span>رتب Discord</span><strong data-fbi-stat="roles">0</strong></div><div class="fbi5-stat"><span>أكواد متاحة</span><strong data-fbi-stat="calls">0</strong></div>';if(header&&header.parentNode)header.parentNode.insertBefore(stats,header.nextSibling);}
+var modal=document.getElementById("fbiDepartmentSettingsModal");
+if(!modal){modal=document.createElement("div");modal.id="fbiDepartmentSettingsModal";modal.className="fbi5-modal";modal.hidden=true;modal.setAttribute("aria-hidden","true");modal.innerHTML='<section class="fbi5-dialog" role="dialog" aria-modal="true"><header class="fbi5-head"><div><span style="color:#8db9ed;font-size:10px;font-weight:900">FBI • DEPARTMENT SETTINGS</span><h3>إعدادات قطاع FBI</h3><p>إعدادات مستقلة عن S.W.A.T وSHERIFF</p></div><button type="button" class="fbi5-close" aria-label="إغلاق">✕</button></header><div class="fbi5-content" id="fbi5SettingsContent"></div></section>';document.body.appendChild(modal);}
+var content=modal.querySelector("#fbi5SettingsContent"),settingsButton=page.querySelector("#fbiDepartmentSettingsButton");
+if(!settingsButton){settingsButton=document.createElement("button");settingsButton.id="fbiDepartmentSettingsButton";settingsButton.type="button";settingsButton.className="btn";settingsButton.textContent="⚙ إعدادات FBI";settingsButton.style.cssText="display:none;border:1px solid #426b97;background:#172d46;color:#fff";var actions=header&&header.lastElementChild;if(actions)actions.insertBefore(settingsButton,actions.firstChild);}
+settingsButton.hidden=true;
+function closeModal(){modal.hidden=true;modal.setAttribute("aria-hidden","true");document.body.style.overflow="";}
+function status(message,error){var node=content&&content.querySelector("#fbi5Status");if(node){node.textContent=String(message||"");node.style.color=error?"#ffabab":"#bdd5f2";}}
+function assignedForRank(d,key){return (d&&d.members||[]).filter(function(m){var a=assignment(m);return a&&String(a.city_rank_key||"")===String(key);}).length;}
+function renderSettings(){
+ var d=data();if(!d||!content)return;
+ var rr=listRanks(d),cc=listCalls(d),rolesList=listRoles(d);
+ var prefix=d.prefixes&&d.prefixes.fbi?String(d.prefixes.fbi.prefix||"FBI"):"FBI";
+ var next=Number(d.prefixes&&d.prefixes.fbi&&d.prefixes.fbi.next_number||1);
+ content.innerHTML=
+ '<div class="fbi5-note"><b>رتب Discord تُضاف يدويًا.</b> بعد إضافتها في السيرفر ستظهر تلقائيًا هنا إذا احتوى اسم الرتبة على FBI. لا ينشئ الموقع رتب Discord ولا يخترع أسماء رتب.</div>'+
+ '<div class="fbi5-grid">'+
+ '<section class="fbi5-section"><h4>City Rank Catalog</h4><p>أضف City Rank المعتمدة لهذا القطاع فقط.</p><div class="fbi5-form"><div><label for="fbi5RankInput">City Rank جديد</label><input id="fbi5RankInput" maxlength="80" placeholder="اكتب اسم الرتبة"></div><button type="button" data-fbi-add-rank>＋ إضافة</button></div><div class="fbi5-list">'+(rr.length?rr.map(function(r){var used=assignedForRank(d,r.key);return '<div class="fbi5-row"><div><b>'+esc(r.label)+'</b><small>'+(used?used+" تعيين يستخدم الرتبة":"غير مستخدمة")+'</small></div><button type="button" data-fbi-del-rank="'+esc(r.key)+'">حذف</button></div>';}).join(""):'<div class="fbi5-empty">لم تتم إضافة أي City Rank بعد.</div>')+'</div></section>'+
+ '<section class="fbi5-section"><h4>Call Sign</h4><p>بادئة وأكواد FBI مستقلة. الأكواد تُنشأ بالتسلسل ويمكن حذف غير المستخدم منها.</p><div class="fbi5-form"><div><label for="fbi5Prefix">Prefix</label><input id="fbi5Prefix" maxlength="20" value="'+esc(prefix)+'"></div><button type="button" data-fbi-save-prefix>حفظ البادئة</button></div><div class="fbi5-note">الكود التالي: <b>'+esc(prefix+String(next))+'</b></div><button type="button" data-fbi-add-call>＋ إنشاء كود النداء التالي</button><div class="fbi5-list">'+(cc.length?cc.map(function(c){return '<div class="fbi5-row"><div><b>'+esc(c.callsign)+'</b><small>'+(c.used_by?"محجوز لعضو":"متاح")+'</small></div><button type="button" data-fbi-del-call="'+esc(c.callsign)+'" '+(c.used_by?"disabled":"")+'>حذف</button></div>';}).join(""):'<div class="fbi5-empty">لا توجد أكواد نداء بعد.</div>')+'</div></section>'+
+ '<section class="fbi5-section" style="grid-column:1/-1"><h4>Discord Roles المكتشفة</h4><p>قائمة الرتب الفعلية التي أضفتها يدويًا في Discord. اختيار رتبة العضو يتم من نموذج التعيين.</p><div class="fbi5-list">'+(rolesList.length?rolesList.map(function(r){return '<div class="fbi5-row"><div><b>'+esc(r.name)+'</b><small>'+(r.assignable?"متاحة للتعيين":"غير متاحة: "+esc(r.unavailable_reason||"صلاحية أو ترتيب"))+'</small></div><span>'+(r.assignable?"✓":"—")+'</span></div>';}).join(""):'<div class="fbi5-empty">لا توجد رتب FBI مكتشفة حاليًا. أضف الرتب في Discord ثم حدّث البيانات.</div>')+'</div></section>'+
+ '</div><div id="fbi5Status" class="fbi5-status" aria-live="polite"></div>';
+}
+async function post(payload){var response=await fetch("/api/admin/members",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});var result=await response.json().catch(function(){return {};});if(!response.ok||result.ok===false)throw new Error(result.error||"تعذّر تنفيذ العملية.");return result;}
+async function reload(){if(typeof window.loadDepartmentData==="function")await window.loadDepartmentData();renderSettings();schedule();}
+function renderStats(d){
+ var members=d&&d.members||[],cc=listCalls(d),rr=listRoles(d);
+ var values={total:members.length,assigned:members.filter(function(m){return Boolean(assignment(m));}).length,roles:rr.length,calls:cc.filter(function(c){return !c.used_by;}).length};
+ Object.keys(values).forEach(function(k){var n=stats&&stats.querySelector('[data-fbi-stat="'+k+'"]');if(n)n.textContent=String(values[k]);});
+}
+function renderMembers(){
+ var d=data(),tbody=workspace.querySelector("#redlineDeptRows");if(!d||!tbody)return;
+ var panel=tbody.closest(".panel"),heading=panel&&panel.querySelector(".panelhead h3"),sub=panel&&panel.querySelector(".panelhead .sub"),tag=panel&&panel.querySelector(".panelhead .tag");
+ if(heading)heading.textContent="دليل أفراد FBI";
+ if(sub)sub.textContent="جميع أفراد الدليل، مع حالة تعيين FBI فقط.";
+ if(tag)tag.textContent=(d.members||[]).length+" فرد";
+ var search=workspace.querySelector("#redlineDeptSearch");
+ if(search){search.placeholder="بحث بالاسم أو Discord ID أو City Rank أو Call Sign";search.removeAttribute("oninput");search.oninput=renderMembers;}
+ var table=tbody.closest("table"),thead=table&&table.querySelector("thead");
+ if(thead)thead.innerHTML="<tr><th>العضو</th><th>حالة التعيين</th><th>City Rank</th><th>Call Sign</th><th>رتب Discord</th><th>الإجراء</th></tr>";
+ var q=String(search&&search.value||"").toLowerCase().trim(),rr=listRanks(d);
+ var rows=(d.members||[]).filter(function(m){var a=assignment(m),rn=a&&a.rank_role_names?a.rank_role_names.join(" "):"",city=a&&a.city_rank_key?((rr.find(function(r){return r.key===a.city_rank_key;})||{}).label||""):"",cs=a&&a.callsign||"";return !q||[m.display_name,m.username,m.discord_user_id,rn,city,cs].join(" ").toLowerCase().includes(q);});
+ tbody.innerHTML=rows.map(function(m){
+  var a=assignment(m),city=a&&a.city_rank_key?((rr.find(function(r){return r.key===a.city_rank_key;})||{}).label||"لا شيء"):"لا شيء";
+  var cs=a&&a.callsign||"لا شيء",rn=a&&a.rank_role_names&&a.rank_role_names.length?a.rank_role_names.join("، "):"لا يوجد تعيين";
+  var banned=m.is_banned===true,inactive=m.is_active===false,status=banned?"محظور":inactive?"موقوف":a?"مُعيّن":"غير معيّن";
+  var kind=banned||inactive?"inactive":a?"assigned":"";
+  var name=m.display_name||m.username||m.discord_user_id,avatar=m.avatar_url?'<img src="'+esc(m.avatar_url)+'" alt="" loading="lazy">':"";
+  var action=banned||inactive?'<button class="fbi5-action" disabled>الحساب '+(banned?"محظور":"موقوف")+'</button>':'<button class="fbi5-action" data-fbi-edit="'+esc(m.discord_user_id)+'">'+(a?"تعديل التعيين":"بدء التعيين")+'</button>';
+  return '<tr><td><div class="fbi5-member">'+avatar+'<span><b>'+esc(name)+'</b><small>'+esc(m.username?"@"+m.username:m.discord_user_id)+'</small></span></div></td><td><span class="fbi5-state '+kind+'">'+status+'</span></td><td>'+esc(city)+'</td><td><span class="fbi5-state">'+esc(cs)+'</span></td><td>'+esc(rn)+'</td><td>'+action+'</td></tr>';
+ }).join("")||'<tr><td colspan="6" class="redline-muted">لا توجد نتائج مطابقة.</td></tr>';
+ if(!tbody.dataset.fbiBound){tbody.addEventListener("click",function(e){var b=e.target&&e.target.closest?e.target.closest("[data-fbi-edit]"):null;if(!b)return;if(typeof window.redlineEditMember==="function"){window.redlineEditMember(b.getAttribute("data-fbi-edit"));window.setTimeout(function(){var f=workspace.querySelector(".redline-dept-layout");if(f)f.scrollIntoView({behavior:"smooth",block:"start"});},80);}});tbody.dataset.fbiBound="1";}
+ renderStats(d);
+}
+function apply(){
+ var s=app(),dept=String(s&&s.department||current||"swat"),fbi=dept==="fbi";
+ page.classList.toggle("redline-fbi-step5",fbi);settingsButton.hidden=!fbi;
+ if(!fbi){closeModal();if(stats)stats.style.display="none";if(dept==="swat"){if(title)title.textContent=originalTitle;if(subtitle)subtitle.textContent=originalSubtitle;}return;}
+ if(stats)stats.style.display="grid";
+ if(title)title.textContent="تعيينات FBI";
+ if(subtitle)subtitle.textContent="إدارة أعضاء FBI وCity Rank وCall Sign وربط رتب Discord المضافة يدويًا.";
+ renderMembers();if(!modal.hidden)renderSettings();
+}
+function schedule(){if(queued)return;queued=true;window.requestAnimationFrame(function(){queued=false;apply();});}
+settingsButton.addEventListener("click",function(){if(!active())return;renderSettings();modal.hidden=false;modal.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";});
+modal.querySelector(".fbi5-close").addEventListener("click",closeModal);
+modal.addEventListener("click",function(e){if(e.target===modal)closeModal();});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!modal.hidden)closeModal();});
+content.addEventListener("click",async function(e){
+ var addRank=e.target.closest&&e.target.closest("[data-fbi-add-rank]"),delRank=e.target.closest&&e.target.closest("[data-fbi-del-rank]");
+ var savePrefix=e.target.closest&&e.target.closest("[data-fbi-save-prefix]"),addCall=e.target.closest&&e.target.closest("[data-fbi-add-call]");
+ var delCall=e.target.closest&&e.target.closest("[data-fbi-del-call]");
+ try{
+  if(addRank){var input=content.querySelector("#fbi5RankInput"),label=String(input&&input.value||"").trim();if(!label){status("اكتب اسم City Rank أولًا.",true);return;}addRank.disabled=true;status("جارٍ إضافة City Rank...");await post({action:"add_department_city_rank",department:"fbi",label:label});await reload();status("تمت إضافة City Rank: "+label);return;}
+  if(delRank){var key=delRank.getAttribute("data-fbi-del-rank");if(!window.confirm("حذف City Rank من FBI وإفراغه من التعيينات المرتبطة؟"))return;delRank.disabled=true;status("جارٍ حذف City Rank...");await post({action:"delete_department_city_rank",department:"fbi",rank_key:key});await reload();status("تم حذف City Rank.");return;}
+  if(savePrefix){var prefix=String(content.querySelector("#fbi5Prefix").value||"").trim();if(!prefix){status("اكتب Prefix أولًا.",true);return;}savePrefix.disabled=true;status("جارٍ حفظ Prefix...");await post({action:"set_department_call_prefix",department:"fbi",prefix:prefix});await reload();status("تم حفظ Prefix الخاص بـ FBI.");return;}
+  if(addCall){var prefix2=String(content.querySelector("#fbi5Prefix").value||"").trim();if(!prefix2){status("اكتب Prefix أولًا.",true);return;}addCall.disabled=true;status("جارٍ إنشاء كود النداء...");await post({action:"set_department_call_prefix",department:"fbi",prefix:prefix2});var created=await post({action:"add_department_callsign",department:"fbi",prefix:prefix2});await reload();status("تم إنشاء "+String(created.callsign||"كود النداء")+".");return;}
+  if(delCall){var code=delCall.getAttribute("data-fbi-del-call");if(!window.confirm("حذف كود النداء "+code+" من FBI؟"))return;delCall.disabled=true;status("جارٍ حذف كود النداء...");await post({action:"delete_department_callsign",department:"fbi",callsign:code});await reload();status("تم حذف "+code+".");return;}
+ }catch(err){status(err&&err.message||"تعذّر تنفيذ العملية.",true);}
+ finally{[addRank,delRank,savePrefix,addCall,delCall].forEach(function(b){if(b&&b.isConnected)b.disabled=false;});}
+});
+var oldChoose=window.redlineChooseDepartment;
+if(typeof oldChoose==="function"&&!oldChoose.__fbi5Wrapped){var choose=function(dept){current=String(dept||"");var result=oldChoose.apply(this,arguments);schedule();return result;};choose.__fbi5Wrapped=true;window.redlineChooseDepartment=choose;}
+var oldLoad=window.loadDepartmentData;
+if(typeof oldLoad==="function"&&!oldLoad.__fbi5Wrapped){var load=async function(){try{return await oldLoad.apply(this,arguments);}finally{schedule();}};load.__fbi5Wrapped=true;window.loadDepartmentData=load;}
+var oldFilter=window.redlineFilterDepartmentRows;
+if(typeof oldFilter==="function"&&!oldFilter.__fbi5Wrapped){var filter=function(){if(active())return renderMembers();return oldFilter.apply(this,arguments);};filter.__fbi5Wrapped=true;window.redlineFilterDepartmentRows=filter;}
+var observer=new MutationObserver(schedule);observer.observe(workspace,{childList:true});schedule();
+})();
+</script>`;
 const SHERIFF_DEPARTMENT_RUNTIME_PATCH = String.raw`<script id="redlineSheriffDepartmentRuntime">
 (function(){
 "use strict";
@@ -1012,11 +1139,11 @@ async function fetchUpdatedIndex(request,env,ctx) {
   // Keep Sheriff role selection optional in the served HTML without rebuilding
   // or replacing that preserved legacy asset bundle.
   const sheriffRoleValidationOld='if(action==="save_department_assignment"&&!rankRoleIds.length){deptStatus("اختر رتبة Discord واحدة على الأقل.","error");return;}';
-  const sheriffRoleValidationNew='if(action==="save_department_assignment"&&dept!=="sheriff"&&!rankRoleIds.length){deptStatus("اختر رتبة Discord واحدة على الأقل.","error");return;}';
+  const sheriffRoleValidationNew='if(action==="save_department_assignment"&&dept!=="sheriff"&&dept!=="fbi"&&!rankRoleIds.length){deptStatus("اختر رتبة Discord واحدة على الأقل.","error");return;}';
   const sheriffSavingStatusOld='deptStatus("جارٍ حفظ التعيين ومزامنة Discord...");';
-  const sheriffSavingStatusNew='deptStatus(dept==="sheriff"&&!rankRoleIds.length?"جارٍ حفظ تعيين الشريف دون تغيير رتب Discord...":"جارٍ حفظ التعيين ومزامنة Discord...");';
+  const sheriffSavingStatusNew='deptStatus((dept==="sheriff"||dept==="fbi")&&!rankRoleIds.length?"جارٍ حفظ التعيين دون تغيير رتب Discord...":"جارٍ حفظ التعيين ومزامنة Discord...");';
   const sheriffSuccessStatusOld='deptStatus(action==="remove_department_assignment"?"تم إنهاء تعيين القطاع المحدد فقط.":"تم حفظ التعيين ومزامنة رتب Discord.","success");';
-  const sheriffSuccessStatusNew='deptStatus(action==="remove_department_assignment"?"تم إنهاء تعيين القطاع المحدد فقط.":dept==="sheriff"&&!rankRoleIds.length?"تم حفظ تعيين الشريف دون تغيير رتب Discord.":"تم حفظ التعيين ومزامنة رتب Discord.","success");';
+  const sheriffSuccessStatusNew='deptStatus(action==="remove_department_assignment"?"تم إنهاء تعيين القطاع المحدد فقط.":(dept==="sheriff"||dept==="fbi")&&!rankRoleIds.length?"تم حفظ تعيين "+(dept==="fbi"?"FBI":"الشريف")+" دون تغيير رتب Discord.":"تم حفظ التعيين ومزامنة رتب Discord.","success");';
   if(html.includes(sheriffRoleValidationOld))html=html.replace(sheriffRoleValidationOld,sheriffRoleValidationNew);
   else if(!html.includes(sheriffRoleValidationNew))console.warn("Sheriff optional Discord-role validation was not found in the embedded portal HTML.");
   if(html.includes(sheriffSavingStatusOld))html=html.replace(sheriffSavingStatusOld,sheriffSavingStatusNew);
@@ -1091,7 +1218,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   html=html.slice(0,start)+ASSIGNMENT_PAGE+html.slice(end);
   const bodyEnd=html.toLowerCase().lastIndexOf("</body>");
   if(bodyEnd<0)return new Response(html,{status:response.status,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
-  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
+  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+FBI_DEPARTMENT_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
   // Keep the original portal assignment controller from the ASSETS page. Do not override its handlers.
   const headers=new Headers(response.headers);
   headers.delete("content-length");
