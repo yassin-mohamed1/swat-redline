@@ -8144,6 +8144,8 @@ async function cardImageData(){
 }
 async function redlinePublishOneCard(){
  const id=$("redlineCardMember")?.value||state.selectedId;if(!id){status("اختر عضوًا أولًا.","error");return;}
+ const selectedMember=memberById(id);
+ if(!["swat","sheriff","fbi"].some(dept=>getAssignment(selectedMember,dept))){status("لا يمكن نشر بطاقة عضو بدون تعيين في SWAT أو Sheriff أو FBI.","error");return;}
  if(!state.templateImage&&!state.templateUrl){status("ارفع قالب البطاقة الثلاثية أولًا.","error");return;}
  try{
   status("جارٍ تجهيز البطاقة وإرسالها إلى Discord...");
@@ -8155,7 +8157,7 @@ async function redlinePublishOneCard(){
 }
 async function redlinePublishAllCards(){
  if(!state.templateImage&&!state.templateUrl){status("ارفع قالب البطاقة الثلاثية أولًا.","error");return;}
- const members=(state.data?.members||[]).filter(m=>m.is_active!==false&&!m.is_banned);
+ const members=(state.data?.members||[]).filter(m=>m.is_active!==false&&!m.is_banned&&["swat","sheriff","fbi"].some(dept=>getAssignment(m,dept)));
  if(!members.length){status("لا توجد حسابات نشطة.","error");return;}
  const previous=state.selectedId;let sent=0,failed=0;
  for(const member of members){
