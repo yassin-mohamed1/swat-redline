@@ -83,7 +83,7 @@ test("triple member cards require a sector appointment and use seven independent
   assert.match(html, /لا شيء/);
   assert.match(html, /redlinePublishOneCard/);
   assert.match(html, /redlinePublishAllCards/);
-  assert.match(html, /data-field/);
+  assert.match(html, /redlineChangeCardField/);
 });
 
 test("appointment panel exposes the four requested independent sections in the requested order", async () => {
