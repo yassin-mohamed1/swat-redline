@@ -392,7 +392,7 @@ test("SWAT UNITS channel controls clear the specified channel and republish exis
   assert.match(publishHandler, /روم SWAT UNITS ليس فارغًا/);
   assert.match(publishHandler, /assignmentMapLimit\(ids,4/);
   assert.doesNotMatch(publishHandler, /memberIdentityEmbed/);
-  assert.match(publishHandler, /cards\.some\(\(card,index\)=>String\(card\?\.discord_user_id\|\|"\)!==ids\[index\]\)/);
+  assert.ok(publishHandler.includes('cards.some((card,index)=>String(card?.discord_user_id||"")!==ids[index])'));
   assert.match(publishHandler, /attachments:\[\{id:0,filename:"redline-personnel-card\.png"/);
   assert.match(publishHandler, /content:"<@"\+id\+">"/);
   assert.match(publishHandler, /unit_sort_order:index/);
