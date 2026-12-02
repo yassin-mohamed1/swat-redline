@@ -153,7 +153,7 @@ test("Worker overlay provides the unified SWAT banner controller and bulk publis
   const assignment = overlay.match(/const SWAT_UNIT_BANNER_RUNTIME_PATCH = ("(?:\\\\.|[^"])*");/);
   assert.ok(assignment, "the banner runtime must be embedded as a valid string");
   const runtimeHtml = JSON.parse(assignment[1]);
-  const scripts = [...runtimeHtml.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(match=>match[1].trim()).filter(Boolean);
+  const scripts = [...runtimeHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match=>match[1].trim()).filter(Boolean);
   assert.ok(scripts.length > 0);
   for (let index=0; index<scripts.length; index++) {
     try { new vm.Script(scripts[index], {filename:"swat-banner-runtime-"+index+".js"}); }
