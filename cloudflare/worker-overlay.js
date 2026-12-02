@@ -744,7 +744,7 @@ function moveEditorIntoModal(){
   layout.classList.add("swat4-editor-placeholder");
  }
  if(!panel)return;
- if(currentPanel&&currentPanel!==panel&&currentPanel.parentNode)currentPanel.remove();
+ if(currentPanel&&currentPanel!==panel){var oldFooter=modal.querySelector("#swat4AssignmentFooter");if(oldFooter)oldFooter.innerHTML="";if(currentPanel.parentNode)currentPanel.remove();}
  if(panel.parentNode!==modalBody){
   modalBody.appendChild(panel);
   currentPanel=panel;
@@ -796,6 +796,7 @@ function closeModal(){
  modal.setAttribute("aria-hidden","true");
  document.body.classList.remove("swat4-assignment-open");
 }
+window.closeSwatAssignmentExperienceModal=closeModal;
 function clearOldEditor(){
  closeModal();
  if(currentPanel&&currentPanel.parentNode)currentPanel.remove();
@@ -881,40 +882,6 @@ if(typeof originalEdit==="function"&&!originalEdit.__swatExperienceWrapped){
 function selectedRoleIds(){return Array.prototype.map.call(document.querySelectorAll("#redlineDeptRoleOptions input:checked"),function(input){return String(input.value);}).sort();}
 function memberBySelectedId(id){
  var d=getData();return d&&Array.isArray(d.members)?d.members.find(function(m){return String(m.discord_user_id)===String(id);})||null:null;
-}
-var originalSave=window.redlineSaveDepartment;
-if(typeof originalSave==="function"&&!originalSave.__swatExperienceWrapped){
- var wrappedSave=async function(){
-  if(!isSwat())return originalSave.apply(this,arguments);
-  var s=readState(),id=s&&s.selectedId;
-  var city=String(document.getElementById("redlineDeptCityRank")&&document.getElementById("redlineDeptCityRank").value||"");
-  var call=String(document.getElementById("redlineDeptCallsign")&&document.getElementById("redlineDeptCallsign").value||"");
-  var roles=selectedRoleIds();
-  var result=await originalSave.apply(this,arguments);
-  var member=memberBySelectedId(id),a=member&&member.departments&&member.departments.swat;
-  var saved=Boolean(a&&a.status==="assigned"&&String(a.city_rank_key||"")===city&&String(a.callsign||"")===call);
-  if(saved){
-   var savedRoles=(a.rank_role_ids||[]).map(String).sort();
-   saved=savedRoles.length===roles.length&&savedRoles.every(function(role,index){return role===roles[index];});
-  }
-  if(saved)closeModal();
-  return result;
- };
- wrappedSave.__swatExperienceWrapped=true;
- window.redlineSaveDepartment=wrappedSave;
-}
-var originalRemove=window.redlineRemoveDepartment;
-if(typeof originalRemove==="function"&&!originalRemove.__swatExperienceWrapped){
- var wrappedRemove=async function(){
-  if(!isSwat())return originalRemove.apply(this,arguments);
-  var s=readState(),id=s&&s.selectedId;
-  var result=await originalRemove.apply(this,arguments);
-  var member=memberBySelectedId(id),a=member&&member.departments&&member.departments.swat;
-  if(!a||a.status!=="assigned")closeModal();
-  return result;
- };
- wrappedRemove.__swatExperienceWrapped=true;
- window.redlineRemoveDepartment=wrappedRemove;
 }
 var observer=new MutationObserver(schedule);
 observer.observe(workspace,{childList:true});
@@ -1559,6 +1526,10 @@ async function fetchUpdatedIndex(request,env,ctx) {
   const departmentStateExportNew='window.redlineEditMember=redlineEditMember;\nwindow.redlineDepartmentState=state;';
   if(html.includes(departmentStateExportOld))html=html.replace(departmentStateExportOld,departmentStateExportNew);
   else console.warn("Department state export point was not found.");
+  const swatAssignmentSuccessOld='state.selectedId=id;renderWorkspace();renderCardMemberList();redrawCard();\n  if(typeof loadAuditLog==="function")loadAuditLog();';
+  const swatAssignmentSuccessNew='state.selectedId=id;renderWorkspace();renderCardMemberList();redrawCard();\n  if(dept==="swat"&&typeof window.closeSwatAssignmentExperienceModal==="function")window.closeSwatAssignmentExperienceModal();\n  if(typeof loadAuditLog==="function")loadAuditLog();';
+  if(html.includes(swatAssignmentSuccessOld))html=html.replace(swatAssignmentSuccessOld,swatAssignmentSuccessNew);
+  else if(!html.includes('window.closeSwatAssignmentExperienceModal();'))console.warn("S.W.A.T modal success-close hook was not found in the embedded save handler.");
   const startMarker='<section class="page" id="page-assignments">';
   const endMarker='<section class="page" id="page-warnings">';
   const start=html.indexOf(startMarker),end=html.indexOf(endMarker,start);
