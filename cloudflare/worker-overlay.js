@@ -74,6 +74,7 @@ async function fetchDepartmentApi(request,url) {
         event:"department_assignments_loaded",
         status:response.status,
         members:Array.isArray(data.members)?data.members.length:0,
+        discordRoles:Array.isArray(data.discordRoles)?data.discordRoles.length:0,
         roles:{
           swat:Array.isArray(data.rolesByDepartment?.swat)?data.rolesByDepartment.swat.length:0,
           sheriff:Array.isArray(data.rolesByDepartment?.sheriff)?data.rolesByDepartment.sheriff.length:0,
