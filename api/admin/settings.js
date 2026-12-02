@@ -72,7 +72,7 @@ export default async function handler(req, res) {
   }
   if ((req.method === "PUT" || req.method === "POST") && !requireSameOrigin(req, res)) return;
 
-  const codeCenterUrl = new URL(req.url, "https://swat-redline.vercel.app");
+  const codeCenterUrl = new URL(req.url, "https://swat-redline.swat-redline.workers.dev");
   if (req.method === "GET" && codeCenterUrl.searchParams.get("code_center") === "1") {
     if (!user.isOwner) return res.status(403).json({ error: "Only the portal owner can access source-code publishing." });
     const connected = Boolean(process.env.SWAT_GITHUB_TOKEN);
@@ -81,11 +81,11 @@ export default async function handler(req, res) {
       connected,
       repository: "yassin-mohamed1/swat-redline",
       branch: "main",
-      mode: "direct-production",
+      mode: "github-source-only",
       limits: { maxFiles: 40, maxFileBytes: 262144, maxTotalBytes: 1048576 },
       message: connected
-        ? "GitHub publishing is configured. Approved packages commit directly to main and trigger the normal Vercel Production deployment."
-        : "GitHub publishing is not configured. Add SWAT_GITHUB_TOKEN as a Vercel Production Secret to enable source-code publishing."
+        ? "GitHub source publishing is configured. Approved packages commit directly to main. This action does not deploy to Cloudflare Workers automatically."
+        : "GitHub source publishing is not configured. Add SWAT_GITHUB_TOKEN as a protected Cloudflare Worker secret to enable source-code publishing."
     });
   }
 
@@ -113,7 +113,7 @@ export default async function handler(req, res) {
     const githubToken = process.env.SWAT_GITHUB_TOKEN;
     if (!githubToken) {
       return res.status(503).json({
-        error: "Code package is valid, but GitHub publishing is not connected yet. Add the protected Vercel Production Secret SWAT_GITHUB_TOKEN with repository Contents: Read and write permission, then redeploy."
+        error: "Code package is valid, but GitHub publishing is not connected yet. Add the protected Cloudflare Worker secret SWAT_GITHUB_TOKEN with repository Contents: Read and write permission."
       });
     }
     try {
@@ -134,7 +134,7 @@ export default async function handler(req, res) {
           changed_paths:(Array.isArray(result.files)?result.files:update.files.map(item=>item.path)).slice(0,40)
         }
       });
-      return res.status(200).json({ ok: true, message: "Project changes committed to main. Vercel Production deployment has been triggered.", ...result });
+      return res.status(200).json({ ok: true, message: "Project changes committed to GitHub main. No Cloudflare deployment was triggered; deploy the updated Worker separately.", ...result });
     } catch (error) {
       console.error("SWAT Code Center publish failed", error?.githubStatus || error?.status || "unknown", error?.message || "unknown");
       return res.status(error.status || 502).json({ error: error.message || "Could not publish the project update." });
