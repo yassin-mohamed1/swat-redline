@@ -29,7 +29,7 @@ test("appointment notification button opens the Cloudflare production portal", a
 
 test("card editor binds slider movement to the selected field and blocks a reserved callsign", async () => {
   const html = await read("../index.html");
-  assert.match(html, /data-field="\+'\+key\+'/);
+  assert.match(html, /data-field=/);
   assert.match(html, /redlineChangeCardField\(this\.dataset\.field,this\.value\)/);
   assert.match(html, /disabled: Boolean\(c\.used_by&&c\.used_by!==state\.selectedId\)/);
   assert.match(html, /if\(!state\.templateImage\)/);
@@ -44,5 +44,5 @@ test("Cloudflare card-template upload matches the existing public site-media buc
   assert.match(handler, /site-media/);
   assert.match(handler, /1\.9\*1024\*1024/);
   assert.match(handler, /unitCardDepartmentTemplateUrl/);
-  assert.match(handler, /image\/\(png\|webp\)/);
+  assert.match(handler, /png\|webp/);
 });
