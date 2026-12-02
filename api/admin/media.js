@@ -76,7 +76,7 @@ export default async function handler(req, res) {
       } else {
         console.error("Site media upload failed:", upload.status, uploadError);
         if (upload.status === 401 || upload.status === 403) {
-          return res.status(502).json({ error: "Supabase رفض صلاحية رفع الصور (HTTP " + upload.status + "). راجع SUPABASE_SERVICE_ROLE_KEY في إعدادات Vercel." });
+          return res.status(502).json({ error: "Supabase رفض صلاحية رفع الصور (HTTP " + upload.status + "). راجع SUPABASE_SERVICE_ROLE_KEY في أسرار Cloudflare Worker." });
         }
         return res.status(502).json({ error: "فشل رفع الصورة إلى التخزين (HTTP " + upload.status + "). " + uploadError.slice(0, 180) });
       }
