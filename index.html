@@ -8227,13 +8227,13 @@ async function sendDeptSave(action){
  const cityRankKey=$("redlineDeptCityRank")?.value||"";
  const callsign=$("redlineDeptCallsign")?.value||null;
  if(action==="save_department_assignment"&&!cityRankKey){deptStatus("اختر City Rank لهذا القطاع.","error");return;}
- if(action==="save_department_assignment"&&!rankRoleIds.length){deptStatus("اختر رتبة Discord واحدة على الأقل.","error");return;}
+ if(action==="save_department_assignment"&&dept!=="sheriff"&&!rankRoleIds.length){deptStatus("اختر رتبة Discord واحدة على الأقل.","error");return;}
  const saveButton=$("redlineSaveDept");if(saveButton)saveButton.disabled=true;
  const removeButton=$("redlineRemoveDept");if(removeButton)removeButton.disabled=true;
- deptStatus("جارٍ حفظ التعيين ومزامنة Discord...");
+ deptStatus(dept==="sheriff"&&!rankRoleIds.length?"جارٍ حفظ تعيين الشريف دون تغيير رتب Discord...":"جارٍ حفظ التعيين ومزامنة Discord...");
  try{
   const result=await api("POST",{action,department:dept,discord_user_id:id,rank_role_ids:rankRoleIds,city_rank_key:cityRankKey,callsign});
-  deptStatus(action==="remove_department_assignment"?"تم إنهاء تعيين القطاع المحدد فقط.":"تم حفظ التعيين ومزامنة رتب Discord.","success");
+  deptStatus(action==="remove_department_assignment"?"تم إنهاء تعيين القطاع المحدد فقط.":dept==="sheriff"&&!rankRoleIds.length?"تم حفظ تعيين الشريف دون تغيير رتب Discord.":"تم حفظ التعيين ومزامنة رتب Discord.","success");
   await loadDepartmentData();
   state.selectedId=id;renderWorkspace();renderCardMemberList();redrawCard();
   if(typeof loadAuditLog==="function")loadAuditLog();
