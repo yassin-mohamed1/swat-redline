@@ -321,7 +321,8 @@ test("live assignment overlay stays synchronized with the portal and opens the S
     if (character === "\\") { escaped = true; continue; }
     if (character === '"') break;
   }
-  assert.equal(JSON.parse(overlay.slice(valueStart, valueEnd + 1)), currentPage, "Worker overlay must serve the current assignment page");
+  const expectedPage = currentPage.replace(/\n  <button class="btn primary" id="openRedlineCardManagerButton"[\s\S]*?<\/button>/, "");
+  assert.equal(JSON.parse(overlay.slice(valueStart, valueEnd + 1)), expectedPage, "Worker overlay must serve the current assignment page without the retired add-member shortcut");
   assert.match(currentPage, /id="swatUnitBannerEditorPanel"/);
   assert.doesNotMatch(currentPage, /redlineCardEditorPanel|تصميم بطاقة العضو الثلاثية/);
   assert.ok(overlay.includes('window.loadSwatUnitBannerEditor==="function")window.loadSwatUnitBannerEditor();'));
