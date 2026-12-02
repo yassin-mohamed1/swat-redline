@@ -164,11 +164,11 @@ test("assignment directory is above Discord roles and manager controls protect l
 test("Discord member sync accepts valid snowflake IDs and rejects malformed regex escaping", async () => {
   const api = await readFile(new URL("../api/admin/members.js", import.meta.url), "utf8");
   const start = api.indexOf("async function assignmentGuildMembers(");
-  const end = api.indexOf("\\nlet personnelRoleCache", start);
+  const end = api.indexOf("\nlet personnelRoleCache", start);
   assert.ok(start >= 0 && end > start);
   const source = api.slice(start, end);
-  assert.match(source, /filter\\(id=>\\/\\^\\\\d\\{15,22\\}\\$\\/\\.test\\(id\\)\\)/);
-  assert.match(source, /if\\(!\\/\\^\\\\d\\{15,22\\}\\$\\/\\.test\\(scannedThrough\\)\\)break/);
+  assert.match(source, /filter\(id=>\/\^\\d\{15,22\}\$\/\.test\(id\)\)/);
+  assert.match(source, /if\(!\/\^\\d\{15,22\}\$\/\.test\(scannedThrough\)\)break/);
   assert.doesNotMatch(source, /\\\\\\\\d/);
 });
 
