@@ -3037,7 +3037,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   if(html.includes(renderOld))html=html.replace(renderOld,renderNew);
   else if(!html.includes('await window.loadDepartmentData();'))console.warn("Global assignments loader was not found for the safe scope patch.");
   const initOld='const photoInput=$("redlineCardPhotoFile");\nbindDesigner();\n$("redlineCardMember")?.addEventListener("change",redrawCard);\nrenderAssignments();';
-  const initNew='const photoInput=$("redlineCardPhotoFile");\nbindDesigner();\n$("redlineCardMember")?.addEventListener("change",redrawCard);\nwindow.loadDepartmentData=loadDepartmentData;\nrenderAssignments();';
+  const initNew='const photoInput=$("redlineCardPhotoFile");\nif($("redlineCardControls")&&$("redlineCardField")&&$("redlineUnitCardCanvas"))bindDesigner();\n$("redlineCardMember")?.addEventListener("change",redrawCard);\nwindow.loadDepartmentData=loadDepartmentData;\nrenderAssignments();';
   if(html.includes(initOld))html=html.replace(initOld,initNew);
   else if(!html.includes("window.loadDepartmentData=loadDepartmentData;"))console.warn("Department loader export point was not found in the portal script.");
   // Export at IIFE entry as well: function declarations are hoisted, so the
