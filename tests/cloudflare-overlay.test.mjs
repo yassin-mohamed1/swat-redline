@@ -81,7 +81,7 @@ test("City Rank dropdown is restored after the original portal scripts initialis
   for (const value of ["swat_commander","deputy_swat_commander","swat_team_leader","swat_supervisor","swat_operator"]) {
     assert.ok(patch.includes(value), "missing City Rank option " + value);
   }
-  assert.match(patch, /window\\.openAssignmentModal=wrapped/);
+  assert.ok(patch.includes("window.openAssignmentModal=wrapped"));
   assert.match(patch, /new MutationObserver/);
   assert.match(overlay, /html=html\.slice\(0,bodyEnd\)\+CITY_RANK_RUNTIME_PATCH/);
   const script = patch.slice(patch.indexOf("<script>") + 8, patch.lastIndexOf("</script>"));
