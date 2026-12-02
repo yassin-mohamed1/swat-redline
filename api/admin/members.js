@@ -1743,16 +1743,10 @@ async function handleSaveUnitCardOrder(url,key,body,res) {
     ?body.discord_user_ids.map(value=>String(value||"").trim())
     :[];
   if(!discordUserIds.length||discordUserIds.length>250||
-     discordUserIds.some(id=>!/^\\d{15,22}$/.test(id))||
+     discordUserIds.some(id=>!/^\d{15,22}$/.test(id))||
      new Set(discordUserIds).size!==discordUserIds.length) {
-    return send(res,400,{error:"قائمة ترتيب البطاقات غير صالحة. حدّث الصفحة وحاول مرة أخرى."});
+    return send(res,400,{error:"قائمة ترتيب البطاقات غير صالحة. حدّث القائمة وحاول مرة أخرى."});
   }
-  const saved=await supabase(url,key,"staff_member_identities",{
-    method:"PATCH",
-    headers:{Prefer:"return=representation"},
-    body:JSON.stringify({unit_sort_order:null})
-  });
-  if(!saved.ok)return send(res,502,{error:"تعذّر تجهيز ترتيب البطاقات."});
   let updated=0;
   for(let index=0;index<discordUserIds.length;index++){
     const id=discordUserIds[index];
@@ -1763,11 +1757,11 @@ async function handleSaveUnitCardOrder(url,key,body,res) {
     });
     if(!response.ok){
       console.error("Unit card order save failed:",response.status,(await response.text()).slice(0,300));
-      return send(res,502,{error:"تعذّر حفظ ترتيب البطاقات عند العضو رقم "+(index+1)+". تمت المحافظة على بقية بيانات الهوية."});
+      return send(res,502,{error:"تعذّر حفظ ترتيب البطاقات عند العضو رقم "+(index+1)+". لم يتم تغيير بقية بيانات الهوية."});
     }
     updated+=(await response.json()).length;
   }
-  if(updated!==discordUserIds.length)return send(res,502,{error:"لم تؤكد قاعدة البيانات حفظ ترتيب جميع البطاقات."});
+  if(updated!==discordUserIds.length)return send(res,502,{error:"لم تؤكد قاعدة البيانات وجود هوية لكل بطاقة. لم تُحذف بيانات."});
   return send(res,200,{ok:true,updated_count:updated});
 }
 
