@@ -55,9 +55,12 @@ test("Cloudflare card-template upload matches the existing public site-media buc
 test("appointments overlay keeps department tabs, legacy member controls and the triple-card editor together", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
   const html = await read("../index.html");
-  const assignmentPageMatch = overlay.match(/const ASSIGNMENT_PAGE = ("(?:\\\\.|[^"\\\\])*")\\s*\\n\\nfunction toNodeHeaders/);
-  assert.ok(assignmentPageMatch, "ASSIGNMENT_PAGE literal must be present before the Worker helper functions");
-  const page = JSON.parse(assignmentPageMatch[1]);
+  const marker = "const ASSIGNMENT_PAGE = ";
+  const pageStart = overlay.indexOf(marker) + marker.length;
+  const helperStart = overlay.indexOf("function toNodeHeaders", pageStart);
+  const pageEnd = overlay.lastIndexOf('"', helperStart);
+  assert.ok(pageStart > marker.length && helperStart > pageStart && pageEnd > pageStart);
+  const page = JSON.parse(overlay.slice(pageStart, pageEnd + 1));
   for (const element of [
     "redlineDepartmentTabs","redlineDepartmentWorkspace",
     "unitCardOrderPanel","unitCardOrderRows",
