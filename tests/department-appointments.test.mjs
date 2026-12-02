@@ -217,3 +217,22 @@ test("FBI department supports manually added Discord roles, independent City Ran
   assert.ok(overlay.includes("رتب Discord تُضاف يدويًا."));
   assert.ok(overlay.includes('dept!=="sheriff"&&dept!=="fbi"&&!rankRoleIds.length'));
 });
+
+ 
+test("S.W.A.T assignment view uses top statistics, a clean directory and a dedicated assignment modal", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const runtime = overlay.match(/const SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH = String\.raw`([\s\S]*?)`;/)?.[1] || "";
+  assert.ok(runtime.includes('id="redlineSwatAssignmentExperienceRuntime"'));
+  assert.ok(runtime.includes('workspace.insertBefore(stats,layout)'));
+  assert.ok(runtime.includes("سجل أفراد S.W.A.T"));
+  assert.ok(runtime.includes('<th>رتب Discord</th>') === false);
+  assert.ok(runtime.includes('search.closest(".redline-field").remove()'));
+  assert.ok(runtime.includes('id="swatAssignmentExperienceModal"'));
+  assert.ok(runtime.includes("حفظ التعيين ومزامنة Discord"));
+  assert.ok(runtime.includes("إنهاء تعيين هذا الشخص من قطاع S.W.A.T"));
+  assert.ok(runtime.includes("window.redlineSaveDepartment=wrappedSave"));
+  assert.ok(runtime.includes("window.redlineRemoveDepartment=wrappedRemove"));
+  assert.ok(runtime.includes('#legacyAssignmentMarkup'));
+  assert.ok(runtime.includes('#unitCardOrderPanel') === false);
+  assert.ok(overlay.includes('+"\\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd)'));
+});
