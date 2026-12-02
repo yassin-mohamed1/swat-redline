@@ -31,7 +31,7 @@ test("card editor binds slider movement to the selected field and blocks a reser
   const html = await read("../index.html");
   assert.match(html, /data-field=/);
   assert.match(html, /redlineChangeCardField\(this\.dataset\.field,this\.value\)/);
-  assert.match(html, /disabled: Boolean\(c\.used_by&&c\.used_by!==state\.selectedId\)/);
+  assert.match(html, /disabled:\s*Boolean\(c\.used_by&&c\.used_by!==state\.selectedId\)/);
   assert.match(html, /if\(!state\.templateImage\)/);
 });
 
