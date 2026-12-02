@@ -152,7 +152,7 @@ test("Worker overlay provides the unified SWAT banner controller and bulk publis
   assert.ok(overlay.includes("SWAT_UNIT_BANNER_RUNTIME_PATCH"), "the banner runtime must be defined and injected");
   const runtimeMarker = "const SWAT_UNIT_BANNER_RUNTIME_PATCH = ";
   const runtimeStart = overlay.indexOf(runtimeMarker);
-  const runtimeEnd = overlay.indexOf(";\\n\\nconst CITY_RANK_RUNTIME_PATCH =", runtimeStart);
+  const runtimeEnd = overlay.indexOf(";\n\nconst CITY_RANK_RUNTIME_PATCH =", runtimeStart);
   assert.ok(runtimeStart >= 0 && runtimeEnd > runtimeStart, "the banner runtime must be embedded as a valid string");
   const runtimeLiteral = overlay.slice(runtimeStart + runtimeMarker.length, runtimeEnd);
   const runtimeHtml = JSON.parse(runtimeLiteral);
