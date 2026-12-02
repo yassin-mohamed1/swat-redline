@@ -235,5 +235,10 @@ test("leave and resignation navigation shows two choices and opens separate subp
   assert.ok(overlay.includes("function drawResignationCardLayers"), "preview and designer must share the card layer renderer");
   assert.ok(overlay.includes("const left=Number(photo.x??379),top=Number(photo.y??439);"), "photo X/Y must represent the top-left placement, not its centre");
   assert.ok(overlay.includes("if(template)ctx.drawImage(template,0,0,width,height);"), "the template frame must render over the member photo");
+  assert.ok(overlay.includes("publishApprovedResignationCardPortal"), "approved cards need a direct publishing handler");
+  assert.match(overlay, /function publishApprovedResignationCardPortal\\(id,button\\)/);
+  assert.match(overlay, /postAction\\("publish_resignation_card"/);
+  assert.match(overlay, /إرسال بطاقة الاستقالة إلى Discord/);
+  assert.doesNotMatch(overlay, /onclick="previewResignationCardPortal/);
   assert.ok(overlay.includes("resignationCardDesign:designerState.design"), "the editor must save only the resignation-specific design key");
 });
