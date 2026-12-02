@@ -52,24 +52,32 @@ test("Cloudflare card-template upload matches the existing public site-media buc
 });
 
 
-test("restored assignments page exposes the original member table, role picker and appointment dialog", async () => {
+test("appointments overlay keeps department tabs, legacy member controls and the triple-card editor together", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
-  for (const element of [
-    "assignmentRows","assignmentRankOptions","assignmentCityRank",
-    "assignmentCallsignSelect","assignmentModal","assignmentRoleCards",
-    "unitCardOrderPanel","unitCardOrderRows"
-  ]) {
-    assert.ok(overlay.includes(element), "missing restored element "+element);
-  }
-  assert.doesNotMatch(overlay,/ASSIGNMENT_SCRIPT|redlineDepartmentTabs|redlineDepartmentWorkspace/);
   const html = await read("../index.html");
-  for (const action of [
-    "function renderAssignmentRows()","async function renderAssignments()",
-    "function openAssignmentModal(","function closeAssignmentModal()",
-    "async function submitStaffAssignment(","async function addNextCallsign()"
+  for (const element of [
+    "redlineDepartmentTabs","redlineDepartmentWorkspace",
+    "unitCardOrderPanel","unitCardOrderRows",
+    "redlineCardEditorPanel","redlineUnitCardCanvas","redlineCardMember",
+    "redlineCardTemplateFile","redlineCardField","redlineCardControls",
+    "assignmentRows","assignmentRoleOptions","assignmentCityRank",
+    "assignmentCallsignSelect","assignmentModal","assignmentRoleCards"
   ]) {
-    assert.ok(html.includes(action), "missing legacy action "+action);
+    assert.ok(overlay.includes(element), "missing merged assignments element "+element);
   }
+  for (const department of ["swat","sheriff","fbi","discord"]) {
+    assert.ok(overlay.includes('data-dept="'+department+'"'), "missing "+department+" tab");
+  }
+  assert.ok(overlay.includes("redlinePublishOneCard()"));
+  assert.ok(overlay.includes("إرسال/تحديث بطاقة العضو في SWAT UNITS"));
+  assert.ok(overlay.includes("العضو الذي تريد إرسال بطاقته إلى SWAT UNITS"));
+  assert.ok(html.includes("async function redlinePublishOneCard()"));
+  assert.ok(html.includes("async function loadDepartmentData()"));
+  assert.match(html,/async function renderAssignments\(\)\s*\{\s*if\(!currentCanAdmin&&!currentCanManageAssignments\)return;\s*await loadDepartmentData\(\);/);
+  assert.ok(html.includes("function renderAssignmentRows()"));
+  assert.ok(html.includes("function openAssignmentModal("));
+  assert.ok(html.includes("async function submitStaffAssignment("));
+  assert.ok(html.includes("async function addNextCallsign()"));
 });
 test("City Rank dropdown is restored after the original portal scripts initialise", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
@@ -87,6 +95,22 @@ test("City Rank dropdown is restored after the original portal scripts initialis
   const script = patch.slice(patch.indexOf("<script>") + 8, patch.lastIndexOf("</script>"));
   new vm.Script(script, {filename:"city-rank-runtime-patch.js"});
   assert.doesNotMatch(overlay, /assignmentCityRankChoices/);
+});
+
+test("single triple-card publishing targets the same Discord channel as SWAT UNITS bulk cards", async () => {
+  const api = await read("../api/admin/members.js");
+  const unitChannel = api.match(/const UNIT_CARDS_CHANNEL_ID = "([0-9]+)"/);
+  const identityChannel = api.match(/const MEMBER_IDENTITIES_CHANNEL_ID = "([0-9]+)"/);
+  assert.ok(unitChannel && identityChannel);
+  assert.equal(identityChannel[1], unitChannel[1]);
+  const singleStart=api.indexOf("async function handlePublishDepartmentCard(");
+  const singleEnd=api.indexOf("async function handleSaveDepartmentCardTemplate(",singleStart);
+  assert.ok(singleStart>=0&&singleEnd>singleStart);
+  const single=api.slice(singleStart,singleEnd);
+  assert.match(single,/\/channels\/\"\+MEMBER_IDENTITIES_CHANNEL_ID\+\"\/messages/);
+  assert.match(single,/staff_department_assignments/);
+  assert.match(single,/method:"PATCH"/);
+  assert.match(single,/method:"POST"/);
 });
 
 test("the appended assignments controller is valid JavaScript", async () => {
