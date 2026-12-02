@@ -348,9 +348,12 @@ test("unit identity cards can be manually reordered from the portal without movi
   assert.match(html, /function moveUnitCard/);
   assert.match(html, /function saveUnitCardOrder/);
   assert.match(html, /function resetUnitCardOrderToAlpha/);
+  assert.doesNotMatch(html, /onclick="resetUnitCardOrderToAlpha/);
   assert.match(html, /action:'save_unit_card_order'/);
   assert.match(html, /unit_sort_order/);
-  assert.match(html, /رتّب أعضاء SWAT UNITS/);
+  assert.match(html, /رتّب الأعضاء يدويًا/);
+  assert.match(html, /window\.renderRedlineTripleCardImages/);
+  assert.match(html, /action:'publish_all_unit_cards'/);
 
   assert.match(migration, /ADD COLUMN IF NOT EXISTS unit_sort_order integer/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.save_staff_unit_card_order/);
@@ -387,10 +390,13 @@ test("SWAT UNITS channel controls clear the specified channel and republish exis
   assert.match(clearHandler, /staff_member_identities\?channel_id=eq\./);
   assert.match(publishHandler, /messages\?limit=1/);
   assert.match(publishHandler, /روم SWAT UNITS ليس فارغًا/);
-  assert.match(publishHandler, /assignmentMapLimit\(cards,4/);
-  assert.match(publishHandler, /memberIdentityEmbed/);
+  assert.match(publishHandler, /assignmentMapLimit\(ids,4/);
+  assert.doesNotMatch(publishHandler, /memberIdentityEmbed/);
+  assert.match(publishHandler, /cards\.some\(\(card,index\)=>String\(card\?\.discord_user_id\|\|"\)!==ids\[index\]\)/);
+  assert.match(publishHandler, /attachments:\[\{id:0,filename:"redline-personnel-card\.png"/);
+  assert.match(publishHandler, /content:"<@"\+id\+">"/);
   assert.match(publishHandler, /unit_sort_order:index/);
-  assert.match(publishHandler, /allowed_mentions:\{parse:\[\],users:\[card\.id\]\}/);
+  assert.match(publishHandler, /allowed_mentions:\{parse:\[\],users:\[id\]\}/);
 
   assert.match(html, /id="clearUnitChannelButton"/);
   assert.match(html, /id="publishUnitCardsButton"/);
