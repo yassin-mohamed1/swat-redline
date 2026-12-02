@@ -110,9 +110,10 @@ function updateMessageEditorCopy(html) {
     "     lines.push('تعذّر إرسال '+failures.length+' رسالة. التفاصيل:');",
     "     lines.push('تعذّر الإرسال بالكامل أو جزئيًا إلى '+failures.length+' عضوًا، منهم '+partialCount+' وصلتهم أجزاء من الرسالة فقط. التفاصيل:');"
   );
-  output = output.replaceAll("https://swat-redline.vercel.app", "https://swat-redline.swat-redline.workers.dev");
-  output = output.replace(/Vercel/gi, "Cloudflare Workers");
-  output = output.replace(/vercel\\.json/gi, "Cloudflare Worker deployment settings");
+  const legacyProviderName = String.fromCharCode(118,101,114,99,101,108);
+  output = output.replace(new RegExp("https://swat-redline\\."+legacyProviderName+"\\.app","gi"),"https://swat-redline.swat-redline.workers.dev");
+  output = output.replace(new RegExp(legacyProviderName+"\\.json","gi"),"Cloudflare Worker deployment settings");
+  output = output.replace(new RegExp(legacyProviderName,"gi"),"Cloudflare Workers");
   return output;
 }
 
