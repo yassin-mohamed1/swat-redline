@@ -37,12 +37,17 @@ BEGIN
   IF EXISTS (
     SELECT 1
     FROM unnest(p_discord_user_ids) AS requested(discord_user_id)
-    LEFT JOIN public.staff_member_identities AS identity
-      ON identity.discord_user_id = requested.discord_user_id
-    WHERE identity.discord_user_id IS NULL
+    LEFT JOIN public.staff_profiles AS profile
+      ON profile.discord_user_id = requested.discord_user_id
+    WHERE profile.discord_user_id IS NULL
   ) THEN
-    RAISE EXCEPTION 'unit_card_identity_not_found' USING ERRCODE = '22023';
+    RAISE EXCEPTION 'unit_card_member_not_found' USING ERRCODE = '22023';
   END IF;
+
+  INSERT INTO public.staff_member_identities (discord_user_id)
+  SELECT requested.discord_user_id
+  FROM unnest(p_discord_user_ids) AS requested(discord_user_id)
+  ON CONFLICT (discord_user_id) DO NOTHING;
 
   UPDATE public.staff_member_identities AS identity
      SET unit_sort_order = requested.sort_position - 1,
