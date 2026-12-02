@@ -8114,7 +8114,7 @@ function redlineUpdateCardControls(){
   const min=item==="x"?0:item==="y"?0:item==="size"?10:-45;
   const max=item==="x"?1100:item==="y"?550:item==="size"?64:45;
   const step=item==="rotation"?1:1;
-  return '<div class="redline-slider"><label>'+({x:"الموضع الأفقي",y:"الموضع الرأسي",size:"حجم الخط",rotation:"زاوية الدوران"}[item])+'</label><output id="redlineCard'+item+'Output">'+esc(p[item])+'</output><input id="redlineCard'+item+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(p[item])+'" data-field="'+key+'" oninput="redlineChangeCardField(this.dataset.field,this.value)"></div>';
+  return '<div class="redline-slider"><label>'+({x:"الموضع الأفقي",y:"الموضع الرأسي",size:"حجم الخط",rotation:"زاوية الدوران"}[item])+'</label><output id="redlineCard'+item+'Output">'+esc(p[item])+'</output><input id="redlineCard'+item+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(p[item])+'" data-field="'+key+'" oninput="redlineChangeCardField(\''+item+'\',this.value)"></div>';
  }).join("");
  updateCardControlOutputs();
 }
