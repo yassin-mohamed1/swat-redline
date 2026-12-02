@@ -145,3 +145,23 @@ test("database migration grants only the service role access to department table
   assert.match(sql,/grant select,insert,update,delete/i);
   assert.doesNotMatch(sql,/to anon|to authenticated/i);
 });
+
+test("Worker overlay provides the unified SWAT banner controller and bulk publishing without deleting the room", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  assert.match(overlay, /const SWAT_UNIT_BANNER_RUNTIME_PATCH =/);
+  assert.match(overlay, /SWAT_UNIT_BANNER_RUNTIME_PATCH\\+"\\\\n"/);
+  const assignment = overlay.match(/const SWAT_UNIT_BANNER_RUNTIME_PATCH = ("(?:\\\\.|[^"])*");/);
+  assert.ok(assignment, "the banner runtime must be embedded as a valid string");
+  const runtimeHtml = JSON.parse(assignment[1]);
+  const scripts = [...runtimeHtml.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(match=>match[1].trim()).filter(Boolean);
+  assert.ok(scripts.length > 0);
+  for (let index=0; index<scripts.length; index++) {
+    try { new vm.Script(scripts[index], {filename:"swat-banner-runtime-"+index+".js"}); }
+    catch(error) { throw new Error("SWAT banner runtime script is invalid: "+error.message); }
+  }
+  assert.match(runtimeHtml, /publishSwatUnitBannerAll/);
+  assert.match(runtimeHtml, /publish_department_member_card/);
+  assert.match(runtimeHtml, /swatUnitBannerPublishAllButton/);
+  assert.match(runtimeHtml, /لن يتم مسح رسائل الروم/);
+  assert.match(overlay, /serving the original portal page/);
+});
