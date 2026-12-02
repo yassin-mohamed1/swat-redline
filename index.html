@@ -4705,12 +4705,10 @@ function moveUnitCard(discordUserId,direction){
 }
 function resetUnitCardOrderToAlpha(){
  if(unitCardOrderBusy)return;
- const cards=assignmentData.members.filter(member=>
-  member.identity?.city_rank&&member.assignment?.status==='assigned'
- );
+ const cards=assignmentData.members.filter(member=>memberHasDepartmentAppointment(member));
  cards.sort((a,b)=>{
-  const diff=unitCardCallsignNumber(a)-unitCardCallsignNumber(b);
-  return diff||String(a.live_name||a.display_name||'').localeCompare(String(b.live_name||b.display_name||''));
+  const diff=memberOrderNumber(a)-memberOrderNumber(b);
+  return diff||String(a.live_name||a.display_name||"").localeCompare(String(b.live_name||b.display_name||""));
  });
  unitCardOrderIds=cards.map(member=>String(member.discord_user_id));
  unitCardOrderDirty=true;
