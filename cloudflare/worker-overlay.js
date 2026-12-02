@@ -2665,8 +2665,8 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
    unitCardOrderPanelRef.dataset.redlineMovedToDiscordRoles="1";
    var heading=unitCardOrderPanelRef.querySelector(".panelhead h3");
    var description=unitCardOrderPanelRef.querySelector(".panelhead .sub");
-   if(heading)heading.textContent="إدارة وترتيب بطاقات SWAT UNITS";
-   if(description)description.textContent="رتّب البطاقات يدويًا أو حسب Alpha، احفظ الترتيب، ثم امسح رسائل الروم أو أعد نشر البطاقات كلها بنفس الترتيب المحفوظ.";
+   if(heading&&heading.textContent!=="إدارة وترتيب بطاقات SWAT UNITS")heading.textContent="إدارة وترتيب بطاقات SWAT UNITS";
+   if(description&&description.textContent!=="رتّب البطاقات يدويًا أو حسب Alpha، احفظ الترتيب، ثم امسح رسائل الروم أو أعد نشر البطاقات كلها بنفس الترتيب المحفوظ.")description.textContent="رتّب البطاقات يدويًا أو حسب Alpha، احفظ الترتيب، ثم امسح رسائل الروم أو أعد نشر البطاقات كلها بنفس الترتيب المحفوظ.";
    if(unitCardOrderPanelRef.parentElement!==root||launcher.nextElementSibling!==unitCardOrderPanelRef)root.appendChild(unitCardOrderPanelRef);
   }
  }
