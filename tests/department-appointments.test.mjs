@@ -187,3 +187,13 @@ test("SHERIFF can be saved without a department Discord role while SWAT and FBI 
   assert.ok(ui.includes('dept==="sheriff"&&!rankRoleIds.length'));
   assert.ok(ui.includes("تم حفظ تعيين الشريف دون تغيير رتب Discord."));
 });
+
+
+test("production Worker overlay patches the embedded portal HTML for optional Sheriff Discord roles", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  assert.ok(overlay.includes("const sheriffRoleValidationOld="));
+  assert.ok(overlay.includes("const sheriffRoleValidationNew="));
+  assert.ok(overlay.includes("if(html.includes(sheriffRoleValidationOld))html=html.replace(sheriffRoleValidationOld,sheriffRoleValidationNew)"));
+  assert.ok(overlay.includes("const sheriffSavingStatusNew="));
+  assert.ok(overlay.includes("const sheriffSuccessStatusNew="));
+});
