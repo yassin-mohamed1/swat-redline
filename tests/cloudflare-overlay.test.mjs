@@ -52,7 +52,7 @@ test("Cloudflare card-template upload matches the existing public site-media buc
 });
 
 
-test("appointments overlay keeps department tabs, legacy member controls and the triple-card editor together", async () => {
+test("live assignment overlay serves the unified SWAT UNITS banner editor inside the member modal", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
   const html = await read("../index.html");
   const marker = "const ASSIGNMENT_PAGE = ";
@@ -61,23 +61,30 @@ test("appointments overlay keeps department tabs, legacy member controls and the
   const pageEnd = overlay.lastIndexOf('"', helperStart);
   assert.ok(pageStart > marker.length && helperStart > pageStart && pageEnd > pageStart);
   const page = JSON.parse(overlay.slice(pageStart, pageEnd + 1));
+  const sectionStart = html.indexOf('<section class="page" id="page-assignments">');
+  const sectionEnd = html.indexOf('<section class="page" id="page-warnings">', sectionStart);
+  assert.ok(sectionStart >= 0 && sectionEnd > sectionStart);
+  assert.equal(page, html.slice(sectionStart, sectionEnd), "Worker overlay must exactly match the live portal assignment section");
   for (const element of [
     "redlineDepartmentTabs","redlineDepartmentWorkspace",
     "unitCardOrderPanel","unitCardOrderRows",
-    "redlineCardEditorPanel","redlineUnitCardCanvas","redlineCardMember",
-    "redlineCardTemplateFile","redlineCardField","redlineCardControls",
-    "assignmentRows","assignmentRankOptions","assignmentCityRank",
-    "assignmentCallsignSelect","assignmentModal","assignmentRoleCards"
+    "swatUnitBannerEditorPanel","swatUnitBannerEditorContent",
+    "swatUnitBannerCanvas","swatUnitBannerMember","swatUnitBannerTemplateFile",
+    "swatUnitBannerPublishButton","assignmentRows","assignmentRankOptions",
+    "assignmentCityRank","assignmentCallsignSelect","assignmentModal","assignmentRoleCards"
   ]) {
-    assert.ok(page.includes(element), "missing merged assignments element " + element);
+    assert.ok(page.includes(element), "missing SWAT UNITS portal element " + element);
   }
+  assert.doesNotMatch(page, /redlineCardEditorPanel|redlineUnitCardCanvas|redlineCardTemplateFile|redlineCardControls/);
   for (const department of ["swat","sheriff","fbi","discord"]) {
     assert.ok(page.includes('data-dept="' + department + '"'), "missing " + department + " tab");
   }
-  assert.ok(page.includes("redlinePublishOneCard()"));
-  assert.ok(page.includes("إرسال/تحديث بطاقة العضو في SWAT UNITS"));
-  assert.ok(page.includes("العضو الذي تريد إرسال بطاقته إلى SWAT UNITS"));
-  assert.ok(html.includes("async function redlinePublishOneCard()"));
+  assert.match(overlay, /const nodeIds=\["redlineDepartmentTabs","redlineDepartmentNotice","redlineDepartmentWorkspace"\]/);
+  assert.match(overlay, /window\.loadSwatUnitBannerEditor==="function"\)window\.loadSwatUnitBannerEditor\(\)/);
+  assert.ok(html.includes("async function loadSwatUnitBannerEditor()"));
+  assert.ok(html.includes("async function publishSwatUnitBannerMember()"));
+  assert.ok(html.includes("function openRedlineCardManager()"));
+  assert.ok(html.includes("loadSwatUnitBannerEditor();"));
   assert.ok(html.includes("async function loadDepartmentData()"));
   assert.match(html,/async function renderAssignments\(\)\s*\{\s*if\(!currentCanAdmin&&!currentCanManageAssignments\)return;\s*await loadDepartmentData\(\);/);
   assert.ok(html.includes("function renderAssignmentRows()"));
