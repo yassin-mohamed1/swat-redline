@@ -71,6 +71,24 @@ test("restored assignments page exposes the original member table, role picker a
     assert.ok(html.includes(action), "missing legacy action "+action);
   }
 });
+test("City Rank dropdown is restored after the original portal scripts initialise", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const marker = "const CITY_RANK_RUNTIME_PATCH = \`";
+  const start = overlay.indexOf(marker) + marker.length;
+  const end = overlay.indexOf("\`;", start);
+  assert.ok(start > marker.length && end > start);
+  const patch = overlay.slice(start, end);
+  for (const value of ["swat_commander","deputy_swat_commander","swat_team_leader","swat_supervisor","swat_operator"]) {
+    assert.ok(patch.includes(value), "missing City Rank option " + value);
+  }
+  assert.match(patch, /window\\.openAssignmentModal=wrapped/);
+  assert.match(patch, /new MutationObserver/);
+  assert.match(overlay, /html=html\.slice\(0,bodyEnd\)\+CITY_RANK_RUNTIME_PATCH/);
+  const script = patch.slice(patch.indexOf("<script>") + 8, patch.lastIndexOf("</script>"));
+  new vm.Script(script, {filename:"city-rank-runtime-patch.js"});
+  assert.doesNotMatch(overlay, /assignmentCityRankChoices/);
+});
+
 test("the appended assignments controller is valid JavaScript", async () => {
   const html=await read("../index.html");
   const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
