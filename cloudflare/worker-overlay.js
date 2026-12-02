@@ -2114,6 +2114,244 @@ schedule();
 })();
 </script>`;
 
+const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
+(function(){
+ "use strict";
+ if(window.__redlineStartupAndDiscordRolesInstalled)return;
+ window.__redlineStartupAndDiscordRolesInstalled=true;
+ const nativeFetch=window.fetch.bind(window),apiCache=new Map(),apiInflight=new Map(),cacheTtl=90000;
+ function invalidatePath(path){
+  for(const key of Array.from(apiCache.keys()))try{if(new URL(key).pathname===path)apiCache.delete(key);}catch{}
+  for(const key of Array.from(apiInflight.keys()))try{if(new URL(key).pathname===path)apiInflight.delete(key);}catch{}
+ }
+ window.fetch=async function(input,init){
+  let url,method;
+  try{url=new URL(input instanceof Request?input.url:String(input),location.href);method=String((init&&init.method)||(input instanceof Request?input.method:"GET")).toUpperCase();}
+  catch{return nativeFetch(input,init);}
+  if(url.origin!==location.origin||!url.pathname.startsWith("/api/"))return nativeFetch(input,init);
+  if(method!=="GET"){invalidatePath(url.pathname);return nativeFetch(input,init);}
+  if(url.pathname==="/api/auth/session"||url.pathname==="/api/auth/logout")return nativeFetch(input,init);
+  const key=url.pathname+url.search,now=Date.now(),cached=apiCache.get(key);
+  if(cached&&now-cached.at<cacheTtl)return cached.response.clone();
+  if(cached)apiCache.delete(key);
+  let pending=apiInflight.get(key);
+  if(!pending){
+   pending=nativeFetch(input,init).then(response=>{
+    if(response.ok&&String(response.headers.get("content-type")||"").toLowerCase().includes("application/json")){
+     apiCache.set(key,{at:Date.now(),response:response.clone()});
+     while(apiCache.size>180)apiCache.delete(apiCache.keys().next().value);
+    }
+    return response;
+   }).finally(()=>apiInflight.delete(key));
+   apiInflight.set(key,pending);
+  }
+  return (await pending).clone();
+ };
+ const splash=document.getElementById("portalSplash");
+ if(splash)splash.classList.add("is-ready");
+ window.setTimeout(function(){try{portalSplashHoldElapsed=true;dismissPortalSplash();}catch{}},10000);
+ const style=document.createElement("style");
+ style.id="redlineStartupAndDiscordRolesStyles";
+ style.textContent=
+ '#page-assignments #redlineDepartmentTabs [data-dept="discord"]{display:none!important}'+
+ '#page-discord-roles .droles-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}'+
+ '#page-discord-roles .droles-hero h2{margin:0 0 6px;font-size:20px;font-weight:950;color:#f4f6fa}'+
+ '#page-discord-roles .droles-hero p{margin:0;color:#9ca8b8;font-size:12px;line-height:1.8}'+
+ '#page-discord-roles .droles-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin-bottom:15px}'+
+ '#page-discord-roles .droles-stat{padding:15px 16px;border:1px solid #303b4c;border-radius:12px;background:linear-gradient(145deg,#1a2433,#101720);display:grid;gap:7px;box-shadow:0 8px 22px #0003}'+
+ '#page-discord-roles .droles-stat span{font-size:11px;color:#aab6c7;font-weight:750}'+
+ '#page-discord-roles .droles-stat strong{font-size:25px;color:#f4f6fa;font-weight:950;line-height:1.1}'+
+ '#page-discord-roles .droles-layout{display:grid;grid-template-columns:minmax(260px,.82fr) minmax(430px,1.45fr);gap:14px;align-items:start}'+
+ '#page-discord-roles .droles-panel{min-width:0;border:1px solid #303b4c;border-radius:13px;background:linear-gradient(145deg,#17202d,#0e141d);overflow:hidden}'+
+ '#page-discord-roles .droles-panel-head{padding:15px 17px;border-bottom:1px solid #303b4c;background:linear-gradient(110deg,#202c3d,#151d29)}'+
+ '#page-discord-roles .droles-panel-head h3{margin:0;color:#f1f4fa;font-size:14px;font-weight:900}'+
+ '#page-discord-roles .droles-panel-head p{margin:5px 0 0;color:#98a6b9;font-size:10px;line-height:1.7}'+
+ '#page-discord-roles .droles-panel-body{padding:14px;display:grid;gap:12px}'+
+ '#page-discord-roles .droles-search{width:100%;min-height:41px;padding:9px 12px;border:1px solid #38475b;border-radius:9px;background:#0b121c;color:#f3f6fb;font:inherit;box-sizing:border-box}'+
+ '#page-discord-roles .droles-search:focus{outline:2px solid #3a76bf55;border-color:#5595dc}'+
+ '#page-discord-roles .droles-member-list{display:grid;gap:7px;max-height:610px;overflow:auto;padding:1px}'+
+ '#page-discord-roles .droles-member{display:flex;align-items:center;gap:10px;width:100%;min-width:0;padding:10px;border:1px solid #2d3b4e;border-radius:10px;background:#101a28;color:#edf3fb;text-align:right;cursor:pointer;transition:border-color .14s,background .14s}'+
+ '#page-discord-roles .droles-member:hover{border-color:#527ca9;background:#16243a}'+
+ '#page-discord-roles .droles-member.active{border-color:#5d9bd8;background:linear-gradient(110deg,#1d3653,#162337);box-shadow:inset -3px 0 #5d9bd8}'+
+ '#page-discord-roles .droles-member img{width:38px;height:38px;flex:0 0 38px;border-radius:50%;object-fit:cover;border:1px solid #3b526d;background:#0a111a}'+
+ '#page-discord-roles .droles-member-info{display:grid;gap:4px;min-width:0;flex:1}'+
+ '#page-discord-roles .droles-member-info strong{font-size:11px;font-weight:900;overflow-wrap:anywhere;color:#f2f6fb}'+
+ '#page-discord-roles .droles-member-info small{font-size:9px;color:#92a2b7;direction:ltr;text-align:right}'+
+ '#page-discord-roles .droles-member-meta{font-size:9px;color:#a6c7e8;white-space:nowrap}'+
+ '#page-discord-roles .droles-empty{padding:20px 12px;border:1px dashed #3c4b60;border-radius:9px;text-align:center;color:#9cabbf;font-size:11px;line-height:1.8}'+
+ '#page-discord-roles .droles-selected{display:flex;align-items:center;gap:13px;padding:13px;border:1px solid #3d5068;border-radius:11px;background:linear-gradient(110deg,#1b2b40,#101925)}'+
+ '#page-discord-roles .droles-selected img{width:54px;height:54px;flex:0 0 54px;object-fit:cover;border-radius:50%;border:1px solid #628ab6;background:#0b1420}'+
+ '#page-discord-roles .droles-selected div{display:grid;gap:5px;min-width:0}'+
+ '#page-discord-roles .droles-selected strong{font-size:14px;color:#f4f6fa;overflow-wrap:anywhere}'+
+ '#page-discord-roles .droles-selected small{font-size:10px;color:#9fb0c5;direction:ltr;text-align:right}'+
+ '#page-discord-roles .droles-status{padding:10px 12px;border:1px solid #34455a;border-radius:9px;background:#0c1521;color:#b8c9dc;font-size:11px;line-height:1.7;min-height:18px}'+
+ '#page-discord-roles .droles-status.success{border-color:#27634a;color:#9be2bd;background:#10251f}'+
+ '#page-discord-roles .droles-status.error{border-color:#743e45;color:#ffb3b3;background:#2a171c}'+
+ '#page-discord-roles .droles-role-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:430px;overflow:auto}'+
+ '#page-discord-roles .droles-role{display:flex;align-items:flex-start;gap:9px;min-width:0;padding:11px;border:1px solid #304158;border-radius:9px;background:#111c2a;color:#eef3fa;cursor:pointer}'+
+ '#page-discord-roles .droles-role:has(input:checked){border-color:#4e8ecb;background:#162c45}'+
+ '#page-discord-roles .droles-role.unavailable{opacity:.68;cursor:not-allowed}'+
+ '#page-discord-roles .droles-role input{margin-top:2px;flex:0 0 15px;accent-color:#5394d4}'+
+ '#page-discord-roles .droles-role span{display:grid;gap:4px;min-width:0}'+
+ '#page-discord-roles .droles-role b{font-size:11px;font-weight:850;overflow-wrap:anywhere}'+
+ '#page-discord-roles .droles-role small{font-size:9px;color:#98acc4;line-height:1.55;overflow-wrap:anywhere}'+
+ '#page-discord-roles .droles-actions{display:flex;gap:9px;flex-wrap:wrap}'+
+ '#page-discord-roles .droles-actions .btn{min-height:42px;font-weight:850}'+
+ '#page-discord-roles .droles-actions .btn:disabled{opacity:.45;cursor:not-allowed}'+
+ '#page-discord-roles .droles-assignment-table{width:100%;border-collapse:separate;border-spacing:0;min-width:610px}'+
+ '#page-discord-roles .droles-assignment-table th{padding:12px 11px;background:#1b293a;color:#bfd2e8;font-size:10px;text-align:right;border-bottom:1px solid #354a62;white-space:nowrap}'+
+ '#page-discord-roles .droles-assignment-table td{padding:11px;border-bottom:1px solid #28384c;color:#e4ebf4;font-size:11px;vertical-align:middle}'+
+ '#page-discord-roles .droles-table-wrap{overflow-x:auto;border:1px solid #334257;border-radius:10px}'+
+ '#page-discord-roles .droles-inline-btn{padding:6px 10px;border:1px solid #496786;border-radius:7px;background:#16283c;color:#deedfc;font-size:10px;cursor:pointer}'+
+ '@media(max-width:980px){#page-discord-roles .droles-layout{grid-template-columns:1fr}#page-discord-roles .droles-member-list{max-height:300px}}'+
+ '@media(max-width:640px){#page-discord-roles .droles-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#page-discord-roles .droles-role-list{grid-template-columns:1fr}#page-discord-roles .droles-hero h2{font-size:17px}}';
+ document.head.appendChild(style);
+ const adminPageState={selectedId:"",memberQuery:"",roleQuery:"",status:"",statusType:"",busy:false};let dedicatedPage=null;
+ function ensureDiscordRolesPage(){
+  const nav=document.getElementById("nav"),assignmentsNav=document.getElementById("assignmentsNav");let navButton=document.getElementById("discordRolesNav");
+  if(!navButton&&nav&&assignmentsNav){navButton=document.createElement("button");navButton.id="discordRolesNav";navButton.type="button";navButton.dataset.page="discord-roles";navButton.style.display="none";navButton.innerHTML='<span class="ico">⚙</span> إدارة رتب وصلاحيات Discord';assignmentsNav.insertAdjacentElement("afterend",navButton);}
+  if(!dedicatedPage)dedicatedPage=document.getElementById("page-discord-roles");
+  if(!dedicatedPage){const host=document.querySelector(".content");if(host){dedicatedPage=document.createElement("section");dedicatedPage.className="page";dedicatedPage.id="page-discord-roles";dedicatedPage.innerHTML='<div class="sectionhead"><div><h2>إدارة رتب وصلاحيات Discord</h2><div class="sub">إدارة الرتب الإدارية للأعضاء بصورة مستقلة عن تعيينات S.W.A.T وSHERIFF وFBI.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-droles-action="refresh">↻ تحديث البيانات</button></div></div><div class="droles-root"><div class="droles-empty">جارٍ تجهيز إدارة رتب Discord...</div></div>';const assignmentPage=document.getElementById("page-assignments");if(assignmentPage)assignmentPage.insertAdjacentElement("afterend",dedicatedPage);else host.appendChild(dedicatedPage);}}
+  if(navButton){try{navButton.style.display=(typeof currentCanAdmin!=="undefined"&&currentCanAdmin)?"flex":"none";}catch{}}
+  return dedicatedPage;
+ }
+ function roleEscape(value){return String(value===undefined||value===null?"":value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+ function currentDepartmentData(){const state=window.redlineDepartmentState;return state&&state.data&&Array.isArray(state.data.members)?state.data:null;}
+ function activeMember(member){return member&&member.is_active!==false&&!member.is_banned;}
+ function assignedAdminMembers(data){return (data.members||[]).filter(member=>Array.isArray(member.admin_assignment?.role_ids)&&member.admin_assignment.role_ids.length);}
+ function renderDiscordRoleMemberList(data){
+  if(!dedicatedPage)return;const root=dedicatedPage.querySelector("#drolesMemberList");if(!root)return;
+  const query=String(adminPageState.memberQuery||"").trim().toLowerCase(),members=(data.members||[]).filter(member=>{const text=[member.display_name,member.username,member.discord_user_id,(member.admin_assignment?.role_names||[]).join(" ")].join(" ").toLowerCase();return !query||text.includes(query);});
+  if(!members.length){root.innerHTML='<div class="droles-empty">لا يوجد أعضاء يطابقون البحث.</div>';return;}
+  root.innerHTML=members.map(member=>{
+   const id=String(member.discord_user_id),current=member.admin_assignment?.role_names||[],selected=id===String(adminPageState.selectedId);
+   const avatar=member.avatar_url?'<img src="'+roleEscape(member.avatar_url)+'" alt="" loading="lazy">':'<div style="width:38px;height:38px;border-radius:50%;background:#1b2b40;border:1px solid #3b526d;display:grid;place-items:center;color:#c9d7e8;font-weight:900">'+roleEscape(String(member.display_name||member.username||"?").slice(0,1))+'</div>';
+   const state=!activeMember(member)?"حساب موقوف/محظور":current.length?current.length+" رتبة إدارية":"بدون رتب إدارية";
+   return '<button type="button" class="droles-member '+(selected?"active":"")+'" data-droles-member="'+roleEscape(id)+'">'+avatar+'<span class="droles-member-info"><strong>'+roleEscape(member.display_name||member.username||"Discord user")+'</strong><small>'+roleEscape(member.username?"@"+member.username+" • "+id:id)+'</small></span><span class="droles-member-meta">'+roleEscape(state)+'</span></button>';
+  }).join("");
+ }
+ function renderDiscordRoleOptions(data,member){
+  if(!dedicatedPage)return;const root=dedicatedPage.querySelector("#drolesRoleList");if(!root)return;
+  const query=String(adminPageState.roleQuery||"").trim().toLowerCase(),roles=(Array.isArray(data.adminRoles)?data.adminRoles:[]).filter(role=>!query||String(role.name||"").toLowerCase().includes(query));
+  if(!roles.length){root.innerHTML='<div class="droles-empty" style="grid-column:1/-1">لا توجد رتب إدارية متاحة تطابق البحث. يتم استبعاد رتب القطاعات تلقائيًا.</div>';return;}
+  const selectedIds=new Set((member?.admin_assignment?.role_ids||[]).map(String)),canManage=Boolean(data.bot?.can_manage_roles);
+  root.innerHTML=roles.map(role=>{
+   const id=String(role.id),checked=selectedIds.has(id),assignable=Boolean(role.assignable)&&canManage;
+   const unavailable=role.assignable?(!canManage?"البوت لا يمتلك Manage Roles حاليًا":String(role.unavailable_reason||"غير متاحة حاليًا")):String(role.unavailable_reason||"غير متاحة بسبب صلاحية Discord أو ترتيب البوت");
+   return '<label class="droles-role '+(assignable?"":"unavailable")+'"><input type="checkbox" data-admin-role="'+roleEscape(id)+'" '+(checked?"checked ":"")+(assignable?"":"disabled")+'><span><b>'+roleEscape(role.name||"Role")+'</b><small>'+(assignable?"متاحة للتعيين بواسطة البوت":roleEscape(unavailable))+(checked&&!assignable?" • محفوظة ولا يمكن تغييرها من صلاحيات البوت الحالية":"")+'</small></span></label>';
+  }).join("");
+ }
+ function renderDiscordRoleAssignmentsTable(data){
+  if(!dedicatedPage)return;const root=dedicatedPage.querySelector("#drolesAssignmentsRows");if(!root)return;const rows=assignedAdminMembers(data);
+  if(!rows.length){root.innerHTML='<tr><td colspan="4"><div class="droles-empty">لا توجد تعيينات إدارية مسجلة حتى الآن.</div></td></tr>';return;}
+  root.innerHTML=rows.map(member=>{const names=Array.isArray(member.admin_assignment?.role_names)?member.admin_assignment.role_names:[],updated=member.admin_assignment?.updated_at?new Date(member.admin_assignment.updated_at).toLocaleString("ar-SA"):"—";return '<tr><td>'+roleEscape(member.display_name||member.username||member.discord_user_id)+'</td><td>'+roleEscape(member.discord_user_id)+'</td><td>'+roleEscape(names.join(" • ")||"—")+'</td><td>'+roleEscape(updated)+' <button type="button" class="droles-inline-btn" data-droles-member="'+roleEscape(member.discord_user_id)+'">تعديل</button></td></tr>';}).join("");
+ }
+ function setDiscordRoleStatus(message,type){adminPageState.status=String(message||"");adminPageState.statusType=type||"";const root=dedicatedPage&&dedicatedPage.querySelector("#drolesStatus");if(root){root.textContent=adminPageState.status;root.className="droles-status"+(type?" "+type:"");}}
+ window.renderDedicatedDiscordRolesPage=function(){
+  const page=ensureDiscordRolesPage();if(!page)return;const root=page.querySelector(".droles-root"),data=currentDepartmentData();
+  if(!data){if(root)root.innerHTML='<div class="droles-empty">جارٍ تحميل دليل الأفراد ورتب Discord الإدارية...</div>';return;}
+  const members=data.members||[],roles=data.adminRoles||[];
+  if(!members.some(member=>String(member.discord_user_id)===String(adminPageState.selectedId))){const first=members.find(activeMember)||members[0];adminPageState.selectedId=first?String(first.discord_user_id):"";}
+  const selected=members.find(member=>String(member.discord_user_id)===String(adminPageState.selectedId))||null,currentIds=selected?.admin_assignment?.role_ids||[],assigned=assignedAdminMembers(data).length,available=roles.filter(role=>role.assignable).length,canManage=Boolean(data.bot?.can_manage_roles);
+  const image=selected?.avatar_url?'<img src="'+roleEscape(selected.avatar_url)+'" alt="">':'<div style="width:54px;height:54px;flex:0 0 54px;border-radius:50%;background:#1b2b40;border:1px solid #628ab6;display:grid;place-items:center;color:#c9d7e8;font-size:18px;font-weight:900">'+roleEscape(String(selected?.display_name||selected?.username||"?").slice(0,1))+'</div>';
+  root.innerHTML=
+   '<div class="droles-stats"><div class="droles-stat"><span>أفراد الدليل</span><strong>'+members.length+'</strong></div><div class="droles-stat"><span>أعضاء لديهم رتب إدارية</span><strong>'+assigned+'</strong></div><div class="droles-stat"><span>رتب إدارية قابلة للتعيين</span><strong>'+available+'</strong></div><div class="droles-stat"><span>صلاحية البوت</span><strong style="font-size:15px;color:'+(canManage?"#9be2bd":"#ffb3b3")+'">'+(canManage?"متاحة":"غير متاحة")+'</strong></div></div>'+
+   '<div class="droles-layout"><section class="droles-panel"><header class="droles-panel-head"><h3>اختيار العضو</h3><p>اختر عضوًا من دليل الأفراد لعرض الرتب الإدارية المسجلة له.</p></header><div class="droles-panel-body"><input class="droles-search" id="drolesMemberSearch" type="search" autocomplete="off" placeholder="ابحث باسم العضو أو Discord ID..." value="'+roleEscape(adminPageState.memberQuery)+'"><div class="droles-member-list" id="drolesMemberList"></div></div></section>'+
+   '<section class="droles-panel"><header class="droles-panel-head"><h3>إدارة الرتب الإدارية</h3><p>هذه القائمة تستبعد رتب S.W.A.T وSHERIFF وFBI. لا يتم تعديل City Rank أو Call Sign من هنا.</p></header><div class="droles-panel-body">'+
+    (selected?'<div class="droles-selected">'+image+'<div><strong>'+roleEscape(selected.display_name||selected.username||"Discord user")+'</strong><small>'+roleEscape(selected.discord_user_id)+'</small><span class="droles-member-meta">'+(activeMember(selected)?"حساب نشط":selected.is_banned?"محظور":"موقوف")+'</span></div></div>':'<div class="droles-empty">لا يوجد عضو محدد.</div>')+
+    '<div class="droles-status">'+roleEscape(canManage?"البوت متصل ويستطيع إدارة الرتب الواقعة أسفل رتبته. الرتب الأعلى أو المحمية ستظل معطلة.":"البوت لا يمتلك صلاحية Manage Roles حاليًا؛ التعيين والمزامنة متوقفان حتى إصلاح الصلاحية.")+'</div>'+
+    '<input class="droles-search" id="drolesRoleSearch" type="search" autocomplete="off" placeholder="ابحث باسم الرتبة الإدارية..." value="'+roleEscape(adminPageState.roleQuery)+'"><div class="droles-role-list" id="drolesRoleList"></div>'+
+    (selected&&currentIds.length?'<div class="droles-status">الرتب المحفوظة لهذا العضو: '+roleEscape((selected.admin_assignment.role_names||[]).join(" • ")||currentIds.join(", "))+'</div>':'')+
+    '<div class="droles-actions"><button class="btn primary" type="button" data-droles-action="save" '+(!selected||!activeMember(selected)||!canManage||adminPageState.busy?"disabled":"")+'>حفظ ومزامنة Discord</button><button class="btn danger" type="button" data-droles-action="remove" '+(!selected||!activeMember(selected)||!canManage||!currentIds.length||adminPageState.busy?"disabled":"")+'>إزالة الرتب الإدارية</button></div>'+
+    '<div id="drolesStatus" class="droles-status '+(adminPageState.statusType||"")+'" aria-live="polite">'+roleEscape(adminPageState.status)+'</div></div></section></div>'+
+   '<section class="droles-panel" style="margin-top:14px"><header class="droles-panel-head"><h3>سجل التعيينات الإدارية</h3><p>ملخص التعيينات المحفوظة في قاعدة البيانات، دون إظهار رتب القطاعات.</p></header><div class="droles-panel-body"><div class="droles-table-wrap"><table class="droles-assignment-table"><thead><tr><th>العضو</th><th>Discord ID</th><th>الرتب الإدارية</th><th>آخر تحديث</th></tr></thead><tbody id="drolesAssignmentsRows"></tbody></table></div></div></section>';
+  renderDiscordRoleMemberList(data);renderDiscordRoleOptions(data,selected);renderDiscordRoleAssignmentsTable(data);
+  if(!page.dataset.bound){
+   page.addEventListener("click",async function(event){
+    const memberButton=event.target&&event.target.closest?event.target.closest("[data-droles-member]"):null;
+    if(memberButton&&page.contains(memberButton)){adminPageState.selectedId=String(memberButton.getAttribute("data-droles-member")||"");adminPageState.status="";adminPageState.statusType="";window.renderDedicatedDiscordRolesPage();return;}
+    const actionButton=event.target&&event.target.closest?event.target.closest("[data-droles-action]"):null;
+    if(actionButton&&page.contains(actionButton)){
+     const action=actionButton.getAttribute("data-droles-action");
+     if(action==="refresh"){if(typeof window.loadDepartmentData==="function"){actionButton.disabled=true;setDiscordRoleStatus("جارٍ تحديث الأعضاء والرتب الإدارية...");await window.loadDepartmentData();adminPageState.status="تم تحديث البيانات.";adminPageState.statusType="success";window.renderDedicatedDiscordRolesPage();}return;}
+     await saveDiscordAdminRoles(action==="remove");
+    }
+   });
+   page.addEventListener("input",function(event){
+    const target=event.target,data=currentDepartmentData();if(!data)return;
+    if(target&&target.id==="drolesMemberSearch"){adminPageState.memberQuery=target.value;renderDiscordRoleMemberList(data);}
+    else if(target&&target.id==="drolesRoleSearch"){adminPageState.roleQuery=target.value;const member=(data.members||[]).find(item=>String(item.discord_user_id)===String(adminPageState.selectedId))||null;renderDiscordRoleOptions(data,member);}
+   });
+   page.dataset.bound="1";
+  }
+ };
+ async function saveDiscordAdminRoles(remove){
+  const data=currentDepartmentData(),member=(data?.members||[]).find(item=>String(item.discord_user_id)===String(adminPageState.selectedId));
+  if(!member){setDiscordRoleStatus("اختر عضوًا أولًا.","error");return;}
+  if(!activeMember(member)){setDiscordRoleStatus("لا يمكن إدارة رتب حساب موقوف أو محظور.","error");return;}
+  const roleIds=remove?[]:Array.from(dedicatedPage.querySelectorAll("#drolesRoleList input[data-admin-role]:checked:not(:disabled)")).map(input=>String(input.value));
+  if(!remove&&!roleIds.length){setDiscordRoleStatus("اختر رتبة إدارية واحدة على الأقل. لإزالة الرتب الحالية استخدم زر إزالة الرتب الإدارية.","error");return;}
+  if(!window.confirm(remove?"تأكيد إزالة الرتب الإدارية القابلة للإدارة لهذا العضو؟ رتب القطاعات والرتب المحمية ستظل كما هي.":"تأكيد حفظ الرتب الإدارية المحددة ومزامنتها مع Discord؟"))return;
+  adminPageState.busy=true;setDiscordRoleStatus(remove?"جارٍ إزالة الرتب الإدارية فقط...":"جارٍ حفظ الرتب الإدارية ومزامنتها مع Discord...");
+  const buttons=dedicatedPage.querySelectorAll("[data-droles-action]");buttons.forEach(button=>{if(["save","remove"].includes(button.getAttribute("data-droles-action")))button.disabled=true;});
+  try{
+   const response=await window.fetch("/api/admin/members?departmentAssignments=1",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:remove?"remove_admin_roles":"save_admin_role_assignment",discord_user_id:adminPageState.selectedId,role_ids:roleIds})});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok||result.ok===false)throw new Error(result.error||"تعذّر تنفيذ العملية على Discord.");
+   if(typeof window.loadDepartmentData==="function")await window.loadDepartmentData();
+   adminPageState.status=remove?"تمت إزالة الرتب الإدارية القابلة للإدارة. رتب القطاعات والرتب المحمية لم تتغير.":"تم حفظ الرتب الإدارية ومزامنتها بنجاح.";
+   adminPageState.statusType="success";adminPageState.busy=false;window.renderDedicatedDiscordRolesPage();
+  }catch(error){adminPageState.status=error?.message||"تعذّر حفظ الرتب الإدارية.";adminPageState.statusType="error";adminPageState.busy=false;window.renderDedicatedDiscordRolesPage();}
+ }
+ window.preloadPortalStartupData=async function(){
+  if(window.__redlinePortalPreloadPromise)return window.__redlinePortalPreloadPromise;
+  window.__redlinePortalPreloadPromise=(async function(){
+   const started=Date.now(),tasks=[],errors=[];
+   function add(name,fn){if(typeof fn!=="function")return;tasks.push(Promise.resolve().then(fn).catch(error=>{errors.push({name:name,error:String(error?.message||error||"unknown")});}));}
+   add("public-site-images",typeof loadPublicSiteImages==="function"?loadPublicSiteImages:null);
+   add("site-gallery",typeof renderSiteGallery==="function"?renderSiteGallery:null);
+   add("discord-notification-preference",typeof loadDiscordNotificationPreference==="function"?loadDiscordNotificationPreference:null);
+   add("personnel-and-login-activity",typeof renderPersonnel==="function"?renderPersonnel:null);
+   add("department-assignments",typeof window.loadDepartmentData==="function"?window.loadDepartmentData:null);
+   add("warnings",typeof renderWarnings==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?renderWarnings:null);
+   add("attention-alerts",typeof refreshAttentionAlerts==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?()=>refreshAttentionAlerts(true):null);
+   add("attendance-and-leaves",typeof renderAttendance==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?renderAttendance:null);
+   add("my-leave-requests",typeof loadMyAttendanceLeaveRequests==="function"?loadMyAttendanceLeaveRequests:null);
+   add("saved-discord-messages",typeof loadDiscordSavedMessages==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?loadDiscordSavedMessages:null);
+   add("discord-message-channels",typeof loadDiscordMessageChannels==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?()=>loadDiscordMessageChannels(true):null);
+   add("discord-message-mentions",typeof loadDiscordMentionOptions==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?()=>loadDiscordMentionOptions(true):null);
+   add("resignation-admin-requests",typeof window.loadResignationAdminRequests==="function"&&typeof currentCanAdmin!=="undefined"&&currentCanAdmin?window.loadResignationAdminRequests:null);
+   add("personal-resignation-requests",()=>window.fetch("/api/warnings?my_resignation_requests=1",{credentials:"same-origin",cache:"no-store"}));
+   if(typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings)add("resignation-review-requests",()=>window.fetch("/api/warnings?resignation_requests=1",{credentials:"same-origin",cache:"no-store"}));
+   await Promise.allSettled(tasks);
+   const urls=new Set();
+   function addUrl(value){if(typeof value!=="string"||!value.trim())return;try{const url=new URL(value,location.href);if(["http:","https:"].includes(url.protocol))urls.add(url.href);}catch{}}
+   function collectImages(value,depth){
+    if(!value||depth>4)return;
+    if(Array.isArray(value)){value.slice(0,160).forEach(item=>collectImages(item,depth+1));return;}
+    if(typeof value!=="object")return;
+    for(const key of ["avatar_url","image","image_url","url","src","banner","background","logo","logoSidebar","logoLoading","logoLogin"])if(typeof value[key]==="string")addUrl(value[key]);
+    if(Array.isArray(value.images))value.images.slice(0,30).forEach(addUrl);
+    if(Array.isArray(value.gallery))value.gallery.slice(0,40).forEach(item=>{if(typeof item==="string")addUrl(item);else addUrl(item?.url);});
+    if(depth<3)for(const key of ["people","cases","investigations","members","announcements","siteNotices"])if(value[key])collectImages(value[key],depth+1);
+   }
+   try{if(typeof siteSettings!=="undefined")collectImages(siteSettings,0);if(typeof people!=="undefined")collectImages(people,0);if(typeof cases!=="undefined")collectImages(cases,0);if(typeof investigations!=="undefined")collectImages(investigations,0);}catch{}
+   const departmentData=currentDepartmentData();if(departmentData)collectImages(departmentData,0);
+   if(window.redlineDepartmentState){addUrl(window.redlineDepartmentState.templateUrl);addUrl(window.redlineDepartmentState.data?.swatUnitBanner?.templateUrl);}
+   const list=Array.from(urls).slice(0,140);let cursor=0;
+   async function imageWorker(){while(true){const n=cursor++;if(n>=list.length)return;await new Promise(resolve=>{const img=new Image(),timer=setTimeout(()=>{img.onload=null;img.onerror=null;resolve();},5500);img.onload=()=>{clearTimeout(timer);resolve();};img.onerror=()=>{clearTimeout(timer);resolve();};img.src=list[n];});}}
+   await Promise.all(Array.from({length:Math.min(5,list.length)},imageWorker));
+   try{if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,2500))]);}catch{}
+   window.__redlinePreloadSummary={completed:tasks.length,errors:errors,imagesWarmed:list.length,durationMs:Date.now()-started};
+   ensureDiscordRolesPage();window.renderDedicatedDiscordRolesPage();return window.__redlinePreloadSummary;
+  })();
+  return window.__redlinePortalPreloadPromise;
+ };
+ ensureDiscordRolesPage();window.renderDedicatedDiscordRolesPage();
+ window.dispatchEvent(new CustomEvent("redline-startup-runtime-ready"));
+})();
+</script>`;
+
 async function fetchUpdatedIndex(request,env,ctx) {
   const response=await legacy.fetch(request,env,ctx);
   const contentType=response.headers.get("content-type")||"";
@@ -2122,6 +2360,25 @@ async function fetchUpdatedIndex(request,env,ctx) {
   // The production portal HTML is embedded in the legacy Worker module.
   // Keep Sheriff role selection optional in the served HTML without rebuilding
   // or replacing that preserved legacy asset bundle.
+
+  const discordRolesNavOld='<button data-page="assignments" id="assignmentsNav" style="display:none"><span class="ico">🎖</span> التعيينات والنداءات</button>';
+  const discordRolesNavNew=discordRolesNavOld+'<button data-page="discord-roles" id="discordRolesNav" style="display:none"><span class="ico">⚙</span> إدارة رتب وصلاحيات Discord</button>';
+  if(html.includes(discordRolesNavOld))html=html.replace(discordRolesNavOld,discordRolesNavNew);
+  else if(!html.includes('id="discordRolesNav"'))console.warn("Dedicated Discord Roles navigation anchor was not found.");
+  html=html.replace("['personnelNav','assignmentsNav','auditNav']","['personnelNav','assignmentsNav','discordRolesNav','auditNav']");
+  html=html.replace("['personnel','assignments','warnings','messages','attendance','audit','attention-alerts']","['personnel','assignments','discord-roles','warnings','messages','attendance','audit','attention-alerts']");
+  html=html.replace("assignments:'التعيينات',warnings:'التحذيرات'","assignments:'التعيينات','discord-roles':'إدارة رتب وصلاحيات Discord',warnings:'التحذيرات'");
+  const discordRolesPageRoute="if(page==='personnel'&&currentCanAdmin)renderPersonnel();if(page==='assignments'&&currentCanAdmin)renderAssignments();";
+  if(html.includes(discordRolesPageRoute))html=html.replace(discordRolesPageRoute,discordRolesPageRoute+"if(page==='discord-roles'&&currentCanAdmin)window.renderDedicatedDiscordRolesPage?.();");
+  const startupLoadOld='    loadSiteSettings();\n    renderAll();';
+  const startupLoadNew='    await loadSiteSettings();\n    renderAll();\n    if(typeof window.preloadPortalStartupData!=="function")await new Promise(resolve=>{const timer=setTimeout(resolve,12000);document.addEventListener("redline-startup-runtime-ready",()=>{clearTimeout(timer);resolve();},{once:true});});\n    if(typeof window.preloadPortalStartupData==="function")await window.preloadPortalStartupData();';
+  if(html.includes(startupLoadOld))html=html.replace(startupLoadOld,startupLoadNew);
+  else if(!html.includes('await window.preloadPortalStartupData()'))console.warn("Startup preload insertion point was not found.");
+  const splashFinishOld='  }finally{\n    portalBootReady=true;\n    document.getElementById(\'portalSplash\')?.classList.add(\'is-ready\');\n    setTimeout(()=>{portalSplashHoldElapsed=true;dismissPortalSplash();},10000);\n  }';
+  const splashFinishNew='  }finally{\n    portalBootReady=true;\n    dismissPortalSplash();\n  }';
+  if(html.includes(splashFinishOld))html=html.replace(splashFinishOld,splashFinishNew);
+  else if(!html.includes('portalBootReady=true;\n    dismissPortalSplash();'))console.warn("Splash completion block was not found.");
+
   const sheriffRoleValidationOld='if(action==="save_department_assignment"&&!rankRoleIds.length){deptStatus("اختر رتبة Discord واحدة على الأقل.","error");return;}';
   const sheriffRoleValidationNew='if(action==="save_department_assignment"&&dept!=="sheriff"&&dept!=="fbi"&&!rankRoleIds.length){deptStatus("اختر رتبة Discord واحدة على الأقل.","error");return;}';
   const sheriffSavingStatusOld='deptStatus("جارٍ حفظ التعيين ومزامنة Discord...");';
@@ -2216,7 +2473,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   html=html.slice(0,start)+ASSIGNMENT_PAGE+html.slice(end);
   const bodyEnd=html.toLowerCase().lastIndexOf("</body>");
   if(bodyEnd<0)return new Response(html,{status:response.status,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
-  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+FBI_DEPARTMENT_RUNTIME_PATCH+"\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
+  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+FBI_DEPARTMENT_RUNTIME_PATCH+"\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
   // Keep the original portal assignment controller from the ASSETS page. Do not override its handlers.
   const headers=new Headers(response.headers);
   headers.delete("content-length");
