@@ -1170,13 +1170,14 @@ async function handlePublishDepartmentCard(url,key,token,guildId,user,body,res) 
   const name=assignmentMemberName(member,profile.display_name||"REDLINE Member");
   const bytes=Uint8Array.from(atob(match[1]),ch=>ch.charCodeAt(0));
   const reference=crypto.randomUUID();
-  const embed={
-    color:0xD92735,description:"**"+String(name).replace(/[\\_*~|>]/g,ch=>String.fromCharCode(92)+ch).slice(0,150)+"**",
-    image:{url:"attachment://redline-personnel-card.png"},
-    footer:{text:"REDLINE • PERSONNEL ID"},
-    timestamp:new Date().toISOString()
+  // Send the card as a native Discord attachment, not as an embed.
+  // embeds: [] also clears the previous embed when updating an older card message.
+  const payload={
+    content:"<@"+targetId+">",
+    embeds:[],
+    attachments:[{id:0,filename:"redline-personnel-card.png",description:"REDLINE personnel identity card"}],
+    allowed_mentions:{parse:[],users:[targetId]}
   };
-  const payload={content:"<@"+targetId+">",embeds:[embed],attachments:[{id:0,filename:"redline-personnel-card.png",description:"REDLINE personnel identity card"}],allowed_mentions:{parse:[],users:[targetId]}};
   const form=new FormData();
   form.append("payload_json",JSON.stringify(payload));
   form.append("files[0]",new Blob([bytes],{type:"image/png"}),"redline-personnel-card.png");
