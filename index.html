@@ -2403,7 +2403,7 @@ body.redline-card-manager-open{overflow:hidden}
 <div id="leaveHubResignations" class="leave-hub-screen" hidden>
  <div class="leave-hub-subpage-head">
   <div class="leave-hub-subpage-title"><button class="btn leave-hub-back" type="button" onclick="returnLeaveHubHome()">← رجوع</button><div><h2>الاستقالات</h2><div class="sub">طلبات الاستقالة من الموقع وDiscord، ومراجعتها وبطاقات الأعضاء المعتمدة.</div></div></div>
-  <div class="leave-hub-subpage-actions"><button class="btn primary" id="resignationNewRequestButton" type="button" onclick="toggleResignationRequestForm()">＋ طلب استقالة جديدة</button></div>
+  <div class="leave-hub-subpage-actions"><button class="btn" id="resignationCardDesignerButton" type="button" style="display:none" onclick="openResignationCardDesigner()">✎ تعديل بطاقة الاستقالة</button><button class="btn primary" id="resignationNewRequestButton" type="button" onclick="toggleResignationRequestForm()">＋ طلب استقالة جديدة</button></div>
  </div>
  <div id="resignationRequestPanel" class="panel leave-hub-request-panel" hidden>
   <div class="panelhead"><div><h3>طلب استقالة جديد</h3><span class="sub">يمكنك التقديم من هنا أو من زر «طلب الاستقالة» الموجود في روم الاستقالات على Discord.</span></div><button class="btn" type="button" onclick="toggleResignationRequestForm()">إغلاق</button></div>
@@ -2434,6 +2434,41 @@ body.redline-card-manager-open{overflow:hidden}
   </div>
  </div>
 </div>
+
+<div class="resignation-modal" id="resignationCardDesignerModal" role="dialog" aria-modal="true" aria-labelledby="resignationCardDesignerTitle">
+ <div class="resignation-designer-card">
+  <div class="panelhead resignation-designer-head"><div><h3 id="resignationCardDesignerTitle">تعديل تصميم بطاقة الاستقالة</h3><span class="sub">حرّك الصورة والاسم مباشرة على المعاينة. صورة العضو تظهر خلف إطار القالب.</span></div><button class="btn" type="button" onclick="closeResignationCardDesigner()">إغلاق ✕</button></div>
+  <div class="resignation-designer-layout">
+   <div class="resignation-designer-preview"><canvas id="resignationDesignerCanvas" width="1672" height="941"></canvas><div id="resignationDesignerStatus" class="resignation-status" aria-live="polite">جارٍ تحميل إعدادات البطاقة...</div></div>
+   <div class="resignation-designer-controls">
+    <div class="resignation-field"><label for="resignationDesignerMember">معاينة عضو</label><select id="resignationDesignerMember"><option value="">اختر طلب استقالة معتمدًا...</option></select></div>
+    <div class="resignation-field"><label for="resignationDesignerElement">العنصر الذي تريد تعديله</label><select id="resignationDesignerElement"><option value="photo">الصورة الشخصية</option><option value="name">اسم الشخص</option></select></div>
+    <div class="resignation-field"><label for="resignationTemplateFile">قالب بطاقة الاستقالة (PNG / JPG / WEBP)</label><input id="resignationTemplateFile" type="file" accept="image/png,image/jpeg,image/webp"><div id="resignationDesignerTemplateStatus" class="muted">جارٍ التحقق من القالب المحفوظ...</div></div>
+    <div id="resignationPhotoControls" class="resignation-designer-group">
+     <h4>إعدادات الصورة الشخصية</h4>
+     <div class="resignation-range-field"><label for="resignationPhotoX">الموضع الأفقي X <output id="resignationPhotoXValue"></output></label><input id="resignationPhotoX" data-design-path="photo.x" type="range" min="0" max="1612" step="1"></div>
+     <div class="resignation-range-field"><label for="resignationPhotoY">الموضع الرأسي Y <output id="resignationPhotoYValue"></output></label><input id="resignationPhotoY" data-design-path="photo.y" type="range" min="0" max="881" step="1"></div>
+     <div class="resignation-range-field"><label for="resignationPhotoWidth">عرض الصورة <output id="resignationPhotoWidthValue"></output></label><input id="resignationPhotoWidth" data-design-path="photo.width" type="range" min="60" max="1000" step="1"></div>
+     <div class="resignation-range-field"><label for="resignationPhotoHeight">ارتفاع الصورة <output id="resignationPhotoHeightValue"></output></label><input id="resignationPhotoHeight" data-design-path="photo.height" type="range" min="60" max="800" step="1"></div>
+     <div class="resignation-range-field"><label for="resignationPhotoZoom">تكبير الصورة <output id="resignationPhotoZoomValue"></output></label><input id="resignationPhotoZoom" data-design-path="photo.zoom" type="range" min="0.5" max="3" step="0.01"></div>
+     <div class="resignation-range-field"><label for="resignationPhotoCropX">قص أفقي <output id="resignationPhotoCropXValue"></output></label><input id="resignationPhotoCropX" data-design-path="photo.cropX" type="range" min="-100" max="100" step="1"></div>
+     <div class="resignation-range-field"><label for="resignationPhotoCropY">قص رأسي <output id="resignationPhotoCropYValue"></output></label><input id="resignationPhotoCropY" data-design-path="photo.cropY" type="range" min="-100" max="100" step="1"></div>
+    </div>
+    <div id="resignationNameControls" class="resignation-designer-group" hidden>
+     <h4>إعدادات الاسم</h4>
+     <div class="resignation-range-field"><label for="resignationNameX">الموضع الأفقي X <output id="resignationNameXValue"></output></label><input id="resignationNameX" data-design-path="name.x" type="range" min="0" max="1672" step="1"></div>
+     <div class="resignation-range-field"><label for="resignationNameY">الموضع الرأسي Y <output id="resignationNameYValue"></output></label><input id="resignationNameY" data-design-path="name.y" type="range" min="0" max="941" step="1"></div>
+     <div class="resignation-range-field"><label for="resignationNameSize">حجم الاسم <output id="resignationNameSizeValue"></output></label><input id="resignationNameSize" data-design-path="name.size" type="range" min="12" max="120" step="1"></div>
+     <div class="resignation-field"><label for="resignationNameColor">لون الاسم</label><input id="resignationNameColor" data-design-path="name.color" type="color" value="#f1e6d2"></div>
+     <div class="resignation-field"><label for="resignationNameFont">خط الاسم</label><select id="resignationNameFont" data-design-path="name.fontFamily"><option>Arial</option><option>Tahoma</option><option>Impact</option><option>Georgia</option><option>Trebuchet MS</option></select></div>
+     <div class="resignation-field"><label for="resignationNameAlign">محاذاة الاسم</label><select id="resignationNameAlign" data-design-path="name.align"><option value="right">يمين</option><option value="center">وسط</option><option value="left">يسار</option></select></div>
+    </div>
+    <div class="resignation-designer-actions"><button class="btn" type="button" onclick="resetResignationCardDesign()">إعادة ضبط المواضع</button><button class="btn primary" id="resignationDesignerSaveButton" type="button" onclick="saveResignationCardDesign()">حفظ التصميم</button></div>
+   </div>
+  </div>
+ </div>
+</div>
+
 <style id="leaveHubRestoreStyles">
 .leave-hub-screen[hidden]{display:none!important}
 .leave-hub-choice-list{display:flex;flex-direction:column;align-items:stretch;gap:9px;width:min(240px,100%);margin:22px auto 0}
@@ -2449,7 +2484,27 @@ body.redline-card-manager-open{overflow:hidden}
 .resignation-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.resignation-empty{padding:15px;color:#9ca7b4;text-align:center;font-size:12px}
 .resignation-modal{position:fixed;inset:0;z-index:10080;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.8);overflow:auto}.resignation-modal.open{display:flex}.resignation-modal-card{width:min(900px,100%);max-height:95vh;overflow:auto;background:#10151e;border:1px solid #3a4555;border-radius:14px;padding:16px;box-shadow:0 24px 80px rgba(0,0,0,.6)}
 #resignationCardPreviewCanvas{display:block;width:100%;height:auto;max-height:68vh;object-fit:contain;background:#080b10;border-radius:8px;border:1px solid #37404c}
-@media(max-width:760px){.leave-hub-choice-grid,.resignation-grid{grid-template-columns:1fr}.resignation-grid .full{grid-column:auto}.leave-hub-subpage-title{align-items:flex-start;flex-direction:column}.leave-hub-subpage-actions{width:100%}.leave-hub-subpage-actions .btn{flex:1}.resignation-modal-card{padding:10px}}
+
+.resignation-designer-card{width:min(1420px,98vw);max-height:96vh;overflow:auto;background:#10151e;border:1px solid #3a4555;border-radius:14px;padding:16px;box-shadow:0 24px 80px rgba(0,0,0,.6)}
+.resignation-designer-head{padding:0 0 12px;margin-bottom:14px}
+.resignation-designer-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(310px,.8fr);gap:16px;align-items:start}
+.resignation-designer-preview{min-width:0}
+#resignationDesignerCanvas{display:block;width:100%;height:auto;aspect-ratio:1672/941;object-fit:contain;background:#080b10;border:1px solid #37404c;border-radius:9px;touch-action:none;cursor:crosshair}
+.resignation-designer-controls{display:grid;gap:12px;max-height:74vh;overflow:auto;padding:2px 4px 8px}
+.resignation-designer-controls input,.resignation-designer-controls select{box-sizing:border-box;max-width:100%}
+.resignation-designer-controls input[type=file]{width:100%;font-size:11px}
+.resignation-designer-group{display:grid;gap:10px;padding:12px;border:1px solid #303744;border-radius:10px;background:#0d131d}
+.resignation-designer-group[hidden]{display:none!important}
+.resignation-designer-group h4{margin:0;font-size:13px;color:#f0f2f6}
+.resignation-range-field{display:grid;gap:4px}
+.resignation-range-field label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:#cbd3df}
+.resignation-range-field output{font-variant-numeric:tabular-nums;color:#f18a94}
+.resignation-range-field input[type=range]{width:100%;accent-color:#e83d4c}
+.resignation-designer-actions{display:flex;gap:8px;flex-wrap:wrap}
+.resignation-designer-actions .btn{flex:1}
+@media(max-width:960px){.resignation-designer-layout{grid-template-columns:1fr}.resignation-designer-controls{max-height:none}}
+@media(max-width:760px){.leave-hub-choice-list,.resignation-grid{grid-template-columns:1fr}.resignation-grid .full{grid-column:auto}.leave-hub-subpage-title{align-items:flex-start;flex-direction:column}.leave-hub-subpage-actions{width:100%}.leave-hub-subpage-actions .btn{flex:1}.resignation-modal-card,.resignation-designer-card{padding:10px}}
+
 </style>
 
 </section>
