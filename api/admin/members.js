@@ -158,8 +158,7 @@ async function assignmentMapLimit(items, limit, worker) {
   return output;
 }
 function assignmentPortalComponents() {
-  const host=process.env.SITE_URL||"swat-redline.swat-redline.workers.dev";
-  const url=/^https?:\/\//i.test(host)?host:"https://"+host;
+  const url="https://swat-redline.swat-redline.workers.dev";
   return [{type:1,components:[{type:2,style:5,label:"فتح بوابة S.W.A.T. REDLINE",url}]}];
 }
 function assignmentEmbed({assigned,name,discordId,avatar,rankName,callsign,actor,reference}) {
