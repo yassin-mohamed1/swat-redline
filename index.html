@@ -8129,7 +8129,7 @@ function cardFieldText(member,key){
  if(key.endsWith("_callsign"))return assignment.callsign||"لا شيء";
  return rankLabel(dept,assignment.city_rank_key)||"لا شيء";
 }
-async async function redrawCard(){
+async function redrawCard(){
  const canvas=$("redlineUnitCardCanvas");if(!canvas)return;
  const ctx=canvas.getContext("2d");const member=memberById($("redlineCardMember")?.value||state.selectedId);
  ctx.clearRect(0,0,1100,550);ctx.fillStyle="#090b0f";ctx.fillRect(0,0,1100,550);
