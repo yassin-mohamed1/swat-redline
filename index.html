@@ -2377,9 +2377,9 @@ body.redline-card-manager-open{overflow:hidden}
 
 <div id="leaveHubHome" class="leave-hub-screen">
  <div class="sectionhead"><div><h2>الإجازات والاستقالات</h2><div class="sub">اختر النظام الذي تريد الدخول إليه.</div></div></div>
- <div class="leave-hub-choice-grid">
-  <button class="leave-hub-choice" type="button" onclick="openLeaveHubSubpage('leave')"><span class="leave-hub-choice-icon">🗓️</span><span class="leave-hub-choice-title">الإجازات</span><span class="leave-hub-choice-description">تقديم طلب إجازة ومتابعة الطلبات والقرارات</span><span class="leave-hub-choice-enter">دخول ←</span></button>
-  <button class="leave-hub-choice resignation" type="button" onclick="openLeaveHubSubpage('resignation')"><span class="leave-hub-choice-icon">📄</span><span class="leave-hub-choice-title">الاستقالات</span><span class="leave-hub-choice-description">تقديم طلب استقالة ومتابعة المراجعة وبطاقة الاستقالة</span><span class="leave-hub-choice-enter">دخول ←</span></button>
+ <div class="leave-hub-choice-list">
+  <button class="btn leave-hub-choice-button" type="button" onclick="openLeaveHubSubpage('leave')">الإجازات</button>
+  <button class="btn leave-hub-choice-button" type="button" onclick="openLeaveHubSubpage('resignation')">الاستقالات</button>
  </div>
 </div>
 <div id="leaveHubLeaves" class="leave-hub-screen" hidden>
@@ -2436,10 +2436,9 @@ body.redline-card-manager-open{overflow:hidden}
 </div>
 <style id="leaveHubRestoreStyles">
 .leave-hub-screen[hidden]{display:none!important}
-.leave-hub-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:900px;margin:25px auto 0}
-.leave-hub-choice{min-height:190px;padding:22px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:right;border:1px solid rgba(143,164,194,.24);border-radius:14px;background:linear-gradient(145deg,#172131,#0d131d);color:#f4f6fa;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s}
-.leave-hub-choice:hover{transform:translateY(-3px);border-color:rgba(236,52,66,.8);box-shadow:0 15px 35px rgba(0,0,0,.25)}
-.leave-hub-choice-icon{font-size:31px;line-height:1.2}.leave-hub-choice-title{font-size:20px;font-weight:800}.leave-hub-choice-description{font-size:12px;color:#aeb8c6;line-height:1.8}.leave-hub-choice-enter{margin-top:auto;color:#f27983;font-weight:700;font-size:12px}
+.leave-hub-choice-list{display:flex;flex-direction:column;align-items:stretch;gap:9px;width:min(240px,100%);margin:22px auto 0}
+.leave-hub-choice-button{min-height:42px;width:100%;justify-content:center;padding:9px 16px;border:1px solid rgba(143,164,194,.24);border-radius:8px;background:#111722;color:#f4f6fa;font-size:13px;font-weight:700;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.leave-hub-choice-button:hover{border-color:rgba(236,52,66,.8);background:rgba(236,52,66,.12);transform:translateY(-1px)}
 .leave-hub-subpage-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:15px;padding-bottom:15px;border-bottom:1px solid rgba(143,164,194,.18)}
 .leave-hub-subpage-title{display:flex;align-items:center;gap:12px;min-width:0}.leave-hub-subpage-title h2{margin:0 0 5px}.leave-hub-subpage-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.leave-hub-back{white-space:nowrap}.leave-hub-request-panel{margin-bottom:14px}
 .resignation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.resignation-grid .full{grid-column:1/-1}.resignation-field{display:grid;gap:7px;min-width:0}.resignation-field label{font-size:12px;font-weight:700;color:#d9e0e9}
