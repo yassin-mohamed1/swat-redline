@@ -448,7 +448,8 @@ function renderWelcome(data){
    '<label class="checkline"><input class="switch" name="goodbyeEnabled" type="checkbox"'+(welcome.goodbyeEnabled?" checked":"")+'><span>'+t("مفعّل","Enabled")+'</span></label></div>'+
    '<div class="panel-body"><div class="field"><label>'+t("روم المغادرة","Goodbye channel")+'</label>'+channelControl("goodbyeChannelId",welcome.goodbyeChannelId,channels,"Discord Channel ID")+'</div>'+
    '<div class="field"><label>'+t("نص المغادرة","Goodbye text")+'</label><textarea name="goodbyeMessage" maxlength="1800" placeholder="'+t("اكتب رسالة المغادرة...","Add your goodbye message...")+'">'+esc(welcome.goodbyeMessage)+'</textarea></div></div></section>'+
-   '<div class="settings-actions"><button class="btn primary" type="submit">'+t("حفظ إعدادات الترحيب","Save welcome settings")+'</button><span class="status-note" id="welcomeSettingsStatus">'+t("الإعدادات ستُستخدم عند تفعيل الترحيب.","Settings will be used when welcome messages are enabled.")+'</span></div></form>';
+   '<div class="settings-actions"><button class="btn primary" type="submit">'+t("حفظ إعدادات الترحيب","Save welcome settings")+'</button><span class="status-note" id="welcomeSettingsStatus">'+t("الإعدادات ستُستخدم عند تفعيل الترحيب.","Settings will be used when welcome messages are enabled.")+'</span></div></form>'+
+  '<section class="panel" id="swatUnitBannerEditorPanel" style="margin-top:16px"><div class="panel-head"><div><h2>'+t("بانر هويات SWAT UNITS","SWAT UNITS member identity banner")+'</h2><div class="muted">'+t("محرر مستقل لبطاقة كل عضو: الاسم وCity Rank وCall Sign وصورة Discord، مع معاينة وسحب مباشر للعناصر.","A separate per-member card editor for name, City Rank, Call Sign and Discord avatar, with live preview and drag positioning.")+'</div></div><span class="tag" id="swatUnitBannerStateTag">'+t("تحميل البيانات...","Loading data...")+'</span></div><div class="panel-body" id="swatUnitBannerEditorContent"><div class="muted">'+t("جاري تحميل أعضاء SWAT UNITS...","Loading SWAT UNITS members...")+'</div></div></section>';
 
  const form=$("#welcomeSettingsForm");
  const updatePreview=()=>{
@@ -525,7 +526,229 @@ function renderWelcome(data){
    render();
   }catch(error){status.textContent=t("فشل الحفظ: ","Save failed: ")+error.message;toast(error.message);}
  });
+ loadSwatUnitBannerEditor(data);
 }
+
+const SWAT_UNIT_BANNER_DEFAULTS={
+ font:"condensed",overlayColor:"#000000",overlayOpacity:0,
+ name:{x:365,y:135,size:44,width:450,rotation:0,color:"#f4f5f7"},
+ rank:{x:330,y:325,size:25,width:400,rotation:0,color:"#f4f5f7"},
+ callsign:{x:735,y:325,size:27,width:260,rotation:0,color:"#f4f5f7"},
+ avatar:{x:935,y:210,size:210,zoom:1,cropX:0,cropY:0}
+};
+const swatUnitBannerState={
+ data:null,members:[],selectedId:"",design:JSON.parse(JSON.stringify(SWAT_UNIT_BANNER_DEFAULTS)),
+ templateUrl:"",templateImage:null,memberImage:null,dragging:false,dragField:""
+};
+const swatUnitBannerFonts={
+ condensed:'"Noto Sans Condensed","Arial Narrow","Noto Kufi Arabic",Arial,sans-serif',
+ discord:'Inter,"Noto Kufi Arabic",Arial,sans-serif',
+ inter:'Inter,"Noto Kufi Arabic",Arial,sans-serif',
+ arabic:'"Noto Sans Arabic","Noto Kufi Arabic",Arial,sans-serif',
+ serif:'Georgia,"Noto Naskh Arabic",serif'
+};
+function swatUnitBannerDesignFrom(value){
+ const result=JSON.parse(JSON.stringify(SWAT_UNIT_BANNER_DEFAULTS));
+ if(!value||typeof value!=="object")return result;
+ for(const key of ["name","rank","callsign","avatar"])if(value[key]&&typeof value[key]==="object")result[key]={...result[key],...value[key]};
+ for(const key of ["font","overlayColor","overlayOpacity"])if(value[key]!==undefined)result[key]=value[key];
+ return result;
+}
+function swatUnitBannerStatus(message,type=""){
+ const tag=$("#swatUnitBannerStateTag"),note=$("#swatUnitBannerActionStatus");
+ if(tag){tag.textContent=message||"";tag.className="tag "+(type==="success"?"success":type==="error"?"warn":"");}
+ if(note){note.textContent=message||"";note.style.color=type==="error"?"#ff8892":type==="success"?"#7fe5ba":"#aab4c2";}
+}
+async function swatUnitBannerApi(path,body){
+ const response=await fetch(path,{method:body?"POST":"GET",credentials:"same-origin",cache:"no-store",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||result.ok===false)throw new Error(result.error||"تعذّر تنفيذ العملية.");
+ return result;
+}
+function swatUnitBannerMember(){return swatUnitBannerState.members.find(member=>String(member.discord_user_id)===String(swatUnitBannerState.selectedId))||null;}
+function swatUnitBannerAssignment(member){const item=member?.departments?.swat;return item?.status==="assigned"?item:null;}
+function swatUnitBannerRankLabel(member){
+ const assignment=swatUnitBannerAssignment(member);if(!assignment)return "غير محدد";
+ const rank=swatUnitBannerState.data?.cityRanksByDepartment?.swat?.find(item=>String(item.key)===String(assignment.city_rank_key));
+ return rank?.label||assignment.city_rank_label||assignment.city_rank_key||"غير محدد";
+}
+function swatUnitBannerCallSign(member){return swatUnitBannerAssignment(member)?.callsign||"غير محدد";}
+function swatUnitBannerTextFor(member,key){
+ if(!member)return "";
+ if(key==="name")return member.display_name||member.username||"SWAT MEMBER";
+ if(key==="rank")return swatUnitBannerRankLabel(member);
+ if(key==="callsign")return swatUnitBannerCallSign(member);
+ return "";
+}
+function swatUnitBannerImage(src){
+ return new Promise((resolve,reject)=>{
+  if(!src){reject(new Error("No image source"));return;}
+  const img=new Image();if(!String(src).startsWith("data:"))img.crossOrigin="anonymous";
+  img.onload=()=>resolve(img);img.onerror=()=>reject(new Error("تعذّر تحميل الصورة."));img.src=src;
+ });
+}
+function renderSwatUnitBannerLoading(message){
+ const root=$("#swatUnitBannerEditorContent");if(root)root.innerHTML='<div class="notice">'+esc(message)+'</div>';
+}
+async function loadSwatUnitBannerEditor(){
+ const root=$("#swatUnitBannerEditorContent");if(!root)return;
+ renderSwatUnitBannerLoading(t("جاري تحميل أعضاء SWAT UNITS وإعدادات البطاقة...","Loading SWAT UNITS members and card settings..."));
+ try{
+  const result=await swatUnitBannerApi("/api/admin/members?departmentAssignments=1");
+  swatUnitBannerState.data=result;
+  swatUnitBannerState.members=(result.members||[]).filter(member=>member.is_active!==false&&!member.is_banned&&swatUnitBannerAssignment(member));
+  swatUnitBannerState.design=swatUnitBannerDesignFrom(result.swatUnitBanner?.design);
+  swatUnitBannerState.templateUrl=String(result.swatUnitBanner?.templateUrl||"");
+  swatUnitBannerState.templateImage=null;swatUnitBannerState.memberImage=null;
+  if(swatUnitBannerState.templateUrl){try{swatUnitBannerState.templateImage=await swatUnitBannerImage(swatUnitBannerState.templateUrl);}catch(error){console.warn("SWAT unit card template failed to load:",error.message);}}
+  if(!swatUnitBannerState.members.length){
+   renderSwatUnitBannerLoading(t("لا يوجد أعضاء نشطون لديهم تعيين S.W.A.T حاليًا. أضف تعيينًا من صفحة التعيينات أولًا.","No active members currently have a S.W.A.T assignment. Add a S.W.A.T. appointment in the assignments page first."));
+   swatUnitBannerStatus(t("لا توجد بيانات","No members"),"error");return;
+  }
+  if(!swatUnitBannerState.members.some(member=>String(member.discord_user_id)===String(swatUnitBannerState.selectedId)))swatUnitBannerState.selectedId=String(swatUnitBannerState.members[0].discord_user_id);
+  root.innerHTML=
+   '<div class="welcome-builder-grid swat-unit-banner-grid">'+
+    '<div class="welcome-preview-frame swat-unit-banner-preview-frame"><canvas id="swatUnitBannerCanvas" width="1100" height="420" aria-label="'+t("معاينة بطاقة عضو SWAT UNITS","SWAT UNITS member card preview")+'"></canvas><div class="welcome-preview-note">'+t("اسحب العنصر المحدد داخل البطاقة لتغيير مكانه. المعاينة تُظهر بيانات العضو المختار مباشرة.","Drag the selected element on the card to reposition it. The preview shows the selected member's assignment data.")+'</div></div>'+
+    '<div class="welcome-builder-controls swat-unit-banner-controls">'+
+     '<div class="field full"><label>'+t("عضو SWAT UNITS","SWAT UNITS member")+'</label><select id="swatUnitBannerMember">'+swatUnitBannerState.members.map(member=>'<option value="'+esc(member.discord_user_id)+'" '+(String(member.discord_user_id)===swatUnitBannerState.selectedId?"selected":"")+'>'+esc(member.display_name||member.username||member.discord_user_id)+' • '+esc(swatUnitBannerCallSign(member))+'</option>').join("")+'</select></div>'+
+     '<div class="field full"><label>'+t("قالب بطاقة SWAT UNITS","SWAT UNITS card template")+'</label><input id="swatUnitBannerTemplateFile" type="file" accept="image/png,image/webp"><div class="muted">'+t("ارفع خلفية البطاقة بدون بيانات العضو؛ الاسم والرتبة والكود والصورة ستُضاف تلقائيًا فوقها. PNG أو WEBP حتى 1.9MB.","Upload a blank card background. Name, rank, call sign and avatar are added automatically. PNG or WEBP up to 1.9MB.")+'</div><div class="row"><button class="btn" type="button" id="swatUnitBannerUploadButton">'+t("رفع وحفظ القالب","Upload and save template")+'</button><span class="muted" id="swatUnitBannerTemplateStatus">'+(swatUnitBannerState.templateUrl?t("القالب محفوظ","Template saved"):t("لم يتم رفع قالب بعد","No template uploaded yet"))+'</span></div></div>'+
+     '<div class="field full"><label>'+t("العنصر الذي تريد تحريكه","Element to position")+'</label><select id="swatUnitBannerElement"><option value="avatar">'+t("صورة العضو","Member avatar")+'</option><option value="name">'+t("اسم العضو","Member name")+'</option><option value="rank">City Rank</option><option value="callsign">Call Sign</option></select></div>'+
+     '<div class="field full" id="swatUnitBannerRanges"></div>'+
+     '<div class="field"><label>'+t("خط النصوص","Text font")+'</label><select id="swatUnitBannerFont"><option value="condensed">'+t("مكثّف / عسكري","Condensed / tactical")+'</option><option value="discord">Discord</option><option value="inter">Inter</option><option value="arabic">Noto Arabic</option><option value="serif">Serif</option></select></div>'+
+     '<div class="field"><label>'+t("شفافية التعتيم","Overlay opacity")+'</label><input id="swatUnitBannerOpacity" type="range" min="0" max="70" step="1" value="'+esc(swatUnitBannerState.design.overlayOpacity)+'"><output id="swatUnitBannerOpacityValue">'+esc(swatUnitBannerState.design.overlayOpacity)+'%</output></div>'+
+     '<div class="field"><label>'+t("لون طبقة التعتيم","Overlay color")+'</label><input id="swatUnitBannerOverlayColor" type="color" value="'+esc(swatUnitBannerState.design.overlayColor)+'"></div>'+
+     '<div class="field"><label>'+t("لون العنصر النصي","Selected text color")+'</label><input id="swatUnitBannerTextColor" type="color" value="'+esc(swatUnitBannerState.design.name.color)+'"></div>'+
+     '<div class="field full"><div class="settings-actions"><button class="btn" type="button" id="swatUnitBannerSaveButton">'+t("حفظ أماكن العناصر","Save element positions")+'</button><button class="btn primary" type="button" id="swatUnitBannerPublishButton">'+t("نشر / تحديث بطاقة العضو","Publish / update member card")+'</button></div><span class="status-note" id="swatUnitBannerActionStatus">'+t("اختر قالبًا، واضبط أماكن العناصر، ثم احفظ التصميم.","Choose a template, position the elements, then save the design.")+'</span></div>'+
+    '</div>'+
+   '</div>';
+  $("#swatUnitBannerMember").addEventListener("change",async event=>{
+   swatUnitBannerState.selectedId=event.target.value;swatUnitBannerState.memberImage=null;
+   await swatUnitBannerLoadSelectedAvatar();await redrawSwatUnitBanner();
+  });
+  $("#swatUnitBannerElement").addEventListener("change",updateSwatUnitBannerControls);
+  $("#swatUnitBannerFont").value=swatUnitBannerState.design.font;
+  $("#swatUnitBannerFont").addEventListener("change",event=>{swatUnitBannerState.design.font=event.target.value;redrawSwatUnitBanner();});
+  $("#swatUnitBannerOpacity").addEventListener("input",event=>{swatUnitBannerState.design.overlayOpacity=Number(event.target.value);$("#swatUnitBannerOpacityValue").textContent=event.target.value+"%";redrawSwatUnitBanner();});
+  $("#swatUnitBannerOverlayColor").addEventListener("input",event=>{swatUnitBannerState.design.overlayColor=event.target.value;redrawSwatUnitBanner();});
+  $("#swatUnitBannerTextColor").addEventListener("input",event=>{
+   const key=$("#swatUnitBannerElement").value;if(key!=="avatar")swatUnitBannerState.design[key].color=event.target.value;redrawSwatUnitBanner();
+  });
+  $("#swatUnitBannerUploadButton").addEventListener("click",uploadSwatUnitBannerTemplate);
+  $("#swatUnitBannerSaveButton").addEventListener("click",saveSwatUnitBannerDesign);
+  $("#swatUnitBannerPublishButton").addEventListener("click",publishSwatUnitBannerMember);
+  bindSwatUnitBannerDrag();await swatUnitBannerLoadSelectedAvatar();updateSwatUnitBannerControls();await redrawSwatUnitBanner();
+  swatUnitBannerStatus(t("المحرر مستقل عن بانر الترحيب","This editor is independent from the welcome banner"));
+ }catch(error){
+  renderSwatUnitBannerLoading(t("تعذّر تحميل محرر هويات SWAT UNITS: ","Could not load SWAT UNITS identity editor: ")+error.message);
+  swatUnitBannerStatus(t("تعذّر التحميل","Load failed"),"error");
+ }
+}
+async function swatUnitBannerLoadSelectedAvatar(){
+ const member=swatUnitBannerMember();swatUnitBannerState.memberImage=null;if(!member?.avatar_url)return;
+ try{swatUnitBannerState.memberImage=await swatUnitBannerImage(member.avatar_url);}catch(error){console.warn("SWAT member avatar unavailable:",error.message);}
+}
+function drawSwatUnitBannerFallback(ctx){
+ const gradient=ctx.createLinearGradient(0,0,1100,420);gradient.addColorStop(0,"#090b10");gradient.addColorStop(.5,"#171016");gradient.addColorStop(1,"#080a0e");
+ ctx.fillStyle=gradient;ctx.fillRect(0,0,1100,420);ctx.strokeStyle="#d92735";ctx.lineWidth=5;ctx.strokeRect(10,10,1080,400);
+ ctx.strokeStyle="rgba(237,53,69,.55)";ctx.lineWidth=2;ctx.strokeRect(24,24,1052,372);
+ ctx.fillStyle="#ed3545";ctx.font="900 26px Arial";ctx.textAlign="left";ctx.fillText("REDLINE S.W.A.T",52,62);
+ ctx.fillStyle="#9ea4ad";ctx.font="bold 14px Arial";ctx.fillText("SPECIAL WEAPONS AND TACTICS",54,86);
+ ctx.fillStyle="#d4d8df";ctx.font="900 17px Arial";ctx.textAlign="center";ctx.fillText("CITY RANK",315,275);ctx.fillText("CALL SIGN",735,275);
+ ctx.strokeStyle="rgba(237,53,69,.9)";ctx.lineWidth=2;ctx.strokeRect(812,88,238,246);ctx.beginPath();ctx.moveTo(44,238);ctx.lineTo(785,238);ctx.stroke();
+ ctx.fillStyle="#fff";ctx.font="bold 18px Arial";ctx.fillText("SWAT UNITS MEMBER CARD",550,386);
+}
+async function redrawSwatUnitBanner(){
+ const canvas=$("#swatUnitBannerCanvas");if(!canvas)return;
+ const ctx=canvas.getContext("2d"),design=swatUnitBannerState.design,member=swatUnitBannerMember();ctx.clearRect(0,0,1100,420);
+ if(swatUnitBannerState.templateImage)ctx.drawImage(swatUnitBannerState.templateImage,0,0,1100,420);else drawSwatUnitBannerFallback(ctx);
+ if(design.overlayOpacity>0){ctx.save();ctx.globalAlpha=Number(design.overlayOpacity)/100;ctx.fillStyle=design.overlayColor;ctx.fillRect(0,0,1100,420);ctx.restore();}
+ const avatar=design.avatar,photo=swatUnitBannerState.memberImage,area={x:avatar.x-avatar.size/2,y:avatar.y-avatar.size/2,w:avatar.size,h:avatar.size};
+ if(photo){
+  const scale=Math.max(area.w/photo.width,area.h/photo.height)*Number(avatar.zoom||1),w=photo.width*scale,h=photo.height*scale;
+  const x=area.x+(area.w-w)/2+Number(avatar.cropX||0)*2.1,y=area.y+(area.h-h)/2+Number(avatar.cropY||0)*2.1;
+  ctx.save();ctx.beginPath();ctx.rect(area.x,area.y,area.w,area.h);ctx.clip();ctx.drawImage(photo,x,y,w,h);ctx.restore();
+ }else{
+  ctx.fillStyle="#202632";ctx.fillRect(area.x,area.y,area.w,area.h);ctx.fillStyle="#f4f5f7";ctx.font="bold 18px Arial";ctx.textAlign="center";ctx.fillText("MEMBER PHOTO",avatar.x,avatar.y);
+ }
+ ctx.save();ctx.strokeStyle="#ed3545";ctx.lineWidth=5;ctx.strokeRect(area.x,area.y,area.w,area.h);ctx.restore();
+ const font=swatUnitBannerFonts[design.font]||swatUnitBannerFonts.condensed;
+ for(const key of ["name","rank","callsign"]){
+  const p=design[key],value=swatUnitBannerTextFor(member,key);if(!p||!value)continue;
+  ctx.save();ctx.translate(Number(p.x),Number(p.y));ctx.rotate(Number(p.rotation||0)*Math.PI/180);ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.font="900 "+Number(p.size)+"px "+font;ctx.shadowColor="rgba(0,0,0,.96)";ctx.shadowBlur=4;ctx.shadowOffsetX=1;ctx.shadowOffsetY=2;
+  ctx.lineWidth=Math.max(1,Number(p.size)*.045);ctx.strokeStyle="rgba(0,0,0,.55)";ctx.strokeText(value,0,0,Number(p.width));ctx.fillStyle=p.color||"#f4f5f7";ctx.fillText(value,0,0,Number(p.width));ctx.restore();
+ }
+ updateSwatUnitBannerControlValues();
+}
+function swatUnitBannerRange(property,label,min,max,step,value){
+ return '<div class="field welcome-range-field"><label for="swatUnitBannerRange_'+property+'"><span>'+label+'</span><output id="swatUnitBannerRangeValue_'+property+'">'+esc(value)+'</output></label><input id="swatUnitBannerRange_'+property+'" data-swat-unit-banner-range="'+property+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(value)+'"></div>';
+}
+function updateSwatUnitBannerControls(){
+ const field=$("#swatUnitBannerElement")?.value||"avatar",p=swatUnitBannerState.design[field],root=$("#swatUnitBannerRanges");if(!p||!root)return;
+ const specs=field==="avatar"
+  ?[["x",t("الموضع الأفقي للصورة","Avatar horizontal position"),0,1100,1],["y",t("الموضع الرأسي للصورة","Avatar vertical position"),0,420,1],["size",t("حجم الصورة","Avatar size"),80,500,1],["zoom",t("تقريب الصورة","Avatar zoom"),1,3,.05]]
+  :[["x",t("الموضع الأفقي","Horizontal position"),0,1100,1],["y",t("الموضع الرأسي","Vertical position"),0,420,1],["size",t("حجم الخط","Font size"),10,90,1],["width",t("عرض النص","Text width"),50,1000,5],["rotation",t("زاوية الدوران","Rotation"),-45,45,1]];
+ root.innerHTML=specs.map(([key,label,min,max,step])=>swatUnitBannerRange(key,label,min,max,step,p[key])).join("");
+ root.querySelectorAll("[data-swat-unit-banner-range]").forEach(input=>input.addEventListener("input",()=>{
+  const property=input.dataset.swatUnitBannerRange;p[property]=Number(input.value);const output=$("#swatUnitBannerRangeValue_"+property);if(output)output.textContent=input.value;redrawSwatUnitBanner();
+ }));
+ const color=$("#swatUnitBannerTextColor");if(color){color.disabled=field==="avatar";if(field!=="avatar")color.value=p.color||"#f4f5f7";}
+ updateSwatUnitBannerControlValues();
+}
+function updateSwatUnitBannerControlValues(){
+ const field=$("#swatUnitBannerElement")?.value||"avatar",p=swatUnitBannerState.design[field];if(!p)return;
+ for(const property of ["x","y","size","width","rotation","zoom"]){
+  const input=$("#swatUnitBannerRange_"+property),output=$("#swatUnitBannerRangeValue_"+property);
+  if(input&&input.value!==String(p[property]))input.value=p[property];
+  if(output)output.textContent=String(p[property]);
+ }
+}
+function bindSwatUnitBannerDrag(){
+ const canvas=$("#swatUnitBannerCanvas");if(!canvas||canvas.dataset.bound)return;canvas.dataset.bound="1";
+ canvas.addEventListener("pointerdown",event=>{swatUnitBannerState.dragging=true;swatUnitBannerState.dragField=$("#swatUnitBannerElement")?.value||"avatar";canvas.setPointerCapture(event.pointerId);});
+ canvas.addEventListener("pointermove",event=>{
+  if(!swatUnitBannerState.dragging)return;const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
+  const item=swatUnitBannerState.design[swatUnitBannerState.dragField];
+  item.x=Math.max(0,Math.min(1100,(event.clientX-rect.left)*1100/rect.width));item.y=Math.max(0,Math.min(420,(event.clientY-rect.top)*420/rect.height));
+  updateSwatUnitBannerControlValues();redrawSwatUnitBanner();
+ });
+ ["pointerup","pointercancel","lostpointercapture"].forEach(type=>canvas.addEventListener(type,()=>{swatUnitBannerState.dragging=false;}));
+}
+async function uploadSwatUnitBannerTemplate(){
+ const file=$("#swatUnitBannerTemplateFile")?.files?.[0];if(!file){swatUnitBannerStatus(t("اختر صورة القالب أولًا.","Choose the card template first."),"error");return;}
+ if(!["image/png","image/webp"].includes(file.type)||file.size>1900000){swatUnitBannerStatus(t("القالب يجب أن يكون PNG أو WEBP وأقل من 1.9MB.","Template must be PNG or WEBP and smaller than 1.9MB."),"error");return;}
+ const button=$("#swatUnitBannerUploadButton");if(button)button.disabled=true;
+ try{
+  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+  const result=await swatUnitBannerApi("/api/admin/members",{action:"save_swat_unit_banner_template",image_data:data});
+  swatUnitBannerState.templateUrl=result.url;swatUnitBannerState.templateImage=await swatUnitBannerImage(result.url);
+  $("#swatUnitBannerTemplateStatus").textContent=t("تم رفع القالب وحفظه","Template uploaded and saved");
+  await redrawSwatUnitBanner();swatUnitBannerStatus(t("تم حفظ قالب SWAT UNITS بنجاح.","SWAT UNITS template saved successfully."),"success");
+ }catch(error){swatUnitBannerStatus(t("فشل رفع القالب: ","Template upload failed: ")+error.message,"error");}
+ finally{if(button)button.disabled=false;}
+}
+async function saveSwatUnitBannerDesign(){
+ const button=$("#swatUnitBannerSaveButton");if(button)button.disabled=true;
+ try{
+  const result=await swatUnitBannerApi("/api/admin/members",{action:"save_swat_unit_banner_design",design:swatUnitBannerState.design});
+  swatUnitBannerState.design=swatUnitBannerDesignFrom(result.design);swatUnitBannerStatus(t("تم حفظ أماكن العناصر والألوان والخط.","Positions, colors and font saved."),"success");
+  updateSwatUnitBannerControls();await redrawSwatUnitBanner();
+ }catch(error){swatUnitBannerStatus(t("فشل حفظ التصميم: ","Design save failed: ")+error.message,"error");}
+ finally{if(button)button.disabled=false;}
+}
+async function publishSwatUnitBannerMember(){
+ const member=swatUnitBannerMember(),id=String(member?.discord_user_id||"");
+ if(!id||!swatUnitBannerAssignment(member)){swatUnitBannerStatus(t("اختر عضوًا لديه تعيين S.W.A.T.","Choose a member with an active S.W.A.T. appointment."),"error");return;}
+ if(!swatUnitBannerState.templateImage){swatUnitBannerStatus(t("ارفع قالب بطاقة SWAT UNITS أولًا.","Upload the SWAT UNITS card template first."),"error");return;}
+ const button=$("#swatUnitBannerPublishButton");if(button)button.disabled=true;
+ try{
+  await redrawSwatUnitBanner();const imageData=$("#swatUnitBannerCanvas").toDataURL("image/png");
+  const result=await swatUnitBannerApi("/api/admin/members",{action:"publish_department_member_card",discord_user_id:id,image_data:imageData});
+  swatUnitBannerStatus(result.updated?t("تم تحديث بطاقة العضو الموجودة.","Existing member card updated."):t("تم نشر بطاقة العضو.","Member card published."),"success");
+ }catch(error){swatUnitBannerStatus(t("تعذّر نشر البطاقة: ","Could not publish the member card: ")+error.message,"error");}
+ finally{if(button)button.disabled=false;}
+}
+
 function renderIntegrations(){
  const list=[
  ["YouTube",t("تنبيهات الفيديوهات والبث المباشر","Video and livestream alerts"),t("يتطلب إضافة مصدر القنوات ومراقب مستمر","Requires channel subscriptions and a persistent poller")],
