@@ -1885,7 +1885,7 @@ export default async function handler(req, res) {
         ]);
         result.swatUnitBanner={
           design:swatBannerDesignResponse.ok?(await swatBannerDesignResponse.json())[0]?.value||null:null,
-          templateUrl:swatBannerTemplateResponse.ok?(await swatBannerTemplateResponse.json())[0]?.value||"": ""
+          templateUrl:(swatBannerTemplateResponse.ok?(await swatBannerTemplateResponse.json())[0]?.value||"")||result.cardTemplateUrl||"": ""
         };
         return send(res,200,result);
       }catch(error){console.error("Department assignment list failed:",error?.message||"unknown");return send(res,error.status||502,{error:error.message||"تعذّر تحميل تعيينات القطاعات."});}
