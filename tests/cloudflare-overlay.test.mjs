@@ -229,4 +229,11 @@ test("leave and resignation navigation shows two choices and opens separate subp
   const runtimeEnd = html.indexOf("</script>", runtimeStart);
   assert.ok(runtimeStart >= 0 && runtimeEnd > runtimeStart, "missing resignation runtime script");
   new vm.Script(html.slice(runtimeStart + runtimeOpen.length, runtimeEnd), { filename: "resignation-restore-runtime.js" });
+  assert.ok(html.includes('id="resignationCardDesignerButton"'), "manager needs the resignation card edit button");
+  assert.ok(html.includes('id="resignationCardDesignerModal"'), "the resignation design editor must be present");
+  assert.ok(overlay.includes("function openResignationCardDesigner"), "the resignation designer controller must be injected");
+  assert.ok(overlay.includes("function drawResignationCardLayers"), "preview and designer must share the card layer renderer");
+  assert.ok(overlay.includes("const left=Number(photo.x??379),top=Number(photo.y??439);"), "photo X/Y must represent the top-left placement, not its centre");
+  assert.ok(overlay.includes("if(template)ctx.drawImage(template,0,0,width,height);"), "the template frame must render over the member photo");
+  assert.ok(overlay.includes("resignationCardDesign:designerState.design"), "the editor must save only the resignation-specific design key");
 });
