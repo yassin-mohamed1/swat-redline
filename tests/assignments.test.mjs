@@ -301,6 +301,24 @@ test("assignment API blocks a callsign reserved by another member before touchin
 });
 
 
+test("live assignment overlay stays synchronized with the portal and opens the SWAT UNITS editor", async () => {
+  const html = await read("../index.html");
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const startMarker = '<section class="page" id="page-assignments">';
+  const endMarker = '<section class="page" id="page-warnings">';
+  const start = html.indexOf(startMarker);
+  const end = html.indexOf(endMarker, start);
+  assert.ok(start >= 0 && end > start, "portal assignment page boundaries must exist");
+  const currentPage = html.slice(start, end);
+  const declaration = overlay.match(/const ASSIGNMENT_PAGE = ("(?:\\\\.|[^"\\\\])*");/s);
+  assert.ok(declaration, "Worker assignment page source must exist");
+  assert.equal(JSON.parse(declaration[1]), currentPage, "Worker overlay must serve the current assignment page");
+  assert.match(currentPage, /id="swatUnitBannerEditorPanel"/);
+  assert.doesNotMatch(currentPage, /redlineCardEditorPanel|تصميم بطاقة العضو الثلاثية/);
+  assert.match(overlay, /const nodeIds=\\["redlineDepartmentTabs","redlineDepartmentNotice","redlineDepartmentWorkspace"\\]/);
+  assert.match(overlay, /window\\.loadSwatUnitBannerEditor===\\"function\\"\\)window\\.loadSwatUnitBannerEditor\\(\\)/);
+});
+
 test("unit identity cards can be manually reordered from the portal without moving, deleting, or recreating Discord messages", async () => {
   const api = await read("../api/admin/members.js");
   const html = await read("../index.html");
