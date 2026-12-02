@@ -572,7 +572,7 @@ function swatUnitBannerRankLabel(member){
  const rank=swatUnitBannerState.data?.cityRanksByDepartment?.swat?.find(item=>String(item.key)===String(assignment.city_rank_key));
  return rank?.label||assignment.city_rank_label||assignment.city_rank_key||"غير محدد";
 }
-function swatUnitBannerCallSign(member){return swatUnitBannerAssignment(member)?.callsign||"غير محدد";}
+function swatUnitBannerCallSign(member){const value=swatUnitBannerAssignment(member)?.callsign||"";return value?value.replace(/^Alpha\\s+(\\d+)$/i,"Alpha-$1"):"غير محدد";}
 function swatUnitBannerTextFor(member,key){
  if(!member)return "";
  if(key==="name")return member.display_name||member.username||"SWAT MEMBER";
