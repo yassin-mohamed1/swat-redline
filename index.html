@@ -7934,6 +7934,23 @@ async function loadDepartmentData(){
   if($("assignmentAssigned"))$("assignmentAssigned").textContent=String(countDept("swat"));
   if($("assignmentUnassigned"))$("assignmentUnassigned").textContent=String(countDept("sheriff"));
   if($("assignmentInGuild"))$("assignmentInGuild").textContent=String(countDept("fbi"));
+  assignmentData={
+   members:members.map(member=>({
+    ...member,
+    assignment:member.departments?.swat?.status==="assigned"?{
+     ...member.departments.swat,
+     rank_role_id:member.departments.swat.rank_role_ids?.[0]||null,
+     rank_role_name:member.departments.swat.rank_role_names?.[0]||null
+    }:null,
+    live_name:member.display_name||member.username||""
+   })),
+   roles:result.rolesByDepartment?.swat||[],
+   callsigns:result.callsignsByDepartment?.swat||[],
+   bot:result.bot||{can_manage_roles:false,top_role:""}
+  };
+  unitCardOrderIds=getDefaultUnitCardOrder();
+  unitCardOrderDirty=false;
+  renderUnitCardOrder();
   state.design={...JSON.parse(JSON.stringify(DEFAULT_DESIGN)),...(result.cardDesign||{})};
   for(const key of Object.keys(DEFAULT_DESIGN))if(key!=="avatar")state.design[key]={...DEFAULT_DESIGN[key],...(result.cardDesign?.[key]||{})};
   state.design.avatar={...DEFAULT_DESIGN.avatar,...(result.cardDesign?.avatar||{})};
@@ -7944,12 +7961,15 @@ async function loadDepartmentData(){
   renderTabs();renderWorkspace();renderCardMemberList();redrawCard();
   const notice=$("redlineDepartmentNotice");
   if(notice){notice.textContent=(result.warnings||[]).join(" ");notice.classList.toggle("redline-hidden",!(result.warnings||[]).length);}
+  if(document.getElementById("assignmentRows"))renderAssignmentRows();
+  if(document.getElementById("assignmentRoleCards"))renderAssignmentRoles();
  }catch(error){
   const workspace=$("redlineDepartmentWorkspace");
   if(workspace)workspace.innerHTML='<div class="panel"><div class="redline-warning">'+esc(error.message||"تعذّر تحميل البيانات")+'</div></div>';
+  const status=$("redlineDeptStatus");
+  if(status){status.textContent=error.message||"تعذّر تحميل البيانات";status.className="redline-status error";}
  }
 }
-function renderAssignments(){return loadDepartmentData();}
 function redlineChooseDepartment(department){
  state.department=department;renderTabs();renderWorkspace();
 }
