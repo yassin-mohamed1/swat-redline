@@ -8950,11 +8950,11 @@ renderAssignments();
    const avatarUrl=row.avatar_url||"";
    if(!avatarUrl)throw new Error("لا توجد صورة شخصية محفوظة لهذا العضو؛ لم يتم إنشاء بطاقة ناقصة.");
    const avatar=await loadImage(avatarUrl);
-   canvas.width=template.naturalWidth||1200;canvas.height=template.naturalHeight||675;
+   canvas.width=template.naturalWidth||1672;canvas.height=template.naturalHeight||941;
    const ctx=canvas.getContext("2d");
-   ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(template,0,0,canvas.width,canvas.height);
+   ctx.clearRect(0,0,canvas.width,canvas.height);
    const width=Math.max(40,Number(photo.width)||266),height=Math.max(40,Number(photo.height)||254);
-   const left=Number(photo.x||0)-width/2,top=Number(photo.y||0)-height/2;
+   const left=Number(photo.x??379),top=Number(photo.y??439);
    const inset=Math.min(8,Math.max(0,Math.min(width,height)*.025));
    const x=left+inset,y=top+inset,w=width-inset*2,h=height-inset*2;
    const zoom=Math.max(.5,Math.min(3,Number(photo.zoom)||1));
@@ -8963,6 +8963,7 @@ renderAssignments();
    const cropX=Number(photo.cropX)||0,cropY=Number(photo.cropY)||0;
    const drawX=x+(w-drawW)/2+cropX,drawY=y+(h-drawH)/2+cropY;
    ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.drawImage(avatar,drawX,drawY,drawW,drawH);ctx.restore();
+   ctx.drawImage(template,0,0,canvas.width,canvas.height);
    ctx.save();
    ctx.font="700 "+Math.max(12,Number(name.size)||44)+"px "+String(name.fontFamily||"Arial");
    ctx.textAlign=["left","right","center"].includes(name.align)?name.align:"center";
@@ -8992,7 +8993,157 @@ renderAssignments();
    setTimeout(()=>closeResignationCardPreview(),900);
   }catch(error){setStatus("resignationCardPreviewStatus",error.message,"error");button.disabled=false;}
  }
- function closeResignationCardPreview(){const modal=$("resignationCardPreviewModal");if(modal)modal.classList.remove("open");activePreview=null;const button=$("resignationCardPublishButton");if(button)button.disabled=true;}
+ 
+ let designerState={templateUrl:"",templateImage:null,design:null,avatarImage:null,selectedRow:null,avatarLoadToken:0};
+ const defaultResignationDesign=()=>({photo:{x:379,y:439,width:268,height:254,zoom:1,cropX:0,cropY:0},name:{x:980,y:586,size:44,color:"#f1e6d2",fontFamily:"Arial",align:"center"}});
+ function normalizeResignationDesign(value){
+  const d=defaultResignationDesign(),p=value&&value.photo||{},n=value&&value.name||{};
+  d.photo={x:Number.isFinite(Number(p.x))?Number(p.x):d.photo.x,y:Number.isFinite(Number(p.y))?Number(p.y):d.photo.y,width:Number.isFinite(Number(p.width))?Number(p.width):d.photo.width,height:Number.isFinite(Number(p.height))?Number(p.height):d.photo.height,zoom:Number.isFinite(Number(p.zoom))?Number(p.zoom):1,cropX:Number.isFinite(Number(p.cropX))?Number(p.cropX):0,cropY:Number.isFinite(Number(p.cropY))?Number(p.cropY):0};
+  d.name={x:Number.isFinite(Number(n.x))?Number(n.x):d.name.x,y:Number.isFinite(Number(n.y))?Number(n.y):d.name.y,size:Number.isFinite(Number(n.size))?Number(n.size):d.name.size,color:/^#[0-9a-f]{6}$/i.test(String(n.color||""))?String(n.color):d.name.color,fontFamily:["Arial","Tahoma","Impact","Georgia","Trebuchet MS"].includes(n.fontFamily)?n.fontFamily:d.name.fontFamily,align:["left","center","right"].includes(n.align)?n.align:d.name.align};
+  return d;
+ }
+ function designerSetStatus(message,type){
+  const node=$("resignationDesignerStatus");if(!node)return;
+  node.textContent=message||"";node.className="resignation-status"+(type?" "+type:"");
+ }
+ function designerSetPath(path,value,inputId){
+  const [group,key]=path.split(".");
+  if(!designerState.design||!designerState.design[group])return;
+  designerState.design[group][key]=["x","y","width","height","size","cropX","cropY","zoom"].includes(key)?Number(value):value;
+  const output=$(inputId+"Value");if(output)output.textContent=String(value);
+  renderResignationDesignerCanvas();
+ }
+ function syncResignationDesignerControls(){
+  if(!designerState.design)return;
+  document.querySelectorAll("#resignationCardDesignerModal [data-design-path]").forEach(input=>{
+   const [group,key]=input.dataset.designPath.split(".");
+   const value=designerState.design[group]?.[key];
+   if(value!==undefined)input.value=String(value);
+   const output=$(input.id+"Value");if(output)output.textContent=String(value??"");
+  });
+  const which=$("resignationDesignerElement")?.value||"photo";
+  if($("resignationPhotoControls"))$("resignationPhotoControls").hidden=which!=="photo";
+  if($("resignationNameControls"))$("resignationNameControls").hidden=which!=="name";
+ }
+ function drawResignationCardLayers(canvas,row,template,avatar,design){
+  if(!canvas)return;
+  const width=template?.naturalWidth||1672,height=template?.naturalHeight||941;
+  if(canvas.width!==width)canvas.width=width;if(canvas.height!==height)canvas.height=height;
+  const ctx=canvas.getContext("2d");ctx.clearRect(0,0,width,height);
+  const photo=design?.photo||defaultResignationDesign().photo;
+  if(avatar){
+   const x=Math.max(0,Number(photo.x??379)),y=Math.max(0,Number(photo.y??439));
+   const w=Math.max(60,Number(photo.width??268)),h=Math.max(60,Number(photo.height??254));
+   const inset=Math.min(8,Math.max(0,Math.min(w,h)*.025));
+   const left=x+inset,top=y+inset,innerW=w-inset*2,innerH=h-inset*2;
+   const zoom=Math.max(.5,Math.min(3,Number(photo.zoom??1)));
+   const scale=Math.max(innerW/avatar.naturalWidth,innerH/avatar.naturalHeight)*zoom;
+   const drawW=avatar.naturalWidth*scale,drawH=avatar.naturalHeight*scale;
+   const drawX=left+(innerW-drawW)/2+(Number(photo.cropX)||0),drawY=top+(innerH-drawH)/2+(Number(photo.cropY)||0);
+   ctx.save();ctx.beginPath();ctx.rect(left,top,innerW,innerH);ctx.clip();ctx.drawImage(avatar,drawX,drawY,drawW,drawH);ctx.restore();
+  }
+  // Draw the transparent template/frame above the member photo.
+  if(template)ctx.drawImage(template,0,0,width,height);
+  const name=design?.name||defaultResignationDesign().name;
+  ctx.save();ctx.font="700 "+Math.max(12,Number(name.size)||44)+"px "+String(name.fontFamily||"Arial");
+  ctx.textAlign=["left","right","center"].includes(name.align)?name.align:"center";
+  ctx.textBaseline="alphabetic";ctx.lineWidth=Math.max(2,Number(name.size||44)*.06);
+  ctx.strokeStyle="rgba(0,0,0,.78)";ctx.fillStyle=String(name.color||"#f1e6d2");
+  const displayName=String(row?.member_name||row?.display_name||"SWAT MEMBER");
+  ctx.strokeText(displayName,Number(name.x??980),Number(name.y??586),width*.55);
+  ctx.fillText(displayName,Number(name.x??980),Number(name.y??586),width*.55);ctx.restore();
+ }
+ async function loadDesignerAvatar(row){
+  const token=++designerState.avatarLoadToken;designerState.selectedRow=row||null;designerState.avatarImage=null;
+  if(row?.avatar_url){try{const avatar=await loadImage(row.avatar_url);if(token!==designerState.avatarLoadToken)return;designerState.avatarImage=avatar;}catch(error){designerSetStatus("تعذّر تحميل صورة العضو المختار: "+error.message,"error");}}
+  renderResignationDesignerCanvas();
+ }
+ function renderResignationDesignerCanvas(){
+  const canvas=$("resignationDesignerCanvas");if(!canvas)return;
+  drawResignationCardLayers(canvas,designerState.selectedRow,designerState.templateImage,designerState.avatarImage,designerState.design||defaultResignationDesign());
+ }
+ function fillResignationDesignerMembers(){
+  const select=$("resignationDesignerMember");if(!select)return;
+  const rows=Array.isArray(adminRequests)?adminRequests.filter(row=>row.status==="approved"&&row.avatar_url):[];
+  select.innerHTML='<option value="">اختر طلب استقالة معتمدًا...</option>'+rows.map(row=>'<option value="'+esc(row.id)+'">'+esc(row.member_name||row.display_name||"عضو")+'</option>').join("");
+  if(rows.length){select.value=String(rows[0].id);loadDesignerAvatar(rows[0]);}
+  else{designerState.selectedRow=null;designerState.avatarImage=null;designerSetStatus("لا توجد استقالات معتمدة لها صورة شخصية للمعاينة. يمكنك حفظ القالب والتصميم، وستظهر الصورة عند اعتماد طلب جديد.","");renderResignationDesignerCanvas();}
+ }
+ async function openResignationCardDesigner(){
+  if(!isManager())return;
+  const modal=$("resignationCardDesignerModal");if(!modal)return;modal.classList.add("open");
+  designerSetStatus("جارٍ تحميل القالب وإعدادات التصميم...");
+  try{
+   if(!adminRequests.length)await loadResignationAdminRequests();
+   const data=await requestJson("/api/admin/settings"),values=data.settings||{};
+   designerState.templateUrl=String(values.resignationTemplateUrl||"");
+   designerState.design=normalizeResignationDesign(values.resignationCardDesign||null);
+   designerState.templateImage=designerState.templateUrl?await loadImage(designerState.templateUrl):null;
+   const templateStatus=$("resignationDesignerTemplateStatus");
+   if(templateStatus)templateStatus.textContent=designerState.templateUrl?"القالب المحفوظ جاهز. لن يُستبدل حتى تحفظ التصميم.":"لا يوجد قالب محفوظ. اختر ملف PNG أو JPG أو WEBP.";
+   syncResignationDesignerControls();fillResignationDesignerMembers();bindResignationDesignerEvents();
+   if(!designerState.templateImage)designerSetStatus("ارفع قالب بطاقة الاستقالة أولًا. إعدادات الفصل والتحذيرات لن تتغير.","");
+   else designerSetStatus("تم تحميل القالب والتنسيق المحفوظين. اسحب الصورة أو الاسم على المعاينة لتحريكهما.","success");
+  }catch(error){designerSetStatus(error.message,"error");}
+ }
+ function closeResignationCardDesigner(){const modal=$("resignationCardDesignerModal");if(modal)modal.classList.remove("open");designerState.avatarLoadToken++;}
+ function resetResignationCardDesign(){designerState.design=defaultResignationDesign();syncResignationDesignerControls();renderResignationDesignerCanvas();designerSetStatus("تمت إعادة المواضع الافتراضية في المعاينة فقط. اضغط حفظ التصميم لتطبيقها.","");}
+ async function uploadResignationTemplate(file){
+  if(!file)return;
+  if(!["image/png","image/jpeg","image/webp"].includes(file.type)){designerSetStatus("اختر صورة PNG أو JPG أو WEBP.","error");return;}
+  if(file.size>2*1024*1024){designerSetStatus("حجم القالب يجب ألا يتجاوز 2MB.","error");return;}
+  designerSetStatus("جارٍ رفع قالب الاستقالة...");
+  try{
+   const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||"").split(",")[1]||"");reader.onerror=()=>reject(new Error("تعذرت قراءة ملف القالب."));reader.readAsDataURL(file);});
+   const result=await requestJson("/api/admin/media",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contentType:file.type,base64})});
+   designerState.templateUrl=String(result.url||"");if(!designerState.templateUrl)throw new Error("لم يرجع خادم الصور رابط القالب.");
+   designerState.templateImage=await loadImage(designerState.templateUrl);
+   const note=$("resignationDesignerTemplateStatus");if(note)note.textContent="تم رفع القالب. اضغط حفظ التصميم لحفظه في إعدادات الاستقالات.";
+   renderResignationDesignerCanvas();designerSetStatus("تم رفع القالب؛ لم يُستبدل القالب المحفوظ إلا عند حفظ التصميم.","success");
+  }catch(error){designerSetStatus(error.message,"error");}
+ }
+ async function saveResignationCardDesign(){
+  const button=$("resignationDesignerSaveButton");if(button)button.disabled=true;
+  try{
+   if(!designerState.templateUrl)throw new Error("ارفع قالب بطاقة الاستقالة قبل الحفظ.");
+   const payload={resignationTemplateUrl:designerState.templateUrl,resignationCardDesign:designerState.design||defaultResignationDesign()};
+   await requestJson("/api/admin/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({settings:payload})});
+   designerSetStatus("تم حفظ قالب الاستقالة ومواضع الصورة والاسم بنجاح. إعدادات الفصل والتحذيرات لم تتغير.","success");
+  }catch(error){designerSetStatus(error.message,"error");}
+  finally{if(button)button.disabled=false;}
+ }
+ function bindResignationDesignerEvents(){
+  const modal=$("resignationCardDesignerModal");if(!modal||modal.dataset.bound==="1")return;modal.dataset.bound="1";
+  modal.querySelectorAll("[data-design-path]").forEach(input=>{const update=()=>designerSetPath(input.dataset.designPath,input.value,input.id);input.addEventListener("input",update);input.addEventListener("change",update);});
+  $("resignationDesignerElement")?.addEventListener("change",syncResignationDesignerControls);
+  $("resignationDesignerMember")?.addEventListener("change",()=>{const row=adminRequests.find(item=>String(item.id)===String($("resignationDesignerMember").value));loadDesignerAvatar(row||null);});
+  $("resignationTemplateFile")?.addEventListener("change",event=>uploadResignationTemplate(event.target.files?.[0]));
+  const canvas=$("resignationDesignerCanvas");if(canvas){
+   let drag=null;
+   canvas.addEventListener("pointerdown",event=>{
+    if(!designerState.design)return;
+    const rect=canvas.getBoundingClientRect(),sx=canvas.width/rect.width,sy=canvas.height/rect.height;
+    drag={x:(event.clientX-rect.left)*sx,y:(event.clientY-rect.top)*sy,group:$("resignationDesignerElement")?.value||"photo"};
+    drag.startX=designerState.design[drag.group].x;drag.startY=designerState.design[drag.group].y;
+    canvas.setPointerCapture?.(event.pointerId);
+   });
+   canvas.addEventListener("pointermove",event=>{
+    if(!drag)return;
+    const rect=canvas.getBoundingClientRect(),sx=canvas.width/rect.width,sy=canvas.height/rect.height;
+    const x=(event.clientX-rect.left)*sx,y=(event.clientY-rect.top)*sy;
+    designerState.design[drag.group].x=Math.round(drag.startX+x-drag.x);
+    designerState.design[drag.group].y=Math.round(drag.startY+y-drag.y);
+    syncResignationDesignerControls();renderResignationDesignerCanvas();
+   });
+   const finish=()=>{drag=null;};canvas.addEventListener("pointerup",finish);canvas.addEventListener("pointercancel",finish);
+  }
+ }
+ window.openResignationCardDesigner=openResignationCardDesigner;
+ window.closeResignationCardDesigner=closeResignationCardDesigner;
+ window.resetResignationCardDesign=resetResignationCardDesign;
+ window.saveResignationCardDesign=saveResignationCardDesign;
+
+function closeResignationCardPreview(){const modal=$("resignationCardPreviewModal");if(modal)modal.classList.remove("open");activePreview=null;const button=$("resignationCardPublishButton");if(button)button.disabled=true;}
  window.submitPortalResignation=submitPortalResignation;
  window.loadPortalResignations=loadPortalResignations;
  window.loadResignationAdminRequests=loadResignationAdminRequests;
@@ -9020,7 +9171,9 @@ async function openLeaveHubSubpage(which){
   if(typeof updateMyAttendanceLeaveDateBounds==="function")updateMyAttendanceLeaveDateBounds();
   if(typeof loadMyAttendanceLeaveRequests==="function")await loadMyAttendanceLeaveRequests();
  }else if(which==="resignation"){
+  const designerButton=$("resignationCardDesignerButton");if(designerButton)designerButton.style.display=isManager()?"inline-flex":"none";
   if($("resignationAdminPanel"))$("resignationAdminPanel").hidden=!isManager();
+const designerButton=$("resignationCardDesignerButton");if(designerButton)designerButton.style.display=isManager()?"inline-flex":"none";
   await loadPortalResignations();
  }
  window.scrollTo({top:0,behavior:"smooth"});
