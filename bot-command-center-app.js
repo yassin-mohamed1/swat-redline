@@ -466,7 +466,7 @@ function renderWelcome(data){
   card.style.setProperty("--avatar-x",safeNumber("avatarX",82.8)+"%");card.style.setProperty("--avatar-y",safeNumber("avatarY",40.9)+"%");card.style.setProperty("--avatar-size",avatarSize+"%");
   card.style.setProperty("--name-x",safeNumber("nameX",51.1)+"%");card.style.setProperty("--name-y",safeNumber("nameY",58)+"%");card.style.setProperty("--name-width",nameWidth+"%");
   const previewName=$("#welcomePreviewName").textContent,previewWidth=card.getBoundingClientRect().width,maxNamePx=previewWidth*nameWidth/100;
-  const previewFontPx=Math.max(previewWidth*18/1200,Math.min(previewWidth*nameSize/100,maxNamePx/(Math.max(1,Array.from(previewName).length)*.72))));
+  const previewFontPx=Math.max(previewWidth*18/1200,Math.min(previewWidth*nameSize/100,maxNamePx/(Math.max(1,Array.from(previewName).length)*.72)));
   card.style.setProperty("--name-font-size",previewFontPx+"px");
   $("#welcomePreviewAvatar").style.display=String(values.get("imageEnabled"))==="on"?"block":"none";
   $("#welcomePreviewName").style.display=String(values.get("imageEnabled"))==="on"?"block":"none";
