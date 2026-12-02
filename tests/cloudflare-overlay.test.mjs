@@ -188,34 +188,42 @@ test("Discord Roles list shows every server role without changing department rol
   assert.match(overlay, /const discordRolesRenderer=String\.raw/);
 });
 
-test("leave and resignation portal restores the existing Discord resignation workflow", async () => {
+test("leave and resignation navigation shows two choices and opens separate subpages", async () => {
   const html = await read("../index.html");
   const overlay = await read("../cloudflare/worker-overlay.js");
 
   for (const item of [
-    'الإجازات والاستقالات',
-    'id="resignationRequestPanel"',
-    'id="myResignationRows"',
+    'id="leaveHubHome"',
+    'id="leaveHubLeaves"',
+    'id="leaveHubResignations"',
+    'id="leaveNewRequestButton"',
+    'id="resignationNewRequestButton"',
     'id="resignationAdminPanel"',
     'id="resignationCardPreviewModal"',
-    'id="resignationCardPreviewCanvas"',
+    'id="attendanceLeaveModalBack"',
+    'id="attendanceLeaveReviewModalBack"',
+    'id="attendanceLeaveCutModalBack"',
     'submit_resignation_request',
     'review_resignation_request',
-    'publish_resignation_card',
-    'my_resignation_requests=1',
-    'resignation_requests=1',
-    'channels/1561480198325543052/1575682539564171324'
+    'publish_resignation_card'
   ]) {
-    assert.ok(html.includes(item), "missing resignation restoration item: " + item);
+    assert.ok(html.includes(item), "missing leave/resignation hub item: " + item);
   }
+
+  const hubStart = html.indexOf('id="leaveHubHome"');
+  const hubEnd = html.indexOf("</div>", html.indexOf("</div>", hubStart) + 6);
+  const hubHtml = html.slice(hubStart, html.indexOf('id="leaveHubLeaves"', hubStart));
+  assert.equal((hubHtml.match(/<button\b/g) || []).length, 2, "hub must show exactly two choices");
+
+  assert.ok(html.includes('onclick="returnLeaveHubHome()"'), "subpages need a back action");
+  assert.ok(html.includes('onclick="toggleLeaveRequestForm()"'), "leave page needs its own new-request action");
+  assert.ok(html.includes('onclick="toggleResignationRequestForm()"'), "resignation page needs its own new-request action");
 
   assert.match(overlay, /const RESIGNATION_PAGE_HTML =/);
   assert.match(overlay, /const RESIGNATION_RUNTIME_PATCH =/);
-  assert.ok(overlay.includes("resignationRequestPanel"));
-  assert.ok(overlay.includes("resignationCardPreviewModal"));
-  assert.match(overlay, /RESIGNATION_RUNTIME_PATCH/);
-  assert.match(overlay, /id="page-leaves"/);
-  assert.match(overlay, /الإجازات والاستقالات/);
+  assert.match(overlay, /leaveHubHome/);
+  assert.match(overlay, /leaveHubResignations/);
+
   const runtimeOpen = '<script id="resignationRestoreRuntime">';
   const runtimeStart = html.indexOf(runtimeOpen);
   const runtimeEnd = html.indexOf("</script>", runtimeStart);
