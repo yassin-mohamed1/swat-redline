@@ -834,7 +834,7 @@ async function handleSaveDepartmentAssignment(url,key,token,guildId,user,body,re
   const permittedRoles=departmentRoles(guild,department,user,guildId);
   const requestedIds=action==="assign"?(Array.isArray(body.rank_role_ids)?body.rank_role_ids.map(String):[]):[];
   if(action==="assign"&&(
-    (department!=="sheriff"&&!requestedIds.length)||
+    (department!=="sheriff"&&department!=="fbi"&&!requestedIds.length)||
     requestedIds.length>20||
     new Set(requestedIds).size!==requestedIds.length
   ))
