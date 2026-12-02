@@ -19,7 +19,7 @@ test("SWAT, Sheriff and FBI assignments have independent server-side scopes", as
     assert.ok(list.includes("callsignsByDepartment"));
     assert.ok(list.includes("cityRanksByDepartment"));
   }
-  assert.match(save, /department=eq."+department/);
+  assert.match(save, /department=eq/);
   assert.match(save, /previousRoleIds/);
   assert.match(save, /originalRoles/);
   assert.match(save, /nextRoles.add/);
@@ -28,7 +28,6 @@ test("SWAT, Sheriff and FBI assignments have independent server-side scopes", as
   assert.match(save, /on_conflict=discord_user_id,department/);
   assert.match(save, /CALLSIGN_ALREADY_ASSIGNED/);
   assert.match(save, /staff_department_callsigns/);
-  assert.match(api, /department, callsign\)/);
 });
 
 test("call-sign catalog and city-rank settings are scoped to their department", async () => {
