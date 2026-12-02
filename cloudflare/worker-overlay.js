@@ -2529,11 +2529,10 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
   if(key==="name")return member&&String(member.display_name||member.username||"REDLINE MEMBER")||"REDLINE MEMBER";
   var department=key.indexOf("swat_")===0?"swat":key.indexOf("sheriff_")===0?"sheriff":"fbi";
   var row=assignment(member,department);
-  if(!row)return "لا شيء";
-  if(key.endsWith("_callsign"))return String(row.callsign||"لا شيء");
-  return row.city_rank_key?rankLabel(department,row.city_rank_key):"لا شيء";
- }
- function activeAssignments(member){return ["swat","sheriff","fbi"].filter(function(department){return Boolean(assignment(member,department));});}
+  if(!row)return "";
+  if(key.endsWith("_callsign"))return String(row.callsign||"");
+  return row.city_rank_key?rankLabel(department,row.city_rank_key):"";
+ }function activeAssignments(member){return ["swat","sheriff","fbi"].filter(function(department){return Boolean(assignment(member,department));});}
  function status(message,type){
   var node=$("redlineTripleCardStatus");
   if(node){node.textContent=String(message||"");node.className="rtc-status"+(type?" "+type:"");}
