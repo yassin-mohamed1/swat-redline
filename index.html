@@ -9173,7 +9173,6 @@ async function openLeaveHubSubpage(which){
  }else if(which==="resignation"){
   const designerButton=$("resignationCardDesignerButton");if(designerButton)designerButton.style.display=isManager()?"inline-flex":"none";
   if($("resignationAdminPanel"))$("resignationAdminPanel").hidden=!isManager();
-const designerButton=$("resignationCardDesignerButton");if(designerButton)designerButton.style.display=isManager()?"inline-flex":"none";
   await loadPortalResignations();
  }
  window.scrollTo({top:0,behavior:"smooth"});
