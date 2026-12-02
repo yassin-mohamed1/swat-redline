@@ -792,7 +792,7 @@ async function listDepartmentAssignments(url,key,token,guildId,user) {
   if(!guild.canManageRoles) memberWarnings.push("البوت لا يمتلك صلاحية Manage Roles.");
   return {
     departments:DEPARTMENT_ORDER.map(key=>({key,label:DEPARTMENT_DEFINITIONS[key].label})),
-    members,rolesByDepartment,adminRoles:adminRoleIds,callsignsByDepartment,prefixes,cityRanksByDepartment,
+    members,rolesByDepartment,discordRoles:allRoles,adminRoles:adminRoleIds,callsignsByDepartment,prefixes,cityRanksByDepartment,
     bot:{can_manage_roles:Boolean(guild.canManageRoles),top_role:guild.botTop?.name||"",top_role_position:Number(guild.botTop?.position||0)},
     warnings:memberWarnings
   };
