@@ -351,7 +351,7 @@ test("Discord Roles has its own navigation page and no longer appears as a depar
   const runtime = overlay.slice(start, end);
   assert.ok(runtime.includes('id="page-discord-roles"'));
   assert.ok(runtime.includes('id="discordRolesNav"'));
-  assert.ok(runtime.includes('data-page="discord-roles"'));
+  assert.ok(runtime.includes('navButton.dataset.page="discord-roles"'));
   assert.ok(runtime.includes("window.renderDedicatedDiscordRolesPage"));
   assert.ok(runtime.includes("save_admin_role_assignment"));
   assert.ok(runtime.includes("remove_admin_roles"));
