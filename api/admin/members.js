@@ -739,7 +739,11 @@ async function listDepartmentAssignments(url,key,token,guildId,user) {
     supabase(url,key,"staff_member_identities?select=discord_user_id,channel_id,message_id,published_at,unit_sort_order")
   ]);
   for (const [response,label] of [[profileRes,"الأعضاء"],[assignmentRes,"تعيينات القطاعات"],[callRes,"أكواد النداء"],[callSettingRes,"إعدادات أكواد النداء"],[cityRankRes,"رتب المدينة"],[adminRoleRes,"تعيينات Discord الإدارية"],[identityRes,"بطاقات الأعضاء"]]) {
-    if (!response.ok) throw new Error("تعذّر تحميل "+label+" من قاعدة البيانات.");
+    if (!response.ok) {
+      const detail=(await response.text()).slice(0,320);
+      console.error("Department list query failed:",label,response.status,detail);
+      throw Object.assign(new Error("تعذّر تحميل "+label+" من قاعدة البيانات (HTTP "+response.status+")."),{status:503});
+    }
   }
   const [profiles,assignments,callsigns,callSettings,cityRanks,adminAssignments,identities] = await Promise.all([
     profileRes.json(),assignmentRes.json(),callRes.json(),callSettingRes.json(),cityRankRes.json(),adminRoleRes.json(),identityRes.json()
