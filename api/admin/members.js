@@ -865,7 +865,19 @@ async function handleSaveDepartmentAssignment(url,key,token,guildId,user,body,re
   const avatar=assignmentAvatar(member,guildId)||profile.avatar_url||null;
   const originalRoles=(member.roles||[]).map(String);
   const previousRoleIds=previous?.status==="assigned"?previous.rank_role_ids:[];
-  const nextRoles=new Set(originalRoles.filter(id=>!previousRoleIds.includes(id)));
+  const [otherDepartmentsResponse,adminAssignmentResponse]=await Promise.all([
+    supabase(url,key,"staff_department_assignments?discord_user_id=eq."+targetId+"&department=neq."+department+"&status=eq.assigned&select=rank_role_ids"),
+    supabase(url,key,"staff_admin_role_assignments?discord_user_id=eq."+targetId+"&select=role_ids&limit=1")
+  ]);
+  if(!otherDepartmentsResponse.ok||!adminAssignmentResponse.ok)return send(res,503,{error:"تعذّر التحقق من الرتب المستخدمة في التعيينات الأخرى."});
+  const otherDepartments=await otherDepartmentsResponse.json();
+  const adminAssignment=(await adminAssignmentResponse.json())[0]||null;
+  const retainedRoleIds=new Set([
+    ...otherDepartments.flatMap(row=>Array.isArray(row.rank_role_ids)?row.rank_role_ids.map(String):[]),
+    ...(Array.isArray(adminAssignment?.role_ids)?adminAssignment.role_ids.map(String):[])
+  ]);
+  const removablePreviousRoleIds=previousRoleIds.filter(id=>!retainedRoleIds.has(String(id)));
+  const nextRoles=new Set(originalRoles.filter(id=>!removablePreviousRoleIds.includes(id)));
   for(const role of targetRoles)nextRoles.add(String(role.id));
   const desiredRoles=[...nextRoles];
   const roleChanged=originalRoles.join(",")!==desiredRoles.join(",");
@@ -1025,11 +1037,16 @@ async function handleSaveAdminRoles(url,key,token,guildId,user,body,res) {
   if(!previousRes.ok)return send(res,503,{error:"تعذّرت قراءة رتب Discord الإدارية الحالية."});
   const previous=(await previousRes.json())[0]||null;
   const previousIds=Array.isArray(previous?.role_ids)?previous.role_ids.map(String):[];
+  const departmentAssignmentsResponse=await supabase(url,key,"staff_department_assignments?discord_user_id=eq."+targetId+"&status=eq.assigned&select=rank_role_ids");
+  if(!departmentAssignmentsResponse.ok)return send(res,503,{error:"تعذّر التحقق من رتب القطاعات الحالية."});
+  const activeDepartmentRows=await departmentAssignmentsResponse.json();
+  const retainedDepartmentRoleIds=new Set(activeDepartmentRows.flatMap(row=>Array.isArray(row.rank_role_ids)?row.rank_role_ids.map(String):[]));
+  const removablePreviousAdminRoleIds=previousIds.filter(id=>!retainedDepartmentRoleIds.has(String(id)));
   let member;
   try{member=await assignmentDiscord(token,"/guilds/"+guildId+"/members/"+targetId);}
   catch(error){return send(res,error.status||502,{error:"تعذّر قراءة رتب العضو من Discord."});}
   const original=(member.roles||[]).map(String);
-  const next=new Set(original.filter(id=>!previousIds.includes(id)));
+  const next=new Set(original.filter(id=>!removablePreviousAdminRoleIds.includes(id)));
   for(const role of roles)next.add(String(role.id));
   const desired=[...next];
   const changed=desired.join(",")!==original.join(",");
