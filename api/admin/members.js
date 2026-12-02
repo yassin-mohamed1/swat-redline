@@ -1061,6 +1061,7 @@ async function handlePublishDepartmentCard(url,key,token,guildId,user,body,res) 
   if(!profile)return send(res,404,{error:"العضو غير موجود."});
   if(profile.is_active===false||profile.is_banned)return send(res,409,{error:"لا يمكن نشر بطاقة حساب موقوف أو محظور."});
   const assignments=await departmentRes.json();
+  if(!assignments.length)return send(res,409,{error:"لا يمكن نشر بطاقة عضو ليس لديه أي تعيين في القطاعات الثلاثة."});
   const [identity]=await identityRes.json();
   const member=await assignmentDiscord(token,"/guilds/"+guildId+"/members/"+targetId);
   const name=assignmentMemberName(member,profile.display_name||"REDLINE Member");
