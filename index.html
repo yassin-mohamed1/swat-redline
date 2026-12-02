@@ -4659,7 +4659,7 @@ function renderUnitCardOrder(){
  const root=document.getElementById('unitCardOrderRows');
  if(!root)return;
  const ids=unitCardOrderIds.filter(id=>assignmentData.members.some(member=>
-  String(member.discord_user_id)===String(id)&&member.identity?.city_rank&&member.assignment?.status==='assigned'
+  String(member.discord_user_id)===String(id)&&memberHasDepartmentAppointment(member)
  ));
  unitCardOrderIds=ids;
  const count=document.getElementById('unitCardOrderCount');
@@ -4677,9 +4677,9 @@ function renderUnitCardOrder(){
  if(publishButton)publishButton.disabled=!ids.length||unitCardOrderDirty||unitCardOrderBusy;
  root.innerHTML=ids.map((id,index)=>{
   const member=assignmentData.members.find(item=>String(item.discord_user_id)===String(id));
-  const callsign=member?.assignment?.callsign||'بدون كود نداء';
+  const callsign=memberPrimaryDepartmentCallsign(member);
   const name=member?.live_name||member?.display_name||'عضو';
-  const rank=member?.identity?.city_rank_label||'City Rank غير محددة';
+  const rank=memberPrimaryDepartmentRank(member);
   const upDisabled=index===0||unitCardOrderBusy?'disabled':'';
   const downDisabled=index===ids.length-1||unitCardOrderBusy?'disabled':'';
   return '<div class="unit-order-row">'+
@@ -4690,7 +4690,7 @@ function renderUnitCardOrder(){
     '<button class="btn" type="button" '+downDisabled+' onclick="moveUnitCard(\''+id+'\',1)" aria-label="تنزيل '+assignmentEscape(callsign)+'">↓ أسفل</button>'+
    '</div>'+
   '</div>';
- }).join('')||'<div class="empty">لا توجد بطاقات منشورة في روم الوحدات حاليًا.</div>';
+ }).join('')||'<div class="empty">لا توجد بطاقات لأعضاء لديهم تعيين في القطاعات الثلاثة حاليًا.</div>';
 }
 function moveUnitCard(discordUserId,direction){
  if(unitCardOrderBusy)return;
