@@ -412,3 +412,12 @@ test("triple personnel cards publish as native Discord attachments without an em
   assert.doesNotMatch(handler, /image:\{url:"attachment:\/\/redline-personnel-card\.png"\}/);
   assert.match(handler, /allowed_mentions:\{parse:\[\],users:\[targetId\]\}/);
 });
+
+test("SWAT assignment toolbar no longer renders the legacy add-member card-manager button", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const assignmentMarkup = overlay.split("\n")[3] || "";
+  assert.doesNotMatch(assignmentMarkup, /id=\\\\?"openRedlineCardManagerButton/);
+  assert.match(assignmentMarkup, /renderAssignments/);
+  assert.match(overlay, /id=\\"unitCardOrderPanel\\"/);
+  assert.match(overlay, /id=\\"redlineCardManagerModal\\"/);
+});
