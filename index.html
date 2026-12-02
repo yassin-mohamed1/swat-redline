@@ -1805,7 +1805,7 @@ body.redline-card-manager-open{overflow:hidden}
  </div>
 </div>
 <div class="panel" style="margin-bottom:15px">
- <div class="panelhead"><div><h3>الرتب المتاحة من سيرفر Discord</h3><span class="sub">القائمة تُقرأ مباشرةً من الرتب الموجودة في السيرفر، ولا تنشئ رتبًا جديدة</span></div><span class="tag gray" id="assignmentRoleCount">0 رتبة</span></div>
+ <div class="panelhead"><div><h3>رولات الديسكورد</h3><span class="sub">كل رولات السيرفر مرتبة حسب موقعها، مع توضيح الرولات التي يستطيع البوت تعيينها والتي لا يستطيع</span></div><span class="tag gray" id="assignmentRoleCount">0 رتبة</span></div>
  <div class="panelbody"><div id="assignmentBotRoleInfo" class="muted" style="margin-bottom:10px"></div><div class="assignment-role-grid" id="assignmentRoleCards"><div class="muted">جارٍ تحميل رتب Discord...</div></div></div>
 </div>
 <div id="assignmentModal" class="assignment-modal" hidden>
@@ -4508,12 +4508,20 @@ function assignmentRoleUnavailableReason(role){
 }
 function renderAssignmentRoles(){
  const root=document.getElementById('assignmentRoleCards');if(!root)return;
- const count=document.getElementById('assignmentRoleCount');if(count)count.textContent=assignmentData.roles.length+' رتبة من السيرفر';
- root.innerHTML=assignmentData.roles.map(role=>{
-  const available=role.assignable;
+ const roles=Array.isArray(assignmentData.discordRoles)?assignmentData.discordRoles:[];
+ const count=document.getElementById('assignmentRoleCount');
+ if(count)count.textContent=roles.length+' رول من السيرفر';
+ const botInfo=document.getElementById('assignmentBotRoleInfo');
+ if(botInfo){
+  const botName=assignmentData.bot?.top_role||'غير محددة';
+  const permission=assignmentData.bot?.can_manage_roles?'صلاحية Manage Roles متاحة':'صلاحية Manage Roles غير متاحة';
+  botInfo.textContent='أعلى رول للبوت: '+botName+' • '+permission+'. الرولات الأعلى من البوت أو المُدارة من Discord ستظهر كغير متاحة.';
+ }
+ root.innerHTML=roles.map(role=>{
+  const available=Boolean(role.assignable);
   const reason=assignmentRoleUnavailableReason(role);
-  return '<div class="assignment-role-card '+(available?'':'unavailable')+'"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><b>'+assignmentEscape(role.label||role.name)+'</b><span class="tag '+(available?'green':'red')+'">'+(available?'متاحة':'غير متاحة')+'</span></div><div class="muted" style="margin-top:6px">'+assignmentEscape(role.name)+'</div><div class="muted" style="margin-top:5px">Position: '+Number(role.position||0)+'</div>'+(reason?'<div class="muted" style="margin-top:5px;color:#e7a3a3">'+assignmentEscape(reason)+'</div>':'')+'</div>';
- }).join('')||'<div class="empty" style="grid-column:1/-1">لم يتم إرجاع أي رتب من Discord.</div>';
+  return '<div class="assignment-role-card '+(available?'':'unavailable')+'"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><b>'+assignmentEscape(role.name||role.label)+'</b><span class="tag '+(available?'green':'red')+'">'+(available?'البوت يستطيع تعيينها':'البوت لا يستطيع تعيينها')+'</span></div><div class="muted" style="margin-top:6px">Position: '+Number(role.position||0)+'</div>'+(reason?'<div class="muted" style="margin-top:5px;color:#e7a3a3">'+assignmentEscape(reason)+'</div>':'<div class="muted" style="margin-top:5px;color:#86d5ad">متاحة للتعيين بواسطة البوت</div>')+'</div>';
+ }).join('')||'<div class="empty" style="grid-column:1/-1">لم يتم إرجاع أي رولات من Discord.</div>';
 }
 function renderAssignmentRolePicker(selectedIds=[]){
  const root=document.getElementById('assignmentRankOptions');if(!root)return;
@@ -7976,6 +7984,7 @@ async function loadDepartmentData(){
     live_name:member.display_name||member.username||""
    })),
    roles:result.rolesByDepartment?.swat||[],
+   discordRoles:result.discordRoles||[],
    callsigns:result.callsignsByDepartment?.swat||[],
    bot:result.bot||{can_manage_roles:false,top_role:""}
   };
