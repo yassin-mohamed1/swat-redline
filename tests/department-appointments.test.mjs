@@ -377,3 +377,23 @@ test("Discord administrative role updates cannot grant sector roles or remove pr
   assert.match(handler, /persistedAdminRoleIds/);
   assert.match(handler, /roles:original/);
 });
+
+test("Discord Roles page exposes the triple-card editor with persistent per-field and avatar controls", async () => {
+  const api = await read("../api/admin/members.js");
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const designStart = api.indexOf("async function handleSaveDepartmentCardDesign(");
+  const designEnd = api.indexOf("async function handleSaveCityRank(", designStart);
+  assert.ok(designStart >= 0 && designEnd > designStart);
+  const handler = api.slice(designStart, designEnd);
+  assert.match(handler, /width/);
+  assert.match(handler, /align/);
+  assert.match(handler, /avatarX/);
+  assert.match(handler, /avatarSize/);
+  assert.match(overlay, /redlineTripleCardEditorRuntime/);
+  assert.match(overlay, /drolesTripleCardLaunch/);
+  assert.match(overlay, /publish_department_member_card/);
+  assert.match(overlay, /save_department_card_design/);
+  assert.match(overlay, /save_department_card_template/);
+  assert.match(overlay, /cityRanksByDepartment/);
+  assert.match(overlay, /unit_sort_order/);
+});
