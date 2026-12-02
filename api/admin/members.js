@@ -280,11 +280,12 @@ async function assignmentGuildContext(token,guildId) {
   }
 }
 async function assignmentGuildMembers(token,guildId,profiles) {
-  const targetIds=new Set(profiles.map(profile=>String(profile.discord_user_id)).filter(id=>/^\d{15,22}$/.test(id)));
+  const targetIds=new Set(profiles.map(profile=>String(profile.discord_user_id)).filter(id=>/^\\d{15,22}$/.test(id)));
   const found=new Map();
   if(!targetIds.size)return {found,complete:true,scannedThrough:null};
+  const pending=new Set(targetIds);
   let after=null,scannedThrough=null,complete=false,pages=0;
-  while(pages<50) {
+  while(pages<50&&pending.size) {
     const query=new URLSearchParams({limit:"1000"});
     if(after)query.set("after",after);
     const batch=await assignmentDiscord(token,"/guilds/"+guildId+"/members?"+query.toString());
@@ -292,13 +293,13 @@ async function assignmentGuildMembers(token,guildId,profiles) {
     if(!batch.length){complete=true;break;}
     for(const member of batch) {
       const id=String(member?.user?.id||"");
-      if(targetIds.has(id))found.set(id,member);
+      if(pending.has(id)){found.set(id,member);pending.delete(id);}
     }
     scannedThrough=String(batch[batch.length-1]?.user?.id||"");
     if(batch.length<1000){complete=true;break;}
-    const pendingAboveCursor=Array.from(targetIds).some(id=>!found.has(id)&&BigInt(id)>BigInt(scannedThrough||"0"));
+    if(!/^\\d{15,22}$/.test(scannedThrough))break;
+    const pendingAboveCursor=Array.from(pending).some(id=>BigInt(id)>BigInt(scannedThrough));
     if(!pendingAboveCursor)break;
-    if(!/^\d{15,22}$/.test(scannedThrough))break;
     after=scannedThrough;
     pages++;
   }
