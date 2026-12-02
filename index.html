@@ -1700,8 +1700,11 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
 @media(max-width:760px){#page-assignments .assignment-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#page-assignments .assignment-role-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <div class="sectionhead">
- <div><h2>التعيينات والنداءات</h2><div class="sub">إدارة الرتب الرسمية وأكواد النداء للأعضاء المسجلين في بوابة S.W.A.T. REDLINE</div></div>
- <button class="btn" type="button" onclick="renderAssignments()">↻ تحديث القائمة</button>
+ <div><h2>التعيينات والنداءات</h2><div class="sub">إدارة مستقلة لقطاعات S.W.A.T وSheriff وFBI، مع أدوات بطاقات SWAT UNITS</div></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <button class="btn primary" type="button" onclick="document.getElementById('redlineCardEditorPanel')?.scrollIntoView({behavior:'smooth',block:'start'})">بطاقة عضو إلى SWAT UNITS</button>
+  <button class="btn" type="button" onclick="renderAssignments()">↻ تحديث البيانات</button>
+ </div>
 </div>
 <div class="redline-dept-tabs" id="redlineDepartmentTabs">
  <button class="redline-dept-tab active" data-dept="swat" onclick="redlineChooseDepartment('swat')"><span class="symbol">🛡️</span> S.W.A.T <small>رتب السوات وأكواد Alpha</small></button>
@@ -1748,15 +1751,15 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
     <div class="redline-muted" style="margin-top:8px">اسحب النص من المعاينة لتغيير مكانه، أو استخدم أشرطة التحكم. الخانات التي لا يملك العضو تعيينًا فيها تظهر «لا شيء».</div>
    </div>
    <div style="display:grid;gap:12px">
-    <div class="redline-field"><label for="redlineCardMember">العضو الذي تريد معاينة بطاقته</label><select id="redlineCardMember" class="redline-control"></select></div>
+    <div class="redline-field"><label for="redlineCardMember">اختر العضو الذي تريد إرسال بطاقته إلى SWAT UNITS</label><select id="redlineCardMember" class="redline-control"></select></div>
     <div class="redline-field"><label for="redlineCardTemplateFile">قالب البطاقة الثلاثية</label><input id="redlineCardTemplateFile" class="redline-control" type="file" accept="image/png,image/webp"><button class="btn" type="button" onclick="redlineUploadCardTemplate()">رفع وحفظ القالب</button><div class="redline-muted" id="redlineCardTemplateStatus">ارفع صورة القالب الثلاثية من جهازك مرة واحدة.</div></div>
     <div class="redline-field"><label for="redlineCardPhotoFile">صورة العضو (اختياري للمعاينة)</label><input id="redlineCardPhotoFile" class="redline-control" type="file" accept="image/*"></div>
     <div class="redline-field"><label for="redlineCardField">العنصر الذي تريد تحريكه</label><select id="redlineCardField" class="redline-control" onchange="redlineUpdateCardControls()"></select></div>
     <div id="redlineCardControls"></div>
     <div class="redline-actions">
      <button class="btn" type="button" onclick="redlineSaveCardDesign()">حفظ أماكن النصوص</button>
-     <button class="btn primary" type="button" onclick="redlinePublishOneCard()">نشر/تحديث بطاقة العضو</button>
-     <button class="btn" type="button" onclick="redlinePublishAllCards()">نشر/تحديث بطاقات الجميع</button>
+     <button class="btn primary" type="button" onclick="redlinePublishOneCard()">إرسال/تحديث بطاقة العضو في SWAT UNITS</button>
+     <button class="btn" type="button" onclick="redlinePublishAllCards()">إرسال/تحديث بطاقات جميع الأعضاء</button>
     </div>
     <div id="redlineCardStatus" class="redline-status" aria-live="polite"></div>
    </div>
@@ -4572,39 +4575,7 @@ async function submitManualMember(){
 }
 async function renderAssignments(){
  if(!currentCanAdmin&&!currentCanManageAssignments)return;
- const body=document.getElementById('assignmentRows');if(body)body.innerHTML='<tr><td colspan="7">جارٍ تحميل أعضاء الموقع ورتب Discord...</td></tr>';
- try{
-  const response=await fetch('/api/admin/members?assignments=1',{credentials:'same-origin',cache:'no-store'});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(data.error||'تعذّر تحميل قائمة التعيينات.');
-  assignmentData={members:Array.isArray(data.members)?data.members:[],roles:Array.isArray(data.roles)?data.roles:[],callsigns:Array.isArray(data.callsigns)?data.callsigns:[],bot:data.bot||{can_manage_roles:false,top_role:''}};
-  unitCardOrderIds=getDefaultUnitCardOrder();
-  unitCardOrderDirty=false;
-  renderUnitCardOrder();
-  const total=assignmentData.members.length;
-  const assigned=assignmentData.members.filter(member=>member.assignment?.status==='assigned').length;
-  const online=assignmentData.members.filter(member=>member.in_guild===true).length;
-  const vals={assignmentTotal:total,assignmentAssigned:assigned,assignmentUnassigned:total-assigned,assignmentInGuild:online};
-  for(const [id,value] of Object.entries(vals)){const node=document.getElementById(id);if(node)node.textContent=value;}
-  const syncNotice=document.getElementById('assignmentSyncNotice');
-  if(syncNotice){syncNotice.style.display=data.member_sync_warning?'block':'none';syncNotice.textContent=data.member_sync_warning||'';}
-  const botInfo=document.getElementById('assignmentBotRoleInfo');
-  if(botInfo)botInfo.textContent=data.bot?.top_role
-    ?'أعلى رتبة للبوت: '+data.bot.top_role+' • Position '+Number(data.bot.top_role_position||0)+'. يستطيع البوت إدارة الرتب الموجودة تحته فقط.'
-    :'تعذّر تحديد أعلى رتبة للبوت.';
-  const notice=document.getElementById('assignmentBotNotice');
-  if(notice){
-   const noRoles=!assignmentData.roles.length;
-   notice.style.display=!data.member_sync_warning&&(!assignmentData.bot.can_manage_roles||noRoles)?'block':'none';
-   notice.textContent=!assignmentData.bot.can_manage_roles
-    ?'البوت لا يمتلك صلاحية Manage Roles. فعّلها في رتبة البوت حتى يستطيع تنفيذ التعيينات.'
-    :'لم يتم التعرف على رتب S.W.A.T من الصورة في قائمة Discord. تأكد من أسماء الرتب الفعلية في السيرفر.';
-  }
-  renderAssignmentRoles();renderAssignmentRows();
- }catch(error){
-  if(body)body.innerHTML='<tr><td colspan="7">'+assignmentEscape(error.message||'تعذّر تحميل القائمة.')+'</td></tr>';
-  toast(error.message||'تعذّر تحميل التعيينات.');
- }
+ await loadDepartmentData();
 }
 const UNIT_CARD_CHANNEL_ID='1561490450953670817';
 function unitCardCallsignNumber(member){
