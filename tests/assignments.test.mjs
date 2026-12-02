@@ -364,7 +364,8 @@ test("SWAT UNITS channel controls clear the specified channel and republish exis
   assert.match(html, /action:\x27publish_all_unit_cards\x27/);
   assert.match(html, /احفظ ترتيب البطاقات أولًا/);
 
-  assert.match(migration, /LEFT JOIN public\.staff_member_identities AS identity/);
+  assert.match(migration, /LEFT JOIN public\.staff_profiles AS profile/);
+  assert.match(migration, /INSERT INTO public\.staff_member_identities \(discord_user_id\)/);
   assert.doesNotMatch(migration, /identity\.message_id IS NOT NULL/);
   assert.match(migration, /unit_sort_order = requested\.sort_position - 1/);
 });
