@@ -567,6 +567,360 @@ schedule();
 })();
 </script>`;
 
+const SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH = String.raw`<script id="redlineSwatAssignmentExperienceRuntime">
+(function(){
+"use strict";
+var page=document.getElementById("page-assignments");
+if(!page||page.dataset.redlineSwatExperienceReady==="1")return;
+page.dataset.redlineSwatExperienceReady="1";
+var workspace=page.querySelector("#redlineDepartmentWorkspace");
+if(!workspace)return;
+var modal=null,modalBody=null,personName=null,personHandle=null,personAvatar=null,personStatus=null;
+var currentPanel=null,queued=false,framePending=false;
+function readState(){return window.redlineDepartmentState||null;}
+function getData(){var s=readState();return s&&s.data||null;}
+function isSwat(){var s=readState();return Boolean(s&&String(s.department||"")==="swat");}
+function esc(value){
+ return String(value==null?"":value).replace(/[&<>"']/g,function(ch){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];
+ });
+}
+var style=document.createElement("style");
+style.id="redlineSwatAssignmentExperienceStyles";
+style.textContent=[
+"#page-assignments.redline-swat-step3 .assignment-summary{display:none!important}",
+"#page-assignments.redline-swat-step3 #legacyAssignmentMarkup,#page-assignments.redline-swat-step3 #assignmentModal,#page-assignments.redline-swat-step3 #assignmentBotNotice,#page-assignments.redline-swat-step3 #assignmentSyncNotice,#page-assignments.redline-swat-step3 #redlineDepartmentNotice{display:none!important}",
+"#page-assignments.redline-swat-step3 .redline-dept-layout.swat4-editor-placeholder{display:none!important}",
+"#page-assignments.redline-swat-step3 .swat3-stats{margin:0 0 15px!important}",
+"#page-assignments.redline-swat-step3 #redlineDepartmentWorkspace>.panel{margin-top:0!important}",
+"#page-assignments.redline-swat-step3 #redlineDepartmentWorkspace>.panel .panelhead{padding:16px 18px}",
+"#page-assignments.redline-swat-step3 #redlineDepartmentWorkspace>.panel .panelhead h3{font-size:16px;font-weight:900;letter-spacing:.1px}",
+"#page-assignments.redline-swat-step3 #redlineDepartmentWorkspace>.panel .panelhead .sub{font-size:11px;line-height:1.7}",
+"#page-assignments.redline-swat-step3 #redlineDepartmentWorkspace>.panel .panelbody{padding:14px 16px}",
+"#page-assignments.redline-swat-step3 #redlineDepartmentWorkspace .redline-table-wrap{overflow-x:auto;border:1px solid #28374a;border-radius:12px;background:#0d1521}",
+"#page-assignments.redline-swat-step3 #redlineDepartmentWorkspace .redline-table{width:100%;min-width:690px;border-collapse:separate;border-spacing:0}",
+"#page-assignments.redline-swat-step3 #redlineDepartmentWorkspace .redline-table thead th{padding:14px 13px;background:linear-gradient(180deg,#1b2a3e,#152235);color:#c6d0df;font-size:11px;font-weight:850;white-space:nowrap;border-bottom:1px solid #35465e}",
+"#page-assignments.redline-swat-step3 #redlineDepartmentWorkspace .redline-table tbody tr{background:#101a29;transition:background .15s ease}",
+"#page-assignments.redline-swat-step3 #redlineDepartmentWorkspace .redline-table tbody tr:nth-child(even){background:#141f30}",
+"#page-assignments.redline-swat-step3 #redlineDepartmentWorkspace .redline-table tbody tr:hover{background:#1a293d}",
+"#page-assignments.redline-swat-step3 #redlineDepartmentWorkspace .redline-table tbody td{padding:12px 13px;border-bottom:1px solid #27364a;color:#e9edf4;font-size:12px;vertical-align:middle}",
+"#page-assignments.redline-swat-step3 #redlineDepartmentWorkspace .redline-table tbody tr:last-child td{border-bottom:0}",
+"#page-assignments .swat4-member{display:flex;align-items:center;gap:11px;min-width:190px}",
+"#page-assignments .swat4-member img{width:39px;height:39px;flex:0 0 39px;border-radius:50%;object-fit:cover;border:1px solid #45556d;background:#111b2a}",
+"#page-assignments .swat4-member-info{display:grid;gap:4px;min-width:0}",
+"#page-assignments .swat4-member-info strong{color:#f5f7fb;font-size:12px;font-weight:900;overflow-wrap:anywhere}",
+"#page-assignments .swat4-member-info small{color:#8e9cb0;font-size:10px;direction:ltr;text-align:right}",
+"#page-assignments .swat4-state{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #3b4a5d;border-radius:999px;background:#172235;color:#b8c7d9;font-size:10px;font-weight:850;white-space:nowrap}",
+"#page-assignments .swat4-state:before{content:'';width:6px;height:6px;border-radius:50%;background:#8f9caf}",
+"#page-assignments .swat4-state.assigned{border-color:rgba(57,177,122,.42);background:rgba(34,137,89,.13);color:#9be2bd}",
+"#page-assignments .swat4-state.assigned:before{background:#50d392;box-shadow:0 0 9px #50d392}",
+"#page-assignments .swat4-state.unassigned{border-color:rgba(206,158,73,.35);background:rgba(206,158,73,.1);color:#edc779}",
+"#page-assignments .swat4-state.unassigned:before{background:#e8b956}",
+"#page-assignments .swat4-state.inactive{border-color:rgba(215,80,80,.4);background:rgba(175,48,48,.12);color:#ffaaaa}",
+"#page-assignments .swat4-state.inactive:before{background:#f16b6b}",
+"#page-assignments .swat4-callsign{display:inline-flex;min-width:65px;justify-content:center;padding:7px 10px;border:1px solid #34455d;border-radius:8px;background:#0c1522;color:#f1c36f;font:800 11px/1.2 ui-monospace,Consolas,monospace;direction:ltr}",
+"#page-assignments .swat4-muted{color:#8794a7;font-size:11px}",
+"#page-assignments .swat4-action{min-width:120px;padding:9px 13px;border:1px solid #ba3443;border-radius:9px;background:linear-gradient(135deg,#a52c3b,#651b27);color:#fff;font-size:11px;font-weight:900;cursor:pointer;box-shadow:0 5px 14px rgba(114,21,34,.2);transition:filter .15s ease,transform .15s ease}",
+"#page-assignments .swat4-action:hover{filter:brightness(1.16);transform:translateY(-1px)}",
+"#page-assignments .swat4-action:disabled{opacity:.45;cursor:not-allowed;transform:none}",
+".swat4-assignment-modal{position:fixed;inset:0;z-index:14000;display:flex;align-items:center;justify-content:center;padding:clamp(10px,2.5vw,28px);background:rgba(2,5,10,.84);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}",
+".swat4-assignment-modal[hidden]{display:none!important}",
+".swat4-assignment-dialog{position:relative;display:flex;flex-direction:column;width:min(900px,100%);max-height:min(94vh,1050px);overflow:hidden;border:1px solid #4a3541;border-radius:18px;background:linear-gradient(145deg,#151e2d 0%,#0d131e 58%,#111720 100%);box-shadow:0 30px 110px #000d,0 0 0 1px rgba(220,45,61,.08);color:#f4f6fa}",
+".swat4-assignment-dialog:before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#d92735 18%,#ed5964 50%,#d92735 82%,transparent)}",
+".swat4-assignment-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:22px 24px 17px;border-bottom:1px solid #283648;background:linear-gradient(110deg,rgba(34,45,63,.86),rgba(17,24,36,.95))}",
+".swat4-assignment-title{display:grid;gap:6px;min-width:0}",
+".swat4-assignment-kicker{color:#e85a66;font-size:10px;font-weight:950;letter-spacing:1.8px}",
+".swat4-assignment-title h2{margin:0;color:#fff;font-size:22px;font-weight:950;letter-spacing:.1px}",
+".swat4-assignment-title p{margin:0;color:#9eacbf;font-size:11px;line-height:1.7}",
+".swat4-assignment-close{width:39px;height:39px;flex:0 0 39px;border:1px solid #46536a;border-radius:10px;background:#121b29;color:#e8edf5;font-size:19px;cursor:pointer;transition:background .15s,border-color .15s}",
+".swat4-assignment-close:hover{border-color:#d84a57;background:#2a1c27}",
+".swat4-person-summary{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:17px 20px 0;padding:13px 15px;border:1px solid #34445a;border-radius:12px;background:linear-gradient(110deg,#192638,#111a28)}",
+".swat4-person-identity{display:flex;align-items:center;gap:12px;min-width:0}",
+".swat4-person-avatar{width:48px;height:48px;flex:0 0 48px;border:1px solid #526078;border-radius:50%;object-fit:cover;background:#0c1521}",
+".swat4-person-info{display:grid;gap:4px;min-width:0}",
+".swat4-person-info small{color:#e45c69;font-size:9px;font-weight:900;letter-spacing:1.1px}",
+".swat4-person-info strong{color:#f4f7fb;font-size:14px;font-weight:950;overflow-wrap:anywhere}",
+".swat4-person-info span{color:#91a1b6;font-size:10px;direction:ltr;text-align:right}",
+".swat4-person-status{padding:7px 10px;border:1px solid #3c4a5e;border-radius:999px;background:#111b2a;color:#bdc9d8;font-size:10px;font-weight:850;white-space:nowrap}",
+".swat4-person-status.assigned{border-color:rgba(58,177,123,.4);background:rgba(34,137,89,.12);color:#9be2bd}",
+".swat4-person-status.unassigned{border-color:rgba(206,158,73,.35);color:#edc779}",
+".swat4-assignment-body{flex:1;min-height:0;overflow:auto;padding:16px 20px 18px;overscroll-behavior:contain}",
+".swat4-assignment-body>.panel{margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important}",
+".swat4-assignment-body>.panel>.panelhead{display:none!important}",
+".swat4-assignment-body>.panel>.panelbody{padding:0!important;display:grid!important;gap:16px!important}",
+".swat4-assignment-body .redline-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}",
+".swat4-assignment-body .redline-field{min-width:0;padding:13px;border:1px solid #304158;border-radius:11px;background:rgba(14,23,36,.84)}",
+".swat4-assignment-body .redline-field>label,.swat4-assignment-body .redline-field>div>label{display:block;margin-bottom:8px;color:#c9d5e5;font-size:11px;font-weight:850}",
+".swat4-assignment-body .redline-field .redline-control{width:100%;min-height:46px;border:1px solid #3b506b;border-radius:9px;background:#0b1421;color:#f4f6fa;padding:10px 12px;font:inherit;box-sizing:border-box}",
+".swat4-assignment-body .redline-field .redline-control:focus{outline:2px solid rgba(217,39,53,.3);border-color:#d74653}",
+".swat4-assignment-body #redlineDeptRoleOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}",
+".swat4-assignment-body .redline-role-option{display:flex;align-items:center;gap:10px;min-width:0;padding:11px 12px;border:1px solid #34465e;border-radius:9px;background:#121d2b;color:#eaf0f7;font-size:11px;font-weight:750;cursor:pointer;transition:border-color .15s,background .15s}",
+".swat4-assignment-body .redline-role-option:has(input:checked){border-color:#a93845;background:rgba(150,37,52,.16)}",
+".swat4-assignment-body .redline-role-option input{width:16px;height:16px;flex:0 0 16px;accent-color:#d92735}",
+".swat4-assignment-body .redline-role-option span{min-width:0;overflow-wrap:anywhere}",
+".swat4-assignment-body .redline-role-option small{display:block;margin-top:4px;color:#d19a72;font-size:9px}",
+".swat4-assignment-body .redline-warning{margin-top:9px;padding:9px 11px;border:1px solid rgba(204,151,57,.35);border-radius:8px;background:rgba(167,112,26,.1);color:#e7c27a;font-size:10px}",
+".swat4-assignment-footer{display:grid;gap:9px;padding:13px 20px 19px;border-top:1px solid #29384b;background:rgba(10,16,25,.72)}",
+".swat4-assignment-footer .redline-status{min-height:18px;margin:0;color:#aebdd0;font-size:11px}",
+".swat4-assignment-footer .redline-status.success{color:#8ee0b6}",
+".swat4-assignment-footer .redline-status.error{color:#ff9e9e}",
+".swat4-assignment-footer .redline-actions{display:flex;gap:10px;flex-wrap:wrap}",
+".swat4-assignment-footer .redline-actions .btn{min-height:44px;padding:10px 15px;border-radius:9px;font-size:11px;font-weight:900}",
+".swat4-assignment-footer #redlineSaveDept{flex:1 1 240px;border:1px solid #e04a58;background:linear-gradient(135deg,#d93445,#862332);color:#fff;box-shadow:0 7px 18px rgba(143,30,44,.24)}",
+".swat4-assignment-footer #redlineRemoveDept{flex:1 1 240px;border:1px solid #76505a;background:linear-gradient(135deg,#35212a,#1e1a24);color:#f0c7cb}",
+".swat4-assignment-footer .redline-actions .btn:disabled{opacity:.4;cursor:not-allowed}",
+"body.swat4-assignment-open{overflow:hidden}",
+"@media(max-width:720px){.swat4-assignment-dialog{max-height:96vh;border-radius:13px}.swat4-assignment-head{padding:16px}.swat4-assignment-title h2{font-size:18px}.swat4-person-summary{margin:12px 12px 0;padding:10px}.swat4-assignment-body{padding:12px}.swat4-assignment-footer{padding:11px 12px 14px}.swat4-assignment-body .redline-form-grid{grid-template-columns:1fr}.swat4-assignment-body #redlineDeptRoleOptions{grid-template-columns:1fr}.swat4-person-avatar{width:42px;height:42px;flex-basis:42px}.swat4-person-info strong{font-size:12px}}",
+"@media(max-width:420px){.swat4-person-summary{align-items:flex-start;flex-direction:column}.swat4-assignment-footer .redline-actions{display:grid;grid-template-columns:1fr}.swat4-assignment-footer .redline-actions .btn{width:100%}}"
+].join("\n");
+document.head.appendChild(style);
+
+function ensureModal(){
+ if(modal&&modal.isConnected)return;
+ modal=document.getElementById("swatAssignmentExperienceModal");
+ if(!modal){
+  modal=document.createElement("div");
+  modal.id="swatAssignmentExperienceModal";
+  modal.className="swat4-assignment-modal";
+  modal.hidden=true;
+  modal.setAttribute("aria-hidden","true");
+  modal.innerHTML=
+   '<section class="swat4-assignment-dialog" role="dialog" aria-modal="true" aria-labelledby="swat4AssignmentTitle">'+
+    '<header class="swat4-assignment-head">'+
+     '<div class="swat4-assignment-title"><span class="swat4-assignment-kicker">S.W.A.T • PERSONNEL COMMAND</span><h2 id="swat4AssignmentTitle">إدارة تعيين عضو S.W.A.T</h2><p>حدد City Rank وكود النداء ورتبة القطاع، ثم احفظ التعيين لمزامنته مع Discord.</p></div>'+
+     '<button type="button" class="swat4-assignment-close" aria-label="إغلاق نافذة التعيين">✕</button>'+
+    '</header>'+
+    '<div class="swat4-person-summary">'+
+     '<div class="swat4-person-identity"><img class="swat4-person-avatar" id="swat4PersonAvatar" alt=""><div class="swat4-person-info"><small>PERSONNEL RECORD</small><strong id="swat4PersonName">اختر عضوًا من الدليل</strong><span id="swat4PersonHandle"></span></div></div>'+
+     '<span class="swat4-person-status unassigned" id="swat4PersonStatus">غير معيّن</span>'+
+    '</div>'+
+    '<div class="swat4-assignment-body" id="swat4AssignmentBody"></div>'+
+    '<footer class="swat4-assignment-footer" id="swat4AssignmentFooter"></footer>'+
+   '</section>';
+  document.body.appendChild(modal);
+ }
+ modalBody=modal.querySelector("#swat4AssignmentBody");
+ personName=modal.querySelector("#swat4PersonName");
+ personHandle=modal.querySelector("#swat4PersonHandle");
+ personAvatar=modal.querySelector("#swat4PersonAvatar");
+ personStatus=modal.querySelector("#swat4PersonStatus");
+ modal.querySelector(".swat4-assignment-close").addEventListener("click",closeModal);
+ modal.addEventListener("click",function(event){if(event.target===modal)closeModal();});
+}
+function findSelectedMember(){
+ var s=readState(),d=s&&s.data,memberId=String(s&&s.selectedId||"");
+ return d&&Array.isArray(d.members)?d.members.find(function(m){return String(m.discord_user_id)===memberId;})||null:null;
+}
+function updatePerson(){
+ var member=findSelectedMember(),assignment=member&&member.departments&&member.departments.swat;
+ if(personName)personName.textContent=member?(member.display_name||member.username||member.discord_user_id):"اختر عضوًا من الدليل";
+ if(personHandle)personHandle.textContent=member?(member.username?"@"+member.username+" • "+member.discord_user_id:member.discord_user_id):"";
+ if(personAvatar){
+  if(member&&member.avatar_url){personAvatar.src=member.avatar_url;personAvatar.style.display="block";}
+  else{personAvatar.removeAttribute("src");personAvatar.style.display="none";}
+ }
+ if(personStatus){
+  var assigned=Boolean(assignment&&assignment.status==="assigned");
+  personStatus.textContent=assigned?"مُعيّن في S.W.A.T":"غير معيّن";
+  personStatus.classList.toggle("assigned",assigned);
+  personStatus.classList.toggle("unassigned",!assigned);
+ }
+}
+function currentEditorPanel(){
+ var layout=workspace.querySelector(".redline-dept-layout");
+ if(!layout)return null;
+ var field=layout.querySelector("#redlineDeptMember");
+ return field?field.closest(".panel"):null;
+}
+function moveEditorIntoModal(){
+ if(!isSwat())return;
+ ensureModal();
+ var layout=workspace.querySelector(".redline-dept-layout");
+ var panel=currentEditorPanel();
+ if(layout){
+  var stats=workspace.querySelector(".swat3-stats");
+  if(stats&&stats.parentNode!==workspace)workspace.insertBefore(stats,workspace.firstChild);
+  else if(stats&&layout.parentNode===workspace&&stats.nextElementSibling!==layout)workspace.insertBefore(stats,layout);
+  layout.classList.add("swat4-editor-placeholder");
+ }
+ if(!panel)return;
+ if(currentPanel&&currentPanel!==panel&&currentPanel.parentNode)currentPanel.remove();
+ if(panel.parentNode!==modalBody){
+  modalBody.appendChild(panel);
+  currentPanel=panel;
+ }
+ panel.classList.add("swat4-editor-panel");
+ var head=panel.querySelector(".panelhead");
+ if(head)head.style.display="none";
+ var memberField=panel.querySelector("#redlineDeptMember");
+ if(memberField&&memberField.closest(".redline-field"))memberField.closest(".redline-field").style.display="none";
+ var prefix=panel.querySelector("#redlineDeptPrefix");
+ if(prefix&&prefix.closest(".redline-field"))prefix.closest(".redline-field").style.display="none";
+ var roleField=panel.querySelector("#redlineDeptRoleOptions");
+ if(roleField){
+  var roleFieldWrap=roleField.closest(".redline-field");
+  if(roleFieldWrap){
+   roleFieldWrap.classList.add("swat4-rank-field");
+   var label=roleFieldWrap.querySelector("label");
+   if(label)label.textContent="رتب S.W.A.T المرتبطة بالتعيين";
+  }
+ }
+ var notes=panel.querySelectorAll(".redline-muted");
+ notes.forEach(function(note){if((note.textContent||"").indexOf("التعيين قد يجمع")>=0)note.style.display="none";});
+ var status=panel.querySelector("#redlineDeptStatus");
+ var actions=panel.querySelector(".redline-actions");
+ var footer=modal.querySelector("#swat4AssignmentFooter");
+ if(status&&status.parentNode!==footer)footer.appendChild(status);
+ if(actions){
+  var remove=actions.querySelector("#redlineRemoveDept");
+  if(remove)remove.textContent="إنهاء تعيين هذا الشخص من قطاع S.W.A.T";
+  var save=actions.querySelector("#redlineSaveDept");
+  if(save)save.textContent="حفظ التعيين ومزامنة Discord";
+  if(actions.parentNode!==footer)footer.appendChild(actions);
+ }
+ updatePerson();
+}
+function openModal(){
+ if(!isSwat())return;
+ ensureModal();
+ moveEditorIntoModal();
+ updatePerson();
+ modal.hidden=false;
+ modal.setAttribute("aria-hidden","false");
+ document.body.classList.add("swat4-assignment-open");
+ var close=modal.querySelector(".swat4-assignment-close");if(close)close.focus();
+}
+function closeModal(){
+ if(!modal)return;
+ modal.hidden=true;
+ modal.setAttribute("aria-hidden","true");
+ document.body.classList.remove("swat4-assignment-open");
+}
+function clearOldEditor(){
+ closeModal();
+ if(currentPanel&&currentPanel.parentNode)currentPanel.remove();
+ currentPanel=null;
+ if(modalBody)modalBody.innerHTML="";
+ var footer=modal&&modal.querySelector("#swat4AssignmentFooter");if(footer)footer.innerHTML="";
+}
+function renderDirectory(){
+ if(!isSwat())return;
+ var data=getData();if(!data||!Array.isArray(data.members))return;
+ var tbody=workspace.querySelector("#redlineDeptRows");
+ if(!tbody)return;
+ var panel=tbody.closest(".panel");if(!panel)return;
+ var heading=panel.querySelector(".panelhead h3"),sub=panel.querySelector(".panelhead .sub"),count=panel.querySelector(".panelhead .tag");
+ if(heading)heading.textContent="سجل أفراد S.W.A.T";
+ if(sub)sub.textContent="جميع أعضاء الدليل، مع حالة انتساب كل عضو للقطاع وإمكانية بدء التعيين أو تعديله.";
+ if(count)count.textContent=data.members.length+" فرد";
+ var search=panel.querySelector("#redlineDeptSearch");
+ if(search&&search.closest(".redline-field"))search.closest(".redline-field").remove();
+ var table=tbody.closest("table"),thead=table&&table.querySelector("thead");
+ if(thead)thead.innerHTML="<tr><th>العضو</th><th>حالة التعيين</th><th>City Rank</th><th>Call Sign</th><th>الإجراء</th></tr>";
+ var cityRanks=data.cityRanksByDepartment&&Array.isArray(data.cityRanksByDepartment.swat)?data.cityRanksByDepartment.swat:[];
+ tbody.innerHTML=data.members.map(function(member){
+  var assignment=member.departments&&member.departments.swat&&member.departments.swat.status==="assigned"?member.departments.swat:null;
+  var city=assignment&&assignment.city_rank_key?((cityRanks.find(function(rank){return rank.key===assignment.city_rank_key;})||{}).label||"لا شيء"):"—";
+  var callsign=assignment&&assignment.callsign?assignment.callsign:"—";
+  var banned=member.is_banned===true,inactive=member.is_active===false;
+  var state=banned?"محظور":inactive?"موقوف":assignment?"مُعيّن":"غير معيّن";
+  var stateClass=banned||inactive?"inactive":assignment?"assigned":"unassigned";
+  var name=member.display_name||member.username||member.discord_user_id;
+  var avatar=member.avatar_url?'<img src="'+esc(member.avatar_url)+'" alt="" loading="lazy">':"";
+  var action=banned||inactive?'<button type="button" class="swat4-action" disabled>الحساب '+(banned?"محظور":"موقوف")+'</button>':'<button type="button" class="swat4-action" data-swat-edit="'+esc(member.discord_user_id)+'">'+(assignment?"تعديل التعيين":"بدء التعيين")+'</button>';
+  return '<tr><td><div class="swat4-member">'+avatar+'<div class="swat4-member-info"><strong>'+esc(name)+'</strong><small>'+esc(member.username?"@"+member.username:member.discord_user_id)+'</small></div></div></td><td><span class="swat4-state '+stateClass+'">'+state+'</span></td><td>'+esc(city)+'</td><td><span class="swat4-callsign">'+esc(callsign)+'</span></td><td>'+action+'</td></tr>';
+ }).join("")||'<tr><td colspan="5" class="swat4-muted">لا يوجد أعضاء في الدليل حاليًا.</td></tr>';
+}
+function apply(){
+ var s=readState(),swat=Boolean(s&&String(s.department||"")==="swat");
+ page.classList.toggle("redline-swat-experience-step4",swat);
+ if(!swat){clearOldEditor();return;}
+ var oldSummary=page.querySelector(".assignment-summary");
+ if(oldSummary)oldSummary.style.setProperty("display","none","important");
+ ["legacyAssignmentMarkup","assignmentModal","assignmentBotNotice","assignmentSyncNotice","redlineDepartmentNotice"].forEach(function(id){
+  var node=page.querySelector("#"+id);
+  if(node)node.style.setProperty("display","none","important");
+ });
+ var tabs=page.querySelector("#redlineDepartmentTabs");if(tabs)tabs.style.setProperty("display","none","important");
+ var layout=workspace.querySelector(".redline-dept-layout");
+ var stats=workspace.querySelector(".swat3-stats");
+ if(stats&&layout&&stats.parentNode!==workspace)workspace.insertBefore(stats,workspace.firstChild);
+ else if(stats&&layout&&stats.nextElementSibling!==layout)workspace.insertBefore(stats,layout);
+ if(layout)layout.classList.add("swat4-editor-placeholder");
+ moveEditorIntoModal();
+ renderDirectory();
+}
+function schedule(){
+ if(queued)return;
+ queued=true;
+ window.requestAnimationFrame(function(){queued=false;apply();});
+}
+ensureModal();
+document.addEventListener("keydown",function(event){if(event.key==="Escape"&&modal&&!modal.hidden)closeModal();});
+document.addEventListener("click",function(event){
+ var nav=event.target&&event.target.closest?event.target.closest("[data-page]"):null;
+ if(nav&&nav.getAttribute("data-page")!=="assignments")closeModal();
+ var back=event.target&&event.target.closest?event.target.closest(".rah-back-button"):null;
+ if(back)closeModal();
+});
+var originalEdit=window.redlineEditMember;
+if(typeof originalEdit==="function"&&!originalEdit.__swatExperienceWrapped){
+ var wrappedEdit=function(id){
+  var swat=isSwat();
+  var result=originalEdit.apply(this,arguments);
+  if(swat){
+   window.requestAnimationFrame(function(){
+    window.requestAnimationFrame(function(){moveEditorIntoModal();renderDirectory();openModal();});
+   });
+  }
+  return result;
+ };
+ wrappedEdit.__swatExperienceWrapped=true;
+ window.redlineEditMember=wrappedEdit;
+}
+function selectedRoleIds(){return Array.prototype.map.call(document.querySelectorAll("#redlineDeptRoleOptions input:checked"),function(input){return String(input.value);}).sort();}
+function memberBySelectedId(id){
+ var d=getData();return d&&Array.isArray(d.members)?d.members.find(function(m){return String(m.discord_user_id)===String(id);})||null:null;
+}
+var originalSave=window.redlineSaveDepartment;
+if(typeof originalSave==="function"&&!originalSave.__swatExperienceWrapped){
+ var wrappedSave=async function(){
+  if(!isSwat())return originalSave.apply(this,arguments);
+  var s=readState(),id=s&&s.selectedId;
+  var city=String(document.getElementById("redlineDeptCityRank")&&document.getElementById("redlineDeptCityRank").value||"");
+  var call=String(document.getElementById("redlineDeptCallsign")&&document.getElementById("redlineDeptCallsign").value||"");
+  var roles=selectedRoleIds();
+  var result=await originalSave.apply(this,arguments);
+  var member=memberBySelectedId(id),a=member&&member.departments&&member.departments.swat;
+  var saved=Boolean(a&&a.status==="assigned"&&String(a.city_rank_key||"")===city&&String(a.callsign||"")===call);
+  if(saved){
+   var savedRoles=(a.rank_role_ids||[]).map(String).sort();
+   saved=savedRoles.length===roles.length&&savedRoles.every(function(role,index){return role===roles[index];});
+  }
+  if(saved)closeModal();
+  return result;
+ };
+ wrappedSave.__swatExperienceWrapped=true;
+ window.redlineSaveDepartment=wrappedSave;
+}
+var originalRemove=window.redlineRemoveDepartment;
+if(typeof originalRemove==="function"&&!originalRemove.__swatExperienceWrapped){
+ var wrappedRemove=async function(){
+  if(!isSwat())return originalRemove.apply(this,arguments);
+  var s=readState(),id=s&&s.selectedId;
+  var result=await originalRemove.apply(this,arguments);
+  var member=memberBySelectedId(id),a=member&&member.departments&&member.departments.swat;
+  if(!a||a.status!=="assigned")closeModal();
+  return result;
+ };
+ wrappedRemove.__swatExperienceWrapped=true;
+ window.redlineRemoveDepartment=wrappedRemove;
+}
+var observer=new MutationObserver(schedule);
+observer.observe(workspace,{childList:true});
+schedule();
+})();
+</script>`;
 const FBI_DEPARTMENT_RUNTIME_PATCH = String.raw`<script id="redlineFbiDepartmentRuntime">
 (function(){
 "use strict";
@@ -1218,7 +1572,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   html=html.slice(0,start)+ASSIGNMENT_PAGE+html.slice(end);
   const bodyEnd=html.toLowerCase().lastIndexOf("</body>");
   if(bodyEnd<0)return new Response(html,{status:response.status,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
-  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+FBI_DEPARTMENT_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
+  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+FBI_DEPARTMENT_RUNTIME_PATCH+"\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
   // Keep the original portal assignment controller from the ASSETS page. Do not override its handlers.
   const headers=new Headers(response.headers);
   headers.delete("content-length");
