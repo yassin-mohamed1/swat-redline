@@ -421,3 +421,19 @@ test("SWAT assignment toolbar no longer renders the legacy add-member card-manag
   assert.match(overlay, /id=\\"unitCardOrderPanel\\"/);
   assert.match(overlay, /id=\\"redlineCardManagerModal\\"/);
 });
+
+test("SWAT unit card ordering and channel publishing controls are relocated into Discord Roles", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const start = overlay.indexOf("const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw");
+  const end = overlay.indexOf(String.fromCharCode(96) + ";", start);
+  assert.ok(start >= 0 && end > start);
+  const runtime = overlay.slice(start, end);
+  assert.match(runtime, /unitCardOrderPanelRef=\$\("unitCardOrderPanel"\)/);
+  assert.match(runtime, /root\.appendChild\(unitCardOrderPanelRef\)/);
+  assert.match(runtime, /redlineMovedToDiscordRoles/);
+  assert.match(runtime, /إدارة وترتيب بطاقات SWAT UNITS/);
+  assert.match(overlay, /function clearUnitChannelMessages/);
+  assert.match(overlay, /function publishUnitCardsInOrder/);
+  assert.match(overlay, /function saveUnitCardOrder/);
+  assert.match(overlay, /resetUnitCardOrderToAlpha/);
+});
