@@ -7899,7 +7899,7 @@ function chooseMember(id){
 }
 function selectHtml(id,items,current,placeholder){
  return '<select id="'+id+'" class="redline-control"><option value="">'+esc(placeholder||"اختر")+'</option>'+
- items.map(item=>'<option value="'+esc(item.value)+'" '+(String(item.value)===String(current||"")?"selected":"")+'>'+esc(item.label)+'</option>').join("")+'</select>';
+ items.map(item=>'<option value="'+esc(item.value)+'" '+(String(item.value)===String(current||"")?"selected ":"")+(item.disabled?"disabled":"")+'>'+esc(item.label)+'</option>').join("")+'</select>';
 }
 function renderWorkspace(){
  const root=$("redlineDepartmentWorkspace");if(!root||!state.data)return;
@@ -7913,7 +7913,7 @@ function renderWorkspace(){
  const roles=state.data.rolesByDepartment?.[dept]||[];
  const usedCalls=new Set(callsigns.filter(c=>c.used_by&&c.used_by!==state.selectedId).map(c=>c.callsign));
  const options=memberList.map(m=>({value:m.discord_user_id,label:(m.display_name||m.username||m.discord_user_id)+" • "+m.discord_user_id}));
- const callOptions=callsigns.map(c=>({value:c.callsign,label:c.callsign+(c.used_by&&c.used_by!==state.selectedId?" — محجوز لعضو آخر":"")})); 
+ const callOptions=callsigns.map(c=>({value:c.callsign,label:c.callsign+(c.used_by&&c.used_by!==state.selectedId?" — محجوز لعضو آخر":" — متاح"),disabled:Boolean(c.used_by&&c.used_by!==state.selectedId)})); 
  const selectedPrefix=state.data.prefixes?.[dept]?.prefix||"";
  root.innerHTML=
  '<div class="redline-dept-layout">'+
@@ -8114,7 +8114,7 @@ function redlineUpdateCardControls(){
   const min=item==="x"?0:item==="y"?0:item==="size"?10:-45;
   const max=item==="x"?1100:item==="y"?550:item==="size"?64:45;
   const step=item==="rotation"?1:1;
-  return '<div class="redline-slider"><label>'+({x:"الموضع الأفقي",y:"الموضع الرأسي",size:"حجم الخط",rotation:"زاوية الدوران"}[item])+'</label><output id="redlineCard'+item+'Output">'+esc(p[item])+'</output><input id="redlineCard'+item+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(p[item])+'" oninput="redlineChangeCardField(this.dataset.field,this.value)"></div>';
+  return '<div class="redline-slider"><label>'+({x:"الموضع الأفقي",y:"الموضع الرأسي",size:"حجم الخط",rotation:"زاوية الدوران"}[item])+'</label><output id="redlineCard'+item+'Output">'+esc(p[item])+'</output><input id="redlineCard'+item+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(p[item])+'" data-field="'+key+'" oninput="redlineChangeCardField(this.dataset.field,this.value)"></div>';
  }).join("");
  updateCardControlOutputs();
 }
@@ -8146,7 +8146,7 @@ async function redlinePublishOneCard(){
  const id=$("redlineCardMember")?.value||state.selectedId;if(!id){status("اختر عضوًا أولًا.","error");return;}
  const selectedMember=memberById(id);
  if(!["swat","sheriff","fbi"].some(dept=>getAssignment(selectedMember,dept))){status("لا يمكن نشر بطاقة عضو بدون تعيين في SWAT أو Sheriff أو FBI.","error");return;}
- if(!state.templateImage&&!state.templateUrl){status("ارفع قالب البطاقة الثلاثية أولًا.","error");return;}
+ if(!state.templateImage){status("ارفع قالب البطاقة الثلاثية أولًا وانتظر تحميل المعاينة.","error");return;}
  try{
   status("جارٍ تجهيز البطاقة وإرسالها إلى Discord...");
   const image_data=await cardImageData();
@@ -8156,7 +8156,7 @@ async function redlinePublishOneCard(){
  }catch(error){status(error.message||"تعذّر نشر البطاقة. إذا كانت صورة العضو من Discord، ارفعها من اختيار الصورة لتجنب مشكلة CORS.","error");}
 }
 async function redlinePublishAllCards(){
- if(!state.templateImage&&!state.templateUrl){status("ارفع قالب البطاقة الثلاثية أولًا.","error");return;}
+ if(!state.templateImage){status("ارفع قالب البطاقة الثلاثية أولًا وانتظر تحميل المعاينة.","error");return;}
  const members=(state.data?.members||[]).filter(m=>m.is_active!==false&&!m.is_banned&&["swat","sheriff","fbi"].some(dept=>getAssignment(m,dept)));
  if(!members.length){status("لا توجد حسابات نشطة.","error");return;}
  const previous=state.selectedId;let sent=0,failed=0;
