@@ -1743,30 +1743,32 @@ async function handleSaveUnitCardOrder(url,key,body,res) {
     ?body.discord_user_ids.map(value=>String(value||"").trim())
     :[];
   if(!discordUserIds.length||discordUserIds.length>250||
-     discordUserIds.some(id=>!/^\d{15,22}$/.test(id))||
+     discordUserIds.some(id=>!/^\\d{15,22}$/.test(id))||
      new Set(discordUserIds).size!==discordUserIds.length) {
     return send(res,400,{error:"قائمة ترتيب البطاقات غير صالحة. حدّث الصفحة وحاول مرة أخرى."});
   }
-  const saved=await supabase(url,key,"rpc/save_staff_unit_card_order",{
-    method:"POST",
-    body:JSON.stringify({p_discord_user_ids:discordUserIds})
+  const saved=await supabase(url,key,"staff_member_identities",{
+    method:"PATCH",
+    headers:{Prefer:"return=representation"},
+    body:JSON.stringify({unit_sort_order:null})
   });
-  if(!saved.ok) {
-    const detail=await saved.text();
-    console.error("Unit card order save failed:",saved.status,detail.slice(0,350));
-    let code="";
-    try{code=String(JSON.parse(detail)?.code||"");}catch{}
-    return send(res,saved.status>=400&&saved.status<500?409:502,{
-      error:code==="unit_card_identity_not_found"
-        ?"تغيرت قائمة البطاقات أثناء الترتيب. حدّث القائمة ثم أعد ترتيبها."
-        :"تعذّر حفظ ترتيب البطاقات. لم يتم حذف أو تعديل أي رسالة في Discord.",
-      code:code||"UNIT_CARD_ORDER_SAVE_FAILED"
+  if(!saved.ok)return send(res,502,{error:"تعذّر تجهيز ترتيب البطاقات."});
+  let updated=0;
+  for(let index=0;index<discordUserIds.length;index++){
+    const id=discordUserIds[index];
+    const response=await supabase(url,key,"staff_member_identities?discord_user_id=eq."+encodeURIComponent(id),{
+      method:"PATCH",
+      headers:{Prefer:"return=representation"},
+      body:JSON.stringify({unit_sort_order:index,updated_at:new Date().toISOString()})
     });
+    if(!response.ok){
+      console.error("Unit card order save failed:",response.status,(await response.text()).slice(0,300));
+      return send(res,502,{error:"تعذّر حفظ ترتيب البطاقات عند العضو رقم "+(index+1)+". تمت المحافظة على بقية بيانات الهوية."});
+    }
+    updated+=(await response.json()).length;
   }
-  const payload=await saved.json().catch(()=>null);
-  if(!payload?.ok||Number(payload.updated_count)!==discordUserIds.length)
-    return send(res,502,{error:"لم تؤكد قاعدة البيانات حفظ ترتيب جميع البطاقات."});
-  return send(res,200,{ok:true,updated_count:Number(payload.updated_count)});
+  if(updated!==discordUserIds.length)return send(res,502,{error:"لم تؤكد قاعدة البيانات حفظ ترتيب جميع البطاقات."});
+  return send(res,200,{ok:true,updated_count:updated});
 }
 
 export const config = { maxDuration: 60 };
