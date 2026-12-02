@@ -430,9 +430,9 @@ test("triple personnel cards publish as native Discord attachments without an em
   assert.match(cardDm,/files\[0\]/);
   assert.match(cardDm,/redline-personnel-card\.png/);
   assert.match(cardDm,/method:"POST"/);
-  assert.match(publisher,/assignmentSendCardDm\(token,targetId,bytes\)/);
-  assert.match(publisher,/dm_sent:Boolean\(dm\)/);
-  assert.match(publisher,/dmError=assignmentCardDmFailure/);
+  assert.match(handler,/assignmentSendCardDm\(token,targetId,bytes\)/);
+  assert.match(handler,/dm_sent:Boolean\(dm\)/);
+  assert.match(handler,/dmError=assignmentCardDmFailure/);
   assert.match(overlay,/تم إرسال البطاقة في روم SWAT UNITS وفي الخاص للعضو/);
 });
 
