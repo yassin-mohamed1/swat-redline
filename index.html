@@ -7920,7 +7920,7 @@ function renderWorkspace(){
     '<div class="redline-pills">'+callsigns.map(c=>'<span class="redline-pill '+(c.used_by?"used":"")+'">'+esc(c.callsign)+(c.used_by?" • محجوز":" • متاح")+'</span>').join("")+'</div>'+
     '<div style="border-top:1px solid #303844;padding-top:12px"><div class="redline-section-title">City Rank الخاص بـ '+esc(DEPTS[dept])+'</div>'+
      '<div class="redline-form-grid"><div class="redline-field"><label for="redlineNewCityRank">اسم City Rank جديد</label><input id="redlineNewCityRank" class="redline-control" maxlength="80" placeholder="اكتب اسم الرتبة"></div><div class="redline-field" style="align-content:end"><button class="btn primary" onclick="redlineAddCityRank()">＋ إضافة City Rank</button></div></div>'+
-     '<div id="redlineCityRankList">'+cityRanks.map(r=>'<div class="redline-city-rank-row"><span>'+esc(r.label)+'</span><button class="btn danger" onclick="redlineDeleteCityRank(\''+esc(r.key)+'\\')">حذف</button></div>').join("")+'</div>'+
+     '<div id="redlineCityRankList">'+cityRanks.map(r=>'<div class="redline-city-rank-row"><span>'+esc(r.label)+'</span><button class="btn danger" onclick="redlineDeleteCityRank(\''+esc(r.key)+'\')">حذف</button></div>').join("")+'</div>'+
     '</div>'+
    '</div>'+
   '</div>'+
@@ -7942,7 +7942,7 @@ function renderDepartmentRows(dept){
    '<td>'+esc(rankLabel(dept,a.city_rank_key)||"لا شيء")+'</td>'+
    '<td><span class="redline-pill">'+esc(a.callsign||"لا شيء")+'</span></td>'+
    '<td>'+esc((a.rank_role_names||[]).join("، ")||"لا شيء")+'</td>'+
-   '<td><button class="btn" onclick="redlineEditMember(\''+esc(m.discord_user_id)+'\\')">تعديل</button></td></tr>';
+   '<td><button class="btn" onclick="redlineEditMember(\''+esc(m.discord_user_id)+'\')">تعديل</button></td></tr>';
  }).join("")||'<tr><td colspan="5" class="redline-muted">لا توجد تعيينات في هذا القطاع حتى الآن.</td></tr>';
 }
 function redlineFilterDepartmentRows(){state.search=$("redlineDeptSearch")?.value||"";const rows=$("redlineDeptRows");if(rows)rows.innerHTML=renderDepartmentRows(state.department);}
