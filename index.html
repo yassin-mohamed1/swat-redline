@@ -1718,6 +1718,20 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
 </div>
 <div id="redlineDepartmentNotice" class="redline-warning redline-hidden" style="margin-bottom:12px"></div>
 <div id="redlineDepartmentWorkspace"></div>
+<div class="redline-hidden" aria-hidden="true" style="display:none!important">
+ <h3>دليل الأفراد والتعيينات</h3>
+ <div id="assignmentRows"></div>
+ <label for="assignmentCityRank">City Rank</label><select id="assignmentCityRank"><option value="">City Rank</option></select>
+ <button type="button" id="addCallsignButton" onclick="addNextCallsign()">إضافة كود نداء قديم</button>
+ <div id="assignmentRankOptions"></div>
+ <div id="assignmentBotRoleInfo"></div>
+ <div id="assignmentRoleCards"></div>
+ <div id="assignmentCallsignAvailability"></div>
+ <div id="assignmentSyncNotice"></div>
+ <div id="assignmentRoleUnavailableReason"></div>
+ <div id="unitCardOrderRows"></div>
+ <h3>الرتب المتاحة من سيرفر Discord</h3>
+</div>
 <div class="panel" id="unitCardOrderPanel" style="margin-bottom:14px">
  <div class="panelhead"><div><h3>ترتيب بطاقات الوحدات</h3><span class="sub">أدوات ترتيب الروم القديم ما زالت متاحة؛ النشر الجديد ينتج بطاقات القطاعات الثلاثة.</span></div><span class="tag gray">REDLINE UNITS</span></div>
  <div class="panelbody">
@@ -1727,6 +1741,7 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
    <button class="btn danger" id="clearUnitChannelButton" type="button" onclick="clearUnitChannelMessages()">امسح كل رسائل SWAT UNITS</button>
    <button class="btn primary" id="publishUnitCardsButton" type="button" onclick="redlinePublishAllCards()">انشر/حدّث كل بطاقات القطاعات الثلاثة</button>
   </div>
+  <div class="redline-muted" style="margin-top:8px">رتّب البطاقات كما تريد، ثم امسح رسائل الروم وأعد نشرها كلها إذا احتجت لإعادة بناء الروم كاملًا.</div>
   <div class="redline-warning" style="margin-top:10px">تحذير: زر المسح يحذف رسائل روم SWAT UNITS بالكامل. استخدمه فقط عند الحاجة وبعد التأكد. تحديث البطاقة الثلاثية يتم من المحرر أدناه دون الحاجة إلى المسح.</div>
  </div>
 </div>
