@@ -39,7 +39,6 @@ BEGIN
     FROM unnest(p_discord_user_ids) AS requested(discord_user_id)
     LEFT JOIN public.staff_member_identities AS identity
       ON identity.discord_user_id = requested.discord_user_id
-     
     WHERE identity.discord_user_id IS NULL
   ) THEN
     RAISE EXCEPTION 'unit_card_identity_not_found' USING ERRCODE = '22023';
@@ -50,8 +49,7 @@ BEGIN
          updated_at = now()
     FROM unnest(p_discord_user_ids) WITH ORDINALITY
       AS requested(discord_user_id, sort_position)
-   WHERE identity.discord_user_id = requested.discord_user_id
-     ;
+   WHERE identity.discord_user_id = requested.discord_user_id;
 
   GET DIAGNOSTICS v_updated = ROW_COUNT;
 
