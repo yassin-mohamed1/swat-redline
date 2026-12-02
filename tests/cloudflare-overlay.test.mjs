@@ -69,7 +69,7 @@ test("live assignment overlay serves the unified SWAT UNITS banner editor inside
     "redlineDepartmentTabs","redlineDepartmentWorkspace",
     "unitCardOrderPanel","unitCardOrderRows",
     "swatUnitBannerEditorPanel","swatUnitBannerEditorContent",
-    "swatUnitBannerCanvas","assignmentRows","assignmentRankOptions",
+    "assignmentRows","assignmentRankOptions",
     "assignmentCityRank","assignmentCallsignSelect","assignmentModal","assignmentRoleCards"
   ]) {
     assert.ok(page.includes(element), "missing SWAT UNITS portal element " + element);
@@ -78,9 +78,10 @@ test("live assignment overlay serves the unified SWAT UNITS banner editor inside
   for (const department of ["swat","sheriff","fbi","discord"]) {
     assert.ok(page.includes('data-dept="' + department + '"'), "missing " + department + " tab");
   }
-  assert.match(overlay, /const nodeIds=\["redlineDepartmentTabs","redlineDepartmentNotice","redlineDepartmentWorkspace"\]/);
-  assert.match(overlay, /window\.loadSwatUnitBannerEditor==="function"\)window\.loadSwatUnitBannerEditor\(\)/);
+  assert.ok(overlay.includes('const nodeIds=["redlineDepartmentTabs","redlineDepartmentNotice","redlineDepartmentWorkspace"];'));
+  assert.ok(overlay.includes('window.loadSwatUnitBannerEditor==="function")window.loadSwatUnitBannerEditor();'));
   assert.ok(html.includes("async function loadSwatUnitBannerEditor()"));
+  assert.ok(html.includes('id="swatUnitBannerCanvas"'));
   assert.ok(html.includes('id="swatUnitBannerMember"'));
   assert.ok(html.includes('id="swatUnitBannerTemplateFile"'));
   assert.ok(html.includes('id="swatUnitBannerPublishButton"'));
