@@ -128,6 +128,71 @@ const CITY_RANK_RUNTIME_PATCH = `<script id="redlineCityRankRuntimePatch">
  observer.observe(document.documentElement,{subtree:true,childList:true});
 })();
 </script>`;
+const REDLINE_CARD_MANAGER_RUNTIME_PATCH = `<script id="redlineCardManagerRuntimePatch">
+(function(){
+  const nodeIds=["redlineDepartmentTabs","redlineDepartmentNotice","redlineDepartmentWorkspace","redlineCardEditorPanel"];
+  const markers=new Map();
+  function openManager(){
+    const modal=document.getElementById("redlineCardManagerModal");
+    const body=document.getElementById("redlineCardManagerBody");
+    if(!modal||!body)return;
+    for(const id of nodeIds){
+      const node=document.getElementById(id);
+      if(!node)continue;
+      if(!markers.has(id)&&node.parentNode){
+        const marker=document.createComment("redline-card-manager:"+id);
+        node.parentNode.insertBefore(marker,node);
+        markers.set(id,marker);
+      }
+      body.appendChild(node);
+    }
+    modal.hidden=false;
+    modal.setAttribute("aria-hidden","false");
+    document.body.classList.add("redline-card-manager-open");
+    const focusTarget=document.getElementById("redlineDeptMember")||document.getElementById("redlineCardMember")||modal.querySelector(".redline-card-manager-close");
+    if(focusTarget&&typeof focusTarget.focus==="function")focusTarget.focus({preventScroll:true});
+  }
+  function closeManager(){
+    const modal=document.getElementById("redlineCardManagerModal");
+    if(!modal||modal.hidden)return;
+    modal.hidden=true;
+    modal.setAttribute("aria-hidden","true");
+    for(const id of nodeIds){
+      const node=document.getElementById(id);
+      const marker=markers.get(id);
+      if(node&&marker&&marker.parentNode)marker.parentNode.insertBefore(node,marker);
+      if(marker)marker.remove();
+      markers.delete(id);
+    }
+    document.body.classList.remove("redline-card-manager-open");
+    const button=document.getElementById("openRedlineCardManagerButton");
+    if(button)button.focus({preventScroll:true});
+  }
+  function syncMemberSelect(fromId,toId){
+    const from=document.getElementById(fromId);
+    const to=document.getElementById(toId);
+    if(!from||!to||from.value===to.value)return;
+    to.value=from.value;
+    to.dispatchEvent(new Event("change",{bubbles:true}));
+  }
+  window.openRedlineCardManager=openManager;
+  window.closeRedlineCardManager=closeManager;
+  document.addEventListener("change",function(event){
+    const id=event.target&&event.target.id;
+    if(id==="redlineCardMember")syncMemberSelect("redlineCardMember","redlineDeptMember");
+    else if(id==="redlineDeptMember")syncMemberSelect("redlineDeptMember","redlineCardMember");
+  });
+  const modal=document.getElementById("redlineCardManagerModal");
+  if(modal){
+    modal.addEventListener("click",function(event){if(event.target===modal)closeManager();});
+  }
+  document.addEventListener("keydown",function(event){
+    const current=document.getElementById("redlineCardManagerModal");
+    if(event.key==="Escape"&&current&&!current.hidden)closeManager();
+  });
+})();
+</script>`;
+
 async function fetchUpdatedIndex(request,env,ctx) {
   const response=await legacy.fetch(request,env,ctx);
   const contentType=response.headers.get("content-type")||"";
@@ -145,7 +210,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   html=html.slice(0,start)+ASSIGNMENT_PAGE+html.slice(end);
   const bodyEnd=html.toLowerCase().lastIndexOf("</body>");
   if(bodyEnd<0)return new Response(html,{status:response.status,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
-  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd);
+  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd);
   // Keep the original portal assignment controller from the ASSETS page. Do not override its handlers.
   const headers=new Headers(response.headers);
   headers.delete("content-length");
