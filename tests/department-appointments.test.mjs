@@ -236,7 +236,7 @@ test("S.W.A.T assignment view uses top statistics, a clean directory and a dedic
   assert.ok(html.includes('state.selectedId=id;renderWorkspace();renderCardMemberList();redrawCard();\n  if(typeof loadAuditLog==="function")loadAuditLog();'));
   assert.ok(runtime.includes('#legacyAssignmentMarkup'));
   assert.ok(runtime.includes('#unitCardOrderPanel') === false);
-  assert.ok(overlay.includes('+"\\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd)'));
+  assert.ok(overlay.includes('+"\\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd)'));
 });
 
  
@@ -312,7 +312,7 @@ test("FBI uses the unified blue directory, a separate settings button/modal, and
   assert.ok(overlay.includes("FBI • DEPARTMENT SETTINGS"));
   assert.ok(api.includes('(department!=="sheriff"&&department!=="fbi"&&!requestedIds.length)'));
   assert.ok(overlay.includes("window.closeFbiAssignmentExperienceModal"));
-  assert.ok(overlay.includes('+"\\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd)'));
+  assert.ok(overlay.includes('+"\\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd)'));
 });
 
  
