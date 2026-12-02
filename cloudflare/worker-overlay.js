@@ -1,5 +1,3 @@
-[Reading 675 lines from start (total: 675 lines, 0 remaining)]
-
 import legacy from "./legacy.js";
 import adminMembers from "../api/admin/members.js";
 
