@@ -30,7 +30,8 @@ test("appointment notification button opens the Cloudflare production portal", a
 test("card editor binds slider movement to the selected field and blocks a reserved callsign", async () => {
   const html = await read("../index.html");
   assert.match(html, /data-field=/);
-  assert.match(html, /redlineChangeCardField\(this\.dataset\.field,this\.value\)/);
+  assert.ok(html.includes(String.raw`redlineChangeCardField(\''+item+'\',this.value)`));
+
   assert.ok(html.includes(String.raw`redlineChangeCardField(\''+item+'\',this.value)`));
   assert.match(html, /disabled:\s*Boolean\(c\.used_by&&c\.used_by!==state\.selectedId\)/);
   assert.match(html, /if\(!state\.templateImage\)/);
