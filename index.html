@@ -1663,8 +1663,77 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
 </section>
 <section class="page" id="page-assignments">
 <style>
-#page-assignments .redline-dept-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
-#page-assignments .redline-dept-tab{border:1px solid #3a424f;border-radius:12px;background:linear-gradient(145deg,#1c2430,#101318);color:#e9edf4;padding:17px 12px;font:inherit;font-weight:800;cursor:pointer;display:grid;gap:7px;text-align:center;transition:.15s}
+#page-assignments .assignment-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:15px}
+#page-assignments .assignment-summary .panel{padding:15px}
+#page-assignments .assignment-summary strong{font-size:27px;display:block}
+#page-assignments .assignment-toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+#page-assignments .assignment-input{display:block;box-sizing:border-box;background:#101216;color:#e8e9ec;border:1px solid #353a43;border-radius:8px;padding:11px 12px;font:inherit;min-height:42px}
+#page-assignments .assignment-input:focus{outline:2px solid rgba(217,39,53,.35);border-color:#d92735}
+#page-assignments .assignment-modal{position:fixed;inset:0;z-index:10030;background:rgba(0,0,0,.76);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+#page-assignments .assignment-modal[hidden]{display:none!important}
+#page-assignments .assignment-modal-card{width:min(700px,100%);max-height:min(92vh,940px);overflow:auto;background:#111318;border:1px solid #3b414b;border-radius:15px;box-shadow:0 24px 80px rgba(0,0,0,.6)}
+#page-assignments .assignment-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 19px;border-bottom:1px solid #2b3038}
+#page-assignments .assignment-modal-body{padding:19px;display:grid;gap:15px}
+#page-assignments .assignment-field{display:grid;gap:7px}
+#page-assignments .assignment-actions{display:flex;gap:9px;flex-wrap:wrap}
+#page-assignments .assignment-role-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#page-assignments .assignment-role-card{padding:11px;border:1px solid #343a44;background:#15181d;border-radius:9px}
+#page-assignments .assignment-role-card.unavailable{opacity:.55}
+#page-assignments .assignment-role-choice{display:flex;align-items:flex-start;gap:9px;padding:10px;border:1px solid #343a44;background:#15181d;border-radius:9px;cursor:pointer;min-width:0}
+#page-assignments .assignment-role-choice input{margin-top:3px;accent-color:#d92735;flex:0 0 auto}
+#page-assignments .assignment-role-choice span{display:grid;gap:4px;min-width:0}
+#page-assignments .assignment-role-choice small{color:#9ba0aa;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+#page-assignments .assignment-role-choice.unavailable{opacity:.55;cursor:not-allowed}
+#page-assignments .unit-order-list{display:grid;gap:8px}
+#page-assignments .unit-order-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px;border:1px solid #303744;background:#11151c;border-radius:10px}
+#page-assignments .unit-order-number{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:rgba(217,39,53,.13);color:#fff;font-weight:800}
+#page-assignments .unit-order-meta{min-width:0;display:grid;gap:3px}
+#page-assignments .unit-order-meta small{color:#9ba4b2;overflow-wrap:anywhere}
+#page-assignments .unit-order-controls{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#page-assignments .unit-order-controls .btn{min-width:72px;padding:7px 10px}
+#page-assignments .unit-order-controls .btn:disabled{opacity:.3;cursor:not-allowed}
+#page-assignments .unit-order-status{font-size:12px;color:#aab4c2}
+#page-assignments .unit-order-status.dirty{color:#ffc46b}
+@media(max-width:640px){#page-assignments .unit-order-row{grid-template-columns:34px minmax(0,1fr)}#page-assignments .unit-order-controls{grid-column:1/-1;justify-content:flex-start}}
+
+
+@media(max-width:760px){#page-assignments .assignment-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#page-assignments .assignment-role-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="sectionhead">
+ <div><h2>التعيينات والنداءات</h2><div class="sub">إدارة الرتب الرسمية وأكواد النداء للأعضاء المسجلين في بوابة S.W.A.T. REDLINE</div></div>
+ <button class="btn" type="button" onclick="renderAssignments()">↻ تحديث القائمة</button>
+</div>
+<div class="assignment-summary">
+ <div class="panel"><div class="muted">إجمالي أفراد الدليل</div><strong id="assignmentTotal">0</strong></div>
+ <div class="panel"><div class="muted">تعيينات S.W.A.T</div><strong id="assignmentAssigned">0</strong></div>
+ <div class="panel"><div class="muted">تعيينات SHERIFF</div><strong id="assignmentUnassigned">0</strong></div>
+ <div class="panel"><div class="muted">تعيينات FBI</div><strong id="assignmentInGuild">0</strong></div>
+</div>
+<div id="assignmentBotNotice" class="notice" style="display:none;margin:0 0 14px"></div>
+<div id="assignmentSyncNotice" class="notice" style="display:none;margin:0 0 14px"></div>
+<div class="panel" id="unitCardOrderPanel" style="margin-bottom:14px">
+ <div class="panelhead">
+  <div><h3>ترتيب بطاقات الوحدات</h3><span class="sub">رتّب البطاقات كما تريد، ثم امسح رسائل الروم وأعد نشرها كلها بنفس الترتيب. الترتيب محفوظ حتى بعد المسح.</span></div>
+  <span class="tag gray" id="unitCardOrderCount">0 بطاقة</span>
+ </div>
+ <div class="panelbody">
+  <div class="unit-order-status" id="unitCardOrderStatus" aria-live="polite">جارٍ تحميل ترتيب البطاقات...</div>
+  <div class="unit-order-list" id="unitCardOrderRows" style="margin-top:11px"></div>
+  <div class="assignment-actions" style="justify-content:space-between;margin-top:14px">
+   <button class="btn" type="button" onclick="resetUnitCardOrderToAlpha()">ترتيب حسب Alpha</button>
+   <button class="btn primary" id="saveUnitCardOrderButton" type="button" onclick="saveUnitCardOrder()" disabled>حفظ الترتيب</button>
+  </div>
+  <div class="assignment-actions" style="justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid #303744">
+   <button class="btn danger" id="clearUnitChannelButton" type="button" onclick="clearUnitChannelMessages()">مسح كل رسائل الروم</button>
+   <button class="btn primary" id="publishUnitCardsButton" type="button" onclick="publishUnitCardsInOrder()">نشر كل البطاقات بالترتيب</button>
+  </div>
+  <div class="muted" style="margin-top:10px;line-height:1.8">ملاحظة: زر المسح يحذف كل رسائل روم SWAT UNITS المحددة، وبعده زر النشر ينشئ بطاقات الأعضاء من جديد حسب الترتيب المحفوظ. لن تُحذف بيانات الأعضاء أو التعيينات أو أكواد النداء. استخدم المسح فقط بعد التأكد من محتويات الروم.</div>
+ </div>
+</div>
+
+<style>
+#page-assignments .redline-dept-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0;direction:rtl}
+#page-assignments .redline-dept-tab{border:1px solid #3a424f;border-radius:12px;background:linear-gradient(145deg,#1c2430,#101318);color:#e9edf4;padding:17px 12px;font:inherit;font-weight:800;cursor:pointer;display:grid;gap:7px;text-align:center;transition:.15s;min-height:92px}
 #page-assignments .redline-dept-tab small{font-size:11px;font-weight:500;color:#aab3c0}
 #page-assignments .redline-dept-tab.active{border-color:#e42c3a;background:linear-gradient(145deg,rgba(217,39,53,.28),#161b23);box-shadow:0 0 0 1px rgba(217,39,53,.22) inset}
 #page-assignments .redline-dept-tab .symbol{font-size:23px}
@@ -1702,61 +1771,35 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
 #page-assignments .redline-status.error{color:#ff8a96}
 #page-assignments .redline-status.success{color:#79dca9}
 #page-assignments .redline-hidden{display:none!important}
+#page-assignments .redline-dept-workspace{margin-top:10px}
 #page-assignments .btn:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:900px){#page-assignments .redline-dept-layout,#page-assignments .redline-card-editor{grid-template-columns:1fr}}
-@media(max-width:700px){#page-assignments .redline-dept-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#page-assignments .redline-form-grid{grid-template-columns:1fr}#page-assignments .redline-role-grid{grid-template-columns:1fr}}
+@media(max-width:760px){#page-assignments .redline-dept-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#page-assignments .redline-form-grid{grid-template-columns:1fr}#page-assignments .redline-role-grid{grid-template-columns:1fr}}
 </style>
-<div class="sectionhead">
- <div><h2>إدارة التعيينات والنداءات</h2><div class="sub">تعيينات مستقلة لكل قطاع، مع الحفاظ على رتب Discord الإدارية منفصلة</div></div>
- <button class="btn" type="button" onclick="renderAssignments()">↻ تحديث البيانات</button>
+<div class="sectionhead" style="margin-top:24px">
+ <div><h2>التعيينات حسب القطاع</h2><div class="sub">اختر القطاع أولًا؛ تعيينات SWAT وSheriff وFBI مستقلة عن بعضها، ورتب Discord الإدارية في قسم منفصل.</div></div>
 </div>
 <div class="redline-dept-tabs" id="redlineDepartmentTabs">
- <button class="redline-dept-tab active" data-dept="swat" onclick="redlineChooseDepartment('swat')"><span class="symbol">🛡️</span> S.W.A.T <small>تعيينات ألفا ورتب السوات</small></button>
+ <button class="redline-dept-tab active" data-dept="swat" onclick="redlineChooseDepartment('swat')"><span class="symbol">🛡️</span> S.W.A.T <small>رتب السوات وأكواد Alpha</small></button>
  <button class="redline-dept-tab" data-dept="sheriff" onclick="redlineChooseDepartment('sheriff')"><span class="symbol">⭐</span> SHERIFF <small>رتب وأكواد الشريف</small></button>
  <button class="redline-dept-tab" data-dept="fbi" onclick="redlineChooseDepartment('fbi')"><span class="symbol">🕵️</span> FBI <small>رتب وأكواد المكتب الفيدرالي</small></button>
  <button class="redline-dept-tab" data-dept="discord" onclick="redlineChooseDepartment('discord')"><span class="symbol">⚙️</span> Discord Roles <small>تعيينات الإدارة والصلاحيات فقط</small></button>
 </div>
 <div id="redlineDepartmentNotice" class="redline-warning redline-hidden" style="margin-bottom:12px"></div>
-<div id="redlineDepartmentWorkspace"></div>
-<div class="redline-hidden" aria-hidden="true" style="display:none!important">
- <h3>دليل الأفراد والتعيينات</h3>
- <div id="assignmentRows"></div>
- <label for="assignmentCityRank">City Rank</label><select id="assignmentCityRank"><option value="">City Rank</option></select>
- <span>حفظ City Rank فقط</span>
- <button type="button" id="addCallsignButton" onclick="addNextCallsign()">إضافة كود نداء قديم</button>
- <div id="assignmentRankOptions"></div>
- <div id="assignmentBotRoleInfo"></div>
- <div id="assignmentRoleCards"></div>
- <div id="assignmentCallsignAvailability"></div>
- <div id="assignmentSyncNotice"></div>
- <div id="assignmentRoleUnavailableReason"></div>
- <h3>الرتب المتاحة من سيرفر Discord</h3>
-</div>
-<div class="panel" id="unitCardOrderPanel" style="margin-bottom:14px">
- <div class="panelhead"><div><h3>ترتيب بطاقات الوحدات</h3><span class="sub">أدوات ترتيب الروم القديم ما زالت متاحة؛ النشر الجديد ينتج بطاقات القطاعات الثلاثة.</span></div><span class="tag gray">REDLINE UNITS</span></div>
- <div class="panelbody">
-  <div id="unitCardOrderStatus" class="redline-muted">ترتيب البطاقات الحالية محفوظ. استخدم محرر البطاقة الثلاثية أدناه للتحديث دون مسح رسائل الروم.</div>
-  <div id="unitCardOrderRows" class="redline-muted" style="margin-top:10px">سيتم عرض ترتيب البطاقات بعد تحميل بيانات الوحدات.</div>
-  <div class="redline-actions" style="margin-top:12px;justify-content:space-between">
-   <button class="btn danger" id="clearUnitChannelButton" type="button" onclick="clearUnitChannelMessages()">امسح كل رسائل SWAT UNITS</button>
-   <button class="btn primary" id="publishUnitCardsButton" type="button" onclick="redlinePublishAllCards()">انشر/حدّث كل بطاقات القطاعات الثلاثة</button>
-  </div>
-  <div class="redline-muted" style="margin-top:8px">رتّب البطاقات كما تريد، ثم امسح رسائل الروم وأعد نشرها كلها إذا احتجت لإعادة بناء الروم كاملًا.</div>
-  <div class="redline-warning" style="margin-top:10px">تحذير: زر المسح يحذف رسائل روم SWAT UNITS بالكامل. استخدمه فقط عند الحاجة وبعد التأكد. تحديث البطاقة الثلاثية يتم من المحرر أدناه دون الحاجة إلى المسح.</div>
- </div>
-</div>
+<div id="redlineDepartmentWorkspace" class="redline-dept-workspace"></div>
+
 <div class="panel" id="redlineCardEditorPanel" style="margin-top:16px">
- <div class="panelhead"><div><h3>تصميم بطاقة العضو الثلاثية</h3><span class="sub">قالب واحد يجمع S.W.A.T وSheriff وFBI، مع مواضع منفصلة لكل كود نداء ورتبة مدينة واسم العضو</span></div><span class="tag gray">1100 × 550</span></div>
+ <div class="panelhead"><div><h3>تصميم بطاقة العضو الثلاثية</h3><span class="sub">نفس القالب يجمع S.W.A.T وSheriff وFBI؛ اضبط موضع كل كود نداء وكل City Rank واسم العضو بصورة مستقلة.</span></div><span class="tag gray">1774 × 887</span></div>
  <div class="panelbody">
   <div class="redline-card-editor">
    <div>
     <div class="redline-canvas-wrap"><canvas id="redlineUnitCardCanvas" width="1100" height="550"></canvas></div>
-    <div class="redline-muted" style="margin-top:8px">اسحب النص داخل المعاينة لتحريك موضعه، أو استخدم أدوات الإحداثيات والحجم والدوران. تُعرض «لا شيء» في أي خانة لا يملك العضو تعيينًا لها.</div>
+    <div class="redline-muted" style="margin-top:8px">اسحب النص من المعاينة لتغيير مكانه، أو استخدم أشرطة التحكم. الخانات التي لا يملك العضو تعيينًا فيها تظهر «لا شيء».</div>
    </div>
    <div style="display:grid;gap:12px">
     <div class="redline-field"><label for="redlineCardMember">العضو الذي تريد معاينة بطاقته</label><select id="redlineCardMember" class="redline-control"></select></div>
-    <div class="redline-field"><label for="redlineCardTemplateFile">قالب البطاقة الثلاثية (يُرفع مرة واحدة)</label><input id="redlineCardTemplateFile" class="redline-control" type="file" accept="image/png,image/webp"><button class="btn" type="button" onclick="redlineUploadCardTemplate()">رفع وحفظ القالب</button><div class="redline-muted" id="redlineCardTemplateStatus">لم يتم تحميل قالب البطاقة الثلاثية بعد. اختر ملف الصورة الذي أرسلته ثم احفظه.</div></div>
-    <div class="redline-field"><label for="redlineCardPhotoFile">صورة العضو (اختياري للمعاينة/النشر)</label><input id="redlineCardPhotoFile" class="redline-control" type="file" accept="image/*"></div>
+    <div class="redline-field"><label for="redlineCardTemplateFile">قالب البطاقة الثلاثية</label><input id="redlineCardTemplateFile" class="redline-control" type="file" accept="image/png,image/webp"><button class="btn" type="button" onclick="redlineUploadCardTemplate()">رفع وحفظ القالب</button><div class="redline-muted" id="redlineCardTemplateStatus">ارفع صورة القالب الثلاثية من جهازك مرة واحدة.</div></div>
+    <div class="redline-field"><label for="redlineCardPhotoFile">صورة العضو (اختياري للمعاينة)</label><input id="redlineCardPhotoFile" class="redline-control" type="file" accept="image/*"></div>
     <div class="redline-field"><label for="redlineCardField">العنصر الذي تريد تحريكه</label><select id="redlineCardField" class="redline-control" onchange="redlineUpdateCardControls()"></select></div>
     <div id="redlineCardControls"></div>
     <div class="redline-actions">
@@ -1769,7 +1812,76 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
   </div>
  </div>
 </div>
-</section>
+<div class="redline-hidden" aria-hidden="true">
+ <div id="assignmentRows"></div><div id="assignmentRoleCards"></div><div id="assignmentRoleOptions"></div>
+ <div id="assignmentCallsignAvailability"></div><div id="assignmentRoleUnavailableReason"></div>
+ <input id="assignmentCityRank"><select id="assignmentCallsignSelect"></select>
+ <div id="assignmentModal"><div id="assignmentModalMember"></div><div id="assignmentLiveSummary"></div><div id="assignmentActionStatus"></div></div>
+ <button id="addCallsignButton" type="button"></button><button id="saveCityRankButton" type="button"></button>
+ <button id="assignmentSaveButton" type="button"></button><button id="assignmentRemoveButton" type="button"></button>
+ <div id="assignmentRankOptions"></div><div id="assignmentBotRoleInfo"></div><div id="assignmentRoleCount"></div>
+ </div>
+<div id="legacyAssignmentMarkup" class="redline-hidden" aria-hidden="true"><div class="panel">
+ <div class="panelhead"><div><h3>دليل الأفراد والتعيينات</h3><span class="sub">كل عضو يظهر هنا مع رتب Discord والتعيين وكود النداء ورتبته الرسمية في المدينة، مع إمكانية نشر هويته في روم الهويات.</span></div><span class="tag gray" id="assignmentMemberCount">0 عضو</span></div>
+ <div class="panelbody">
+  <div class="assignment-toolbar" style="margin-bottom:12px">
+   <input id="assignmentSearch" class="assignment-input" style="flex:1;min-width:220px" placeholder="ابحث باسم العضو أو Discord ID أو كود النداء..." oninput="renderAssignmentRows()">
+   <select id="assignmentFilter" class="assignment-input" style="min-width:170px" onchange="renderAssignmentRows()">
+    <option value="all">كل الأعضاء</option><option value="assigned">لديهم تعيين</option><option value="unassigned">بدون تعيين</option><option value="outside">ليسوا في السيرفر</option><option value="inactive">حسابات موقوفة</option>
+   </select>
+  </div>
+  <div class="tablewrap"><table><thead><tr><th>الفرد</th><th>Discord ID</th><th>رتبته الحالية في Discord</th><th>التعيين المسجل بالموقع</th><th>كود النداء</th><th>City Rank</th><th>حالة الحساب</th><th>هوية Discord</th><th>إدارة</th></tr></thead><tbody id="assignmentRows"><tr><td colspan="9">جارٍ تحميل الأعضاء...</td></tr></tbody></table></div>
+  <div class="muted" style="margin-top:10px;line-height:1.8">يمكن إضافة عضو يدويًا باستخدام Discord ID دون تسجيل دخوله للموقع. يجب أن يكون العضو موجودًا بالفعل في سيرفر Discord حتى يستطيع البوت جلب اسمه وصورته وإدارة رتبته. لا يتم تعيين رتبة أو كود نداء دون اختيارك وحفظك.</div>
+ </div>
+</div>
+<div class="panel" style="margin-bottom:15px">
+ <div class="panelhead"><div><h3>الرتب المتاحة من سيرفر Discord</h3><span class="sub">القائمة تُقرأ مباشرةً من الرتب الموجودة في السيرفر، ولا تنشئ رتبًا جديدة</span></div><span class="tag gray" id="assignmentRoleCount">0 رتبة</span></div>
+ <div class="panelbody"><div id="assignmentBotRoleInfo" class="muted" style="margin-bottom:10px"></div><div class="assignment-role-grid" id="assignmentRoleCards"><div class="muted">جارٍ تحميل رتب Discord...</div></div></div>
+</div>
+<div id="assignmentModal" class="assignment-modal" hidden>
+ <div class="assignment-modal-card">
+  <div class="assignment-modal-head">
+   <div><h3 style="margin:0">إدارة تعيين الفرد</h3><div class="muted" id="assignmentModalMember"></div></div>
+   <button class="btn" type="button" onclick="closeAssignmentModal()">إغلاق</button>
+  </div>
+  <div class="assignment-modal-body">
+   <div id="assignmentLiveSummary" class="notice" style="margin:0"></div>
+   <div class="assignment-field">
+    <label>الرتب التي تريد تعيينها</label>
+    <div id="assignmentRankOptions" class="assignment-role-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+    <div class="muted">يمكن اختيار أكثر من رتبة للشخص نفسه. الرتب غير المتاحة للبوت ستظهر مع سبب تعطيلها.</div>
+   </div>
+   <div class="assignment-field">
+    <label for="assignmentCityRank">الرتبة الرسمية في المدينة (City Rank)</label>
+    <select id="assignmentCityRank" class="assignment-input" style="width:100%">
+     <option value="">اختر رتبة المدينة</option>
+     <option value="swat_commander">S.W.A.T COMMANDER</option>
+     <option value="deputy_swat_commander">DEPUTY S.W.A.T COMMANDER</option>
+     <option value="swat_team_leader">S.W.A.T TEAM LEADER</option>
+     <option value="swat_supervisor">S.W.A.T SUPERVISOR</option>
+     <option value="swat_operator">S.W.A.T OPERATOR</option>
+    </select>
+    <div class="muted">هذه رتبة العضو الرسمية في المدينة، مستقلة عن Discord Roles والصلاحيات الإدارية.</div>
+    <button class="btn" type="button" id="saveCityRankButton" onclick="saveAssignmentCityRank()">حفظ City Rank فقط</button>
+   </div>
+   <div class="assignment-field">
+    <div class="assignment-toolbar" style="justify-content:space-between">
+     <label for="assignmentCallsignSelect">كود النداء</label>
+     <button class="btn" type="button" id="addCallsignButton" onclick="addNextCallsign()">＋ إضافة كود نداء جديد</button>
+    </div>
+    <select id="assignmentCallsignSelect" class="assignment-input" style="width:100%"></select>
+    <div id="assignmentCallsignAvailability" class="muted" aria-live="polite">الأكواد المحجوزة لأعضاء آخرين تظهر معطّلة.</div>
+   </div>
+   <div id="assignmentActionStatus" class="muted" aria-live="polite"></div>
+   <div class="assignment-actions">
+    <button class="btn primary" id="assignmentSaveButton" type="button" onclick="submitStaffAssignment('assign')">حفظ التعيين ومزامنة Discord</button>
+    <button class="btn danger" id="assignmentRemoveButton" type="button" onclick="submitStaffAssignment('remove')">إنهاء التعيين وإزالة الرتبة</button>
+    <button class="btn" type="button" onclick="closeAssignmentModal()">إلغاء</button>
+   </div>
+   <div class="muted" style="line-height:1.8">عند الحفظ، سيضيف البوت رتب Discord التي اخترتها ويحفظ التعيين وكود النداء في سجل الموقع. سيحاول إرسال رسالة خاصة رسمية؛ وإذا منع Discord الرسائل الخاصة، سيظل التعيين محفوظًا ولن تُزال الرتب.</div>
+  </div>
+ </div>
+</div></div></section>
 <section class="page" id="page-warnings">
 <style>
 #page-warnings .warning-input{display:block;box-sizing:border-box;background:#101216;color:#e8e9ec;border:1px solid #353a43;border-radius:8px;padding:11px 12px;font:inherit;min-height:42px}
