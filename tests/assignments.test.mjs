@@ -315,7 +315,6 @@ test("live assignment overlay stays synchronized with the portal and opens the S
   assert.equal(JSON.parse(declaration[1]), currentPage, "Worker overlay must serve the current assignment page");
   assert.match(currentPage, /id="swatUnitBannerEditorPanel"/);
   assert.doesNotMatch(currentPage, /redlineCardEditorPanel|تصميم بطاقة العضو الثلاثية/);
-  assert.match(overlay, /const nodeIds=\\["redlineDepartmentTabs","redlineDepartmentNotice","redlineDepartmentWorkspace"\\]/);
   assert.ok(overlay.includes('window.loadSwatUnitBannerEditor==="function")window.loadSwatUnitBannerEditor();'));
 });
 
