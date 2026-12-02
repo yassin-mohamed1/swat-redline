@@ -93,8 +93,8 @@ test("appointment panel exposes the four requested independent sections in the r
   const pageStart = html.indexOf('id="page-assignments"');
   const pageEnd = html.indexOf('id="page-warnings"', pageStart);
   const page = html.slice(pageStart, pageEnd);
-  const labels = ["S.W.A.T", "SHERIFF", "FBI", "Discord Roles"];
-  const positions = labels.map(label => page.indexOf(label));
+  const selectors = ['data-dept="swat"','data-dept="sheriff"','data-dept="fbi"','data-dept="discord"'];
+  const positions = selectors.map(selector => page.indexOf(selector));
   assert.ok(positions.every(position => position >= 0));
   assert.deepEqual([...positions].sort((a,b)=>a-b), positions);
   assert.match(page, /redlineChooseDepartment\('swat'\)/);
