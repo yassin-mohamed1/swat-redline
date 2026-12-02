@@ -1703,6 +1703,15 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
  <div><h2>التعيينات والنداءات</h2><div class="sub">إدارة الرتب الرسمية وأكواد النداء للأعضاء المسجلين في بوابة S.W.A.T. REDLINE</div></div>
  <button class="btn" type="button" onclick="renderAssignments()">↻ تحديث القائمة</button>
 </div>
+<div class="redline-dept-tabs" id="redlineDepartmentTabs">
+ <button class="redline-dept-tab active" data-dept="swat" onclick="redlineChooseDepartment('swat')"><span class="symbol">🛡️</span> S.W.A.T <small>رتب السوات وأكواد Alpha</small></button>
+ <button class="redline-dept-tab" data-dept="sheriff" onclick="redlineChooseDepartment('sheriff')"><span class="symbol">⭐</span> SHERIFF <small>رتب وأكواد الشريف</small></button>
+ <button class="redline-dept-tab" data-dept="fbi" onclick="redlineChooseDepartment('fbi')"><span class="symbol">🕵️</span> FBI <small>رتب وأكواد المكتب الفيدرالي</small></button>
+ <button class="redline-dept-tab" data-dept="discord" onclick="redlineChooseDepartment('discord')"><span class="symbol">⚙️</span> Discord Roles <small>تعيينات الإدارة والصلاحيات فقط</small></button>
+</div>
+<div id="redlineDepartmentNotice" class="redline-warning redline-hidden" style="margin-bottom:12px"></div>
+<div id="redlineDepartmentWorkspace" class="redline-dept-workspace"></div>
+
 <div class="assignment-summary">
  <div class="panel"><div class="muted">إجمالي أفراد الدليل</div><strong id="assignmentTotal">0</strong></div>
  <div class="panel"><div class="muted">تعيينات S.W.A.T</div><strong id="assignmentAssigned">0</strong></div>
@@ -1730,64 +1739,6 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
   <div class="muted" style="margin-top:10px;line-height:1.8">ملاحظة: زر المسح يحذف كل رسائل روم SWAT UNITS المحددة، وبعده زر النشر ينشئ بطاقات الأعضاء من جديد حسب الترتيب المحفوظ. لن تُحذف بيانات الأعضاء أو التعيينات أو أكواد النداء. استخدم المسح فقط بعد التأكد من محتويات الروم.</div>
  </div>
 </div>
-
-<style>
-#page-assignments .redline-dept-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0;direction:rtl}
-#page-assignments .redline-dept-tab{border:1px solid #3a424f;border-radius:12px;background:linear-gradient(145deg,#1c2430,#101318);color:#e9edf4;padding:17px 12px;font:inherit;font-weight:800;cursor:pointer;display:grid;gap:7px;text-align:center;transition:.15s;min-height:92px}
-#page-assignments .redline-dept-tab small{font-size:11px;font-weight:500;color:#aab3c0}
-#page-assignments .redline-dept-tab.active{border-color:#e42c3a;background:linear-gradient(145deg,rgba(217,39,53,.28),#161b23);box-shadow:0 0 0 1px rgba(217,39,53,.22) inset}
-#page-assignments .redline-dept-tab .symbol{font-size:23px}
-#page-assignments .redline-dept-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.9fr);gap:14px;align-items:start}
-#page-assignments .redline-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
-#page-assignments .redline-field{display:grid;gap:6px;min-width:0}
-#page-assignments .redline-field label{font-size:12px;font-weight:700;color:#cbd1db}
-#page-assignments .redline-control{width:100%;box-sizing:border-box;background:#10141a;color:#f1f3f6;border:1px solid #394250;border-radius:9px;padding:10px 11px;min-height:42px;font:inherit}
-#page-assignments .redline-control:focus{outline:2px solid rgba(217,39,53,.25);border-color:#d92735}
-#page-assignments .redline-role-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#page-assignments .redline-role-option{display:flex;gap:9px;align-items:flex-start;padding:10px;border:1px solid #37404d;background:#151a22;border-radius:9px;min-width:0}
-#page-assignments .redline-role-option input{accent-color:#e42c3a;margin-top:3px}
-#page-assignments .redline-role-option span{min-width:0;overflow-wrap:anywhere;font-size:12px}
-#page-assignments .redline-role-option small{display:block;color:#9ea9b7;font-size:10px;margin-top:4px}
-#page-assignments .redline-pills{display:flex;gap:7px;flex-wrap:wrap}
-#page-assignments .redline-pill{border:1px solid #384353;background:#171e28;color:#cdd5df;border-radius:999px;padding:5px 9px;font-size:11px}
-#page-assignments .redline-pill.used{border-color:#875d24;background:rgba(174,115,37,.15);color:#f6c77b}
-#page-assignments .redline-table-wrap{overflow:auto}
-#page-assignments .redline-table{width:100%;border-collapse:collapse;min-width:650px}
-#page-assignments .redline-table th,#page-assignments .redline-table td{padding:11px;border-bottom:1px solid #303844;text-align:right;font-size:12px;vertical-align:middle}
-#page-assignments .redline-table th{color:#9faaba;font-weight:700}
-#page-assignments .redline-card-editor{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.65fr);gap:16px;align-items:start}
-#page-assignments .redline-canvas-wrap{background:#090b0f;border:1px solid #343c49;border-radius:12px;padding:8px;overflow:hidden}
-#page-assignments #redlineUnitCardCanvas{display:block;width:100%;height:auto;aspect-ratio:2/1;background:#0b0d11;border-radius:7px;touch-action:none}
-#page-assignments .redline-slider{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
-#page-assignments .redline-slider input{grid-column:1/-1;width:100%;accent-color:#df2938}
-#page-assignments .redline-slider output{color:#f4c6ca;font-variant-numeric:tabular-nums}
-#page-assignments .redline-section-title{font-size:13px;font-weight:800;margin:0 0 9px;color:#f1f3f6}
-#page-assignments .redline-muted{font-size:11px;color:#9fa8b5;line-height:1.8}
-#page-assignments .redline-actions{display:flex;gap:8px;flex-wrap:wrap}
-#page-assignments .redline-city-rank-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;background:#141a22;border:1px solid #333d49;border-radius:8px;margin-top:7px;font-size:12px}
-#page-assignments .redline-city-rank-row button{padding:5px 9px;min-height:30px}
-#page-assignments .redline-warning{padding:10px 12px;border:1px solid rgba(213,160,62,.35);border-radius:9px;background:rgba(150,103,29,.12);color:#f0cc8c;font-size:12px;line-height:1.8}
-#page-assignments .redline-status{font-size:12px;min-height:20px;color:#b6c2d1}
-#page-assignments .redline-status.error{color:#ff8a96}
-#page-assignments .redline-status.success{color:#79dca9}
-#page-assignments .redline-hidden{display:none!important}
-#page-assignments .redline-dept-workspace{margin-top:10px}
-#page-assignments .btn:disabled{opacity:.45;cursor:not-allowed}
-@media(max-width:900px){#page-assignments .redline-dept-layout,#page-assignments .redline-card-editor{grid-template-columns:1fr}}
-@media(max-width:760px){#page-assignments .redline-dept-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#page-assignments .redline-form-grid{grid-template-columns:1fr}#page-assignments .redline-role-grid{grid-template-columns:1fr}}
-</style>
-<div class="sectionhead" style="margin-top:24px">
- <div><h2>التعيينات حسب القطاع</h2><div class="sub">اختر القطاع أولًا؛ تعيينات SWAT وSheriff وFBI مستقلة عن بعضها، ورتب Discord الإدارية في قسم منفصل.</div></div>
-</div>
-<div class="redline-dept-tabs" id="redlineDepartmentTabs">
- <button class="redline-dept-tab active" data-dept="swat" onclick="redlineChooseDepartment('swat')"><span class="symbol">🛡️</span> S.W.A.T <small>رتب السوات وأكواد Alpha</small></button>
- <button class="redline-dept-tab" data-dept="sheriff" onclick="redlineChooseDepartment('sheriff')"><span class="symbol">⭐</span> SHERIFF <small>رتب وأكواد الشريف</small></button>
- <button class="redline-dept-tab" data-dept="fbi" onclick="redlineChooseDepartment('fbi')"><span class="symbol">🕵️</span> FBI <small>رتب وأكواد المكتب الفيدرالي</small></button>
- <button class="redline-dept-tab" data-dept="discord" onclick="redlineChooseDepartment('discord')"><span class="symbol">⚙️</span> Discord Roles <small>تعيينات الإدارة والصلاحيات فقط</small></button>
-</div>
-<div id="redlineDepartmentNotice" class="redline-warning redline-hidden" style="margin-bottom:12px"></div>
-<div id="redlineDepartmentWorkspace" class="redline-dept-workspace"></div>
-
 <div class="panel" id="redlineCardEditorPanel" style="margin-top:16px">
  <div class="panelhead"><div><h3>تصميم بطاقة العضو الثلاثية</h3><span class="sub">نفس القالب يجمع S.W.A.T وSheriff وFBI؛ اضبط موضع كل كود نداء وكل City Rank واسم العضو بصورة مستقلة.</span></div><span class="tag gray">1774 × 887</span></div>
  <div class="panelbody">
@@ -1812,15 +1763,6 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
   </div>
  </div>
 </div>
-<div class="redline-hidden" aria-hidden="true">
- <div id="assignmentRows"></div><div id="assignmentRoleCards"></div><div id="assignmentRoleOptions"></div>
- <div id="assignmentCallsignAvailability"></div><div id="assignmentRoleUnavailableReason"></div>
- <input id="assignmentCityRank"><select id="assignmentCallsignSelect"></select>
- <div id="assignmentModal"><div id="assignmentModalMember"></div><div id="assignmentLiveSummary"></div><div id="assignmentActionStatus"></div></div>
- <button id="addCallsignButton" type="button"></button><button id="saveCityRankButton" type="button"></button>
- <button id="assignmentSaveButton" type="button"></button><button id="assignmentRemoveButton" type="button"></button>
- <div id="assignmentRankOptions"></div><div id="assignmentBotRoleInfo"></div><div id="assignmentRoleCount"></div>
- </div>
 <div id="legacyAssignmentMarkup" class="redline-hidden" aria-hidden="true"><div class="panel">
  <div class="panelhead"><div><h3>دليل الأفراد والتعيينات</h3><span class="sub">كل عضو يظهر هنا مع رتب Discord والتعيين وكود النداء ورتبته الرسمية في المدينة، مع إمكانية نشر هويته في روم الهويات.</span></div><span class="tag gray" id="assignmentMemberCount">0 عضو</span></div>
  <div class="panelbody">
