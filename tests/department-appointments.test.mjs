@@ -256,3 +256,23 @@ test("S.W.A.T settings provide a styled City Rank and editable Call Sign catalog
   assert.ok(overlay.includes("الكود التالي عند الإضافة"));
   assert.ok(overlay.includes("تم حذف كود النداء"));
 });
+
+ 
+test("SHERIFF uses the SWAT directory and assignment modal layout with gold styling and no unit-card tools", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const runtime = overlay.match(/const SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH = String\\.raw\`([\\s\\S]*?)\`;/)?.[1] || "";
+  assert.ok(runtime.includes('id="redlineSheriffAssignmentExperienceRuntime"'));
+  assert.ok(runtime.includes('id="sheriffAssignmentExperienceModal"'));
+  assert.ok(runtime.includes('workspace.insertBefore(stats,workspace.firstChild)'));
+  assert.ok(runtime.includes("سجل أفراد SHERIFF"));
+  assert.ok(runtime.includes("<th>Badge / Call Sign</th>"));
+  assert.ok(!runtime.includes("<th>رتب Discord"));
+  assert.ok(runtime.includes('search.closest(".redline-field").remove()'));
+  assert.ok(runtime.includes("إنهاء تعيين هذا الشخص من قطاع SHERIFF"));
+  assert.ok(runtime.includes("حفظ التعيين ومزامنة Discord"));
+  assert.ok(runtime.includes("#d7a52c"));
+  assert.ok(runtime.includes("Badge / Call Sign"));
+  assert.ok(overlay.includes("window.closeSheriffAssignmentExperienceModal"));
+  assert.ok(overlay.includes('page.querySelector("#openRedlineCardManagerButton")'));
+  assert.ok(overlay.includes('page.querySelector("#unitCardOrderPanel")'));
+});
