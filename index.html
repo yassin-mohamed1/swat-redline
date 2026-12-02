@@ -8932,6 +8932,32 @@ renderAssignments();
  }
 
  const publishingResignationIds=new Set();
+ 
+ function encodeResignationCardForDiscord(sourceCanvas){
+  const maxBytes=620000,maxDataUrlLength=900000;
+  const scales=[1,.85,.72,.62,.52];
+  const qualities=[.74,.64,.54,.46];
+  for(const scale of scales){
+   const output=document.createElement("canvas");
+   const width=Math.min(sourceCanvas.width,Math.max(900,Math.round(sourceCanvas.width*scale)));
+   const height=Math.max(1,Math.round(sourceCanvas.height*width/sourceCanvas.width));
+   output.width=width;output.height=height;
+   const context=output.getContext("2d",{alpha:false});
+   context.fillStyle="#080b10";context.fillRect(0,0,width,height);
+   context.drawImage(sourceCanvas,0,0,width,height);
+   for(const quality of qualities){
+    const imageData=output.toDataURL("image/jpeg",quality);
+    const encoded=imageData.split(",")[1]||"";
+    const padding=encoded.endsWith("==")?2:encoded.endsWith("=")?1:0;
+    const bytes=Math.floor(encoded.length*3/4)-padding;
+    if(imageData.startsWith("data:image/jpeg;base64,")&&bytes<=maxBytes&&imageData.length<=maxDataUrlLength){
+     return {imageData,bytes,width,height,quality};
+    }
+   }
+  }
+  throw new Error("تعذّر ضغط البطاقة إلى الحجم المسموح. قلّل أبعاد قالب الاستقالة من محرّر البطاقة ثم جرّب مرة أخرى.");
+ }
+
  async function publishApprovedResignationCardPortal(id,button){
   const row=adminRequests.find(item=>String(item.id)===String(id));
   if(!isManager()){setStatus("resignationAdminStatus","لا تملك صلاحية إرسال بطاقة الاستقالة.","error");return;}
@@ -8952,17 +8978,9 @@ renderAssignments();
    const design=normalizeResignationDesign(values.resignationCardDesign||null);
    const canvas=document.createElement("canvas");
    drawResignationCardLayers(canvas,row,template,avatar,design);
-   let imageData="";
-   for(const quality of [.78,.68,.58,.48]){
-    imageData=canvas.toDataURL("image/jpeg",quality);
-    const encoded=imageData.split(",")[1]||"";
-    const estimatedBytes=Math.ceil(encoded.length*3/4);
-    if(imageData.length<=950000&&estimatedBytes<=680000)break;
-   }
-   const encoded=imageData.split(",")[1]||"";
-   if(!imageData.startsWith("data:image/jpeg;base64,")||imageData.length>950000||Math.ceil(encoded.length*3/4)>700000){
-    throw new Error("حجم البطاقة أكبر من الحد المسموح. قلّل أبعاد القالب أو تفاصيل الصورة من محرّر بطاقة الاستقالة.");
-   }
+   setStatus("resignationAdminStatus","جارٍ ضغط صورة البطاقة لتناسب حدود Discord...");
+   const encodedCard=encodeResignationCardForDiscord(canvas);
+   const imageData=encodedCard.imageData;
    const result=await postAction("publish_resignation_card",{resignation_request_id:String(id),image_data:imageData});
    const messageUrl=String(result.messageUrl||"");
    setStatus("resignationAdminStatus",result.reused?"البطاقة منشورة بالفعل؛ تم منع التكرار.":"تم إرسال بطاقة الاستقالة مباشرة إلى Discord بنجاح."+(messageUrl?" رابط الرسالة: "+messageUrl:""),"success");
