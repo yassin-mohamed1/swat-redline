@@ -225,12 +225,12 @@ async function fetchUpdatedIndex(request,env,ctx) {
   const contentType=response.headers.get("content-type")||"";
   if(!response.ok||!contentType.toLowerCase().includes("text/html"))return response;
   let html=await response.text();
-  const renderOld='async function renderAssignments(){\\n if(!currentCanAdmin&&!currentCanManageAssignments)return;\\n await loadDepartmentData();\\n}';
-  const renderNew='async function renderAssignments(){\\n if(!currentCanAdmin&&!currentCanManageAssignments)return;\\n if(typeof window.loadDepartmentData!=="function"){\\n  const message="محمّل بيانات التعيينات غير جاهز. حدّث الصفحة وحاول مرة أخرى.";\\n  const status=document.getElementById("unitCardOrderStatus");\\n  if(status)status.textContent=message;\\n  return;\\n }\\n await window.loadDepartmentData();\\n}';
+  const renderOld='async function renderAssignments(){\n if(!currentCanAdmin&&!currentCanManageAssignments)return;\n await loadDepartmentData();\n}';
+  const renderNew='async function renderAssignments(){\n if(!currentCanAdmin&&!currentCanManageAssignments)return;\n if(typeof window.loadDepartmentData!=="function"){\n  const message="محمّل بيانات التعيينات غير جاهز. حدّث الصفحة وحاول مرة أخرى.";\n  const status=document.getElementById("unitCardOrderStatus");\n  if(status)status.textContent=message;\n  return;\n }\n await window.loadDepartmentData();\n}';
   if(html.includes(renderOld))html=html.replace(renderOld,renderNew);
   else if(!html.includes('await window.loadDepartmentData();'))console.warn("Global assignments loader was not found for the safe scope patch.");
-  const initOld='const photoInput=$("redlineCardPhotoFile");\\nbindDesigner();\\n$("redlineCardMember")?.addEventListener("change",redrawCard);\\nrenderAssignments();';
-  const initNew='const photoInput=$("redlineCardPhotoFile");\\nbindDesigner();\\n$("redlineCardMember")?.addEventListener("change",redrawCard);\\nwindow.loadDepartmentData=loadDepartmentData;\\nrenderAssignments();';
+  const initOld='const photoInput=$("redlineCardPhotoFile");\nbindDesigner();\n$("redlineCardMember")?.addEventListener("change",redrawCard);\nrenderAssignments();';
+  const initNew='const photoInput=$("redlineCardPhotoFile");\nbindDesigner();\n$("redlineCardMember")?.addEventListener("change",redrawCard);\nwindow.loadDepartmentData=loadDepartmentData;\nrenderAssignments();';
   if(html.includes(initOld))html=html.replace(initOld,initNew);
   else if(!html.includes("window.loadDepartmentData=loadDepartmentData;"))console.warn("Department loader export point was not found in the portal script.");
   const startMarker='<section class="page" id="page-assignments">';
