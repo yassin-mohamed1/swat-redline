@@ -238,3 +238,20 @@ test("S.W.A.T assignment view uses top statistics, a clean directory and a dedic
   assert.ok(runtime.includes('#unitCardOrderPanel') === false);
   assert.ok(overlay.includes('+"\\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd)'));
 });
+
+ 
+test("S.W.A.T settings provide a styled City Rank and editable Call Sign catalogue without FBI settings in the SWAT toolbar", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const api = await read("../api/admin/members.js");
+  assert.ok(overlay.includes('id="swatSettingsPrefix"'));
+  assert.ok(overlay.includes('id="swatSettingsNewCityRank"'));
+  assert.ok(overlay.includes('data-swat-setting-action="add-callsign"'));
+  assert.ok(overlay.includes('data-swat-delete-callsign='));
+  assert.ok(overlay.includes('data-swat-delete-city-rank='));
+  assert.ok(overlay.includes('#page-assignments.redline-swat-step3 #fbiDepartmentSettingsButton{display:none!important}'));
+  assert.ok(api.includes('else if(!/[\\\\s-]$/.test(prefix))prefix+=" ";'));
+  assert.ok(api.includes('const nextNumber=Number(previous?.next_number||1);'));
+  assert.ok(api.includes('let nextNumber=Number(existingSettings?.next_number||1);'));
+  assert.ok(overlay.includes("الكود التالي عند الإضافة"));
+  assert.ok(overlay.includes("تم حذف كود النداء"));
+});
