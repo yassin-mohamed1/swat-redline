@@ -244,11 +244,9 @@ test("leave and resignation navigation shows two choices and opens separate subp
   assert.ok(overlay.includes("maxBytes=620000"), "image data must stay safely under the server upload limit");
   assert.ok(overlay.includes('جارٍ ضغط صورة البطاقة لتناسب حدود Discord'), "the UI should show the compression stage before posting");
   assert.ok(overlay.includes("function publishApprovedResignationCardPortal(id,button)"));
-  const runtimeMarker = "const RESIGNATION_RUNTIME_PATCH = ";
-  const runtimeCodeStart = overlay.indexOf(runtimeMarker);
-  const runtimeCodeEnd = overlay.indexOf('";\\n\\nasync function fetchUpdatedIndex', runtimeCodeStart);
-  assert.ok(runtimeCodeStart >= 0 && runtimeCodeEnd > runtimeCodeStart, "missing live resignation runtime patch");
-  const runtimeCode = JSON.parse(overlay.slice(runtimeCodeStart + runtimeMarker.length, runtimeCodeEnd + 1));
+  const runtimeMatch = overlay.match(/const RESIGNATION_RUNTIME_PATCH = ("(?:\\\\.|[^"])*");/s);
+  assert.ok(runtimeMatch, "missing live resignation runtime patch");
+  const runtimeCode = JSON.parse(runtimeMatch[1]);
   const publisherStart = runtimeCode.indexOf("async function publishApprovedResignationCardPortal");
   const previewStart = runtimeCode.indexOf("async function previewResignationCardPortal", publisherStart);
   assert.ok(publisherStart >= 0 && previewStart > publisherStart, "missing direct resignation card publisher");
