@@ -56,7 +56,7 @@ test("restored assignments page exposes the original member table, role picker a
   const overlay = await read("../cloudflare/worker-overlay.js");
   const marker = "const ASSIGNMENT_PAGE = ";
   const start = overlay.indexOf(marker) + marker.length;
-  const end = overlay.indexOf(";\\n\\nfunction toNodeHeaders", start);
+  const end = overlay.indexOf(";\n\nfunction toNodeHeaders", start);
   assert.ok(start > marker.length && end > start);
   const page = JSON.parse(overlay.slice(start, end));
   for (const id of [
@@ -74,7 +74,7 @@ test("restored assignments page exposes the original member table, role picker a
   ]) {
     assert.ok(html.includes(action), "missing legacy action "+action);
   }
-  const ids=[...page.matchAll(/\\bid="([^"]+)"/g)].map(match=>match[1]);
+  const ids=[...page.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);
   assert.equal(ids.length,new Set(ids).size,"duplicate IDs in restored assignments page");
   assert.doesNotMatch(page,/redlineDepartmentTabs|redlineDepartmentWorkspace/);
 });
