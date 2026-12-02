@@ -318,8 +318,8 @@ test("unit identity cards can be manually reordered from the portal without movi
   assert.match(migration, /ADD COLUMN IF NOT EXISTS unit_sort_order integer/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.save_staff_unit_card_order/);
   assert.match(migration, /unit_sort_order = requested\.sort_position - 1/);
-  assert.match(migration, /identity\.channel_id = '1561490450953670817'/);
-  assert.match(migration, /identity\.message_id IS NOT NULL/);
+  assert.match(migration, /LEFT JOIN public\.staff_member_identities AS identity/);
+  assert.doesNotMatch(migration, /identity\.city_rank IS NOT NULL/);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.save_staff_unit_card_order/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.save_staff_unit_card_order\(text\[\]\)\s+TO service_role/);
 });
