@@ -236,6 +236,10 @@ test("leave and resignation navigation shows two choices and opens separate subp
   assert.ok(overlay.includes("const left=Number(photo.x??379),top=Number(photo.y??439);"), "photo X/Y must represent the top-left placement, not its centre");
   assert.ok(overlay.includes("if(template)ctx.drawImage(template,0,0,width,height);"), "the template frame must render over the member photo");
   assert.ok(overlay.includes("publishApprovedResignationCardPortal"), "approved cards need a direct publishing handler");
+  assert.ok(overlay.includes("function encodeResignationCardForDiscord"), "the published card must be compressed adaptively before sending");
+  assert.ok(overlay.includes("const scales=[1,.85,.72,.62,.52]"), "oversized cards must be downscaled without changing composition");
+  assert.ok(overlay.includes("maxBytes=620000"), "image data must stay safely under the server upload limit");
+  assert.ok(overlay.includes('جارٍ ضغط صورة البطاقة لتناسب حدود Discord'), "the UI should show the compression stage before posting");
   assert.ok(overlay.includes("function publishApprovedResignationCardPortal(id,button)"));
   assert.ok(overlay.includes('postAction(\\"publish_resignation_card\\"'));
   assert.ok(overlay.includes("إرسال بطاقة الاستقالة إلى Discord"));
