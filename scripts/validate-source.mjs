@@ -27,7 +27,9 @@ function checkModule(path, source) {
 
 const sourceFiles = [
   ...(await walk("api")).filter(path => path.endsWith(".js")),
-  ...(await walk("lib")).filter(path => path.endsWith(".js"))
+  ...(await walk("lib")).filter(path => path.endsWith(".js")),
+  "bot-command-center-app.js",
+  "cloudflare/worker-overlay.js"
 ];
 
 for (const path of sourceFiles) checkModule(path, await readFile(join(root, path), "utf8"));
