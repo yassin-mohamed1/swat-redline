@@ -229,14 +229,14 @@ async function fetchUpdatedIndex(request,env,ctx) {
   const contentType=response.headers.get("content-type")||"";
   if(!response.ok||!contentType.toLowerCase().includes("text/html"))return response;
   let html=await response.text();
+  const navOld='<button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات</button>';
+  if(html.includes(navOld))html=html.replace(navOld,'<button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات والاستقالات</button>');
   const leavesPageStart=html.indexOf('<section class="page" id="page-leaves">');
   const leavesPageEnd=html.indexOf("</section>",leavesPageStart);
   if(leavesPageStart>=0&&leavesPageEnd>leavesPageStart){
     let leavesPage=html.slice(leavesPageStart,leavesPageEnd+10);
     leavesPage=leavesPage.replace('<h2>الإجازات</h2>','<h2>الإجازات والاستقالات</h2>');
     leavesPage=leavesPage.replace('قدّم طلب إجازة وتابع قرارات طلباتك. سجل جميع الطلبات وإدارتها متاح لـ Website Admin فقط.','قدّم طلب إجازة أو استقالة وتابع قرارات الإدارة. يمكنك تقديم الاستقالة من الموقع أو من روم Discord الرسمي.');
-    const navOld='<button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات</button>';
-    if(html.includes(navOld))html=html.replace(navOld,'<button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات والاستقالات</button>');
     if(!leavesPage.includes('id="resignationRequestPanel"')){
       leavesPage=leavesPage.replace('<div class="panel" style="margin-bottom:14px">','<div class="resignation-leave-quicknav"><a href="#attendanceLeaveRequestPanel">طلبات الإجازة</a><a href="#resignationRequestPanel">طلبات الاستقالة</a><a href="https://discord.com/channels/1561480198325543052/1575682539564171324" target="_blank" rel="noopener noreferrer">روم الاستقالات على Discord</a></div><div id="attendanceLeaveRequestPanel" class="panel" style="margin-bottom:14px">');
       leavesPage=leavesPage.slice(0,leavesPage.lastIndexOf('</section>'))+RESIGNATION_PAGE_HTML+'</section>';
