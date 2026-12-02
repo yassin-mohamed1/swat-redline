@@ -231,7 +231,6 @@ async function fetchUpdatedIndex(request,env,ctx) {
   let html=await response.text();
   const navOld='<button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات</button>';
   if(html.includes(navOld))html=html.replace(navOld,'<button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات والاستقالات</button>');
-  const navOld='<button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات</button>';
   if(html.includes(navOld))html=html.replace(navOld,'<button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات والاستقالات</button>');
   const leavesPageStart=html.indexOf('<section class="page" id="page-leaves">');
   const leavesPageEnd=html.indexOf('<section class="page" id="page-audit">',leavesPageStart);
