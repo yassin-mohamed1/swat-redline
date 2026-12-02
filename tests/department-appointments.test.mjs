@@ -236,7 +236,7 @@ test("S.W.A.T assignment view uses top statistics, a clean directory and a dedic
   assert.ok(html.includes('state.selectedId=id;renderWorkspace();renderCardMemberList();redrawCard();\n  if(typeof loadAuditLog==="function")loadAuditLog();'));
   assert.ok(runtime.includes('#legacyAssignmentMarkup'));
   assert.ok(runtime.includes('#unitCardOrderPanel') === false);
-  assert.ok(overlay.includes('+"\\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd)'));
+  assert.ok(overlay.includes('+"\\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd)'));
 });
 
  
@@ -260,7 +260,7 @@ test("S.W.A.T settings provide a styled City Rank and editable Call Sign catalog
  
 test("SHERIFF uses the SWAT directory and assignment modal layout with gold styling and no unit-card tools", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
-  const runtime = overlay.match(/const SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH = String\\.raw\`([\\s\\S]*?)\`;/)?.[1] || "";
+  const runtime = overlay.match(/const SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH = String\.raw\`([\s\S]*?)\`;/)?.[1] || "";
   assert.ok(runtime.includes('id="redlineSheriffAssignmentExperienceRuntime"'));
   assert.ok(runtime.includes('id="sheriffAssignmentExperienceModal"'));
   assert.ok(runtime.includes('workspace.insertBefore(stats,workspace.firstChild)'));
