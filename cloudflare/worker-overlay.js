@@ -2310,6 +2310,7 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
    function add(name,fn){if(typeof fn!=="function")return;tasks.push(Promise.resolve().then(fn).catch(error=>{errors.push({name:name,error:String(error?.message||error||"unknown")});}));}
    add("public-site-images",typeof loadPublicSiteImages==="function"?loadPublicSiteImages:null);
    add("site-gallery",typeof renderSiteGallery==="function"?renderSiteGallery:null);
+   add("site-notice-status",typeof renderSiteNotices==="function"?()=>renderSiteNotices(false):null);
    add("discord-notification-preference",typeof loadDiscordNotificationPreference==="function"?loadDiscordNotificationPreference:null);
    add("personnel-and-login-activity",typeof renderPersonnel==="function"?renderPersonnel:null);
    add("department-assignments",typeof window.loadDepartmentData==="function"?window.loadDepartmentData:null);
@@ -2321,6 +2322,7 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
    add("discord-message-channels",typeof loadDiscordMessageChannels==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?()=>loadDiscordMessageChannels(true):null);
    add("discord-message-mentions",typeof loadDiscordMentionOptions==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?()=>loadDiscordMentionOptions(true):null);
    add("resignation-admin-requests",typeof window.loadResignationAdminRequests==="function"&&typeof currentCanAdmin!=="undefined"&&currentCanAdmin?window.loadResignationAdminRequests:null);
+   add("github-code-center",typeof loadSiteCodeCenterStatus==="function"&&typeof currentIsOwner!=="undefined"&&currentIsOwner?loadSiteCodeCenterStatus:null);
    add("personal-resignation-requests",()=>window.fetch("/api/warnings?my_resignation_requests=1",{credentials:"same-origin",cache:"no-store"}));
    if(typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings)add("resignation-review-requests",()=>window.fetch("/api/warnings?resignation_requests=1",{credentials:"same-origin",cache:"no-store"}));
    await Promise.allSettled(tasks);
@@ -2331,6 +2333,7 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
     if(Array.isArray(value)){value.slice(0,160).forEach(item=>collectImages(item,depth+1));return;}
     if(typeof value!=="object")return;
     for(const key of ["avatar_url","image","image_url","url","src","banner","background","logo","logoSidebar","logoLoading","logoLogin"])if(typeof value[key]==="string")addUrl(value[key]);
+    if(value.siteImages)collectImages(value.siteImages,depth+1);
     if(Array.isArray(value.images))value.images.slice(0,30).forEach(addUrl);
     if(Array.isArray(value.gallery))value.gallery.slice(0,40).forEach(item=>{if(typeof item==="string")addUrl(item);else addUrl(item?.url);});
     if(depth<3)for(const key of ["people","cases","investigations","members","announcements","siteNotices"])if(value[key])collectImages(value[key],depth+1);
