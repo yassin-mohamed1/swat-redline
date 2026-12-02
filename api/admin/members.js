@@ -1164,13 +1164,13 @@ async function handleSaveSwatUnitBannerDesign(url,key,user,body,res) {
     const value=design[field];
     if(!value||typeof value!=="object")return send(res,400,{error:"إعدادات موضع "+field+" غير مكتملة."});
     const x=Number(value.x),y=Number(value.y),size=Number(value.size),width=Number(value.width),rotation=Number(value.rotation||0),color=String(value.color||"#f4f5f7");
-    if(![x,y,size,width,rotation].every(Number.isFinite)||x<0||x>1100||y<0||y>420||size<10||size>90||width<50||width>1000||rotation< -45||rotation>45||!/^#[0-9a-f]{6}$/i.test(color))
+    if(![x,y,size,width,rotation].every(Number.isFinite)||x<0||x>1100||y<0||y>550||size<10||size>90||width<50||width>1000||rotation< -45||rotation>45||!/^#[0-9a-f]{6}$/i.test(color))
       return send(res,400,{error:"موضع أو حجم أو لون حقل "+field+" خارج النطاق."});
     output[field]={x,y,size,width,rotation,color};
   }
   const avatar=design.avatar||{};
   const avatarX=Number(avatar.x),avatarY=Number(avatar.y),avatarSize=Number(avatar.size),zoom=Number(avatar.zoom||1),cropX=Number(avatar.cropX||0),cropY=Number(avatar.cropY||0);
-  if(![avatarX,avatarY,avatarSize,zoom,cropX,cropY].every(Number.isFinite)||avatarX<0||avatarX>1100||avatarY<0||avatarY>420||avatarSize<80||avatarSize>500||zoom<1||zoom>3||cropX< -100||cropX>100||cropY< -100||cropY>100)
+  if(![avatarX,avatarY,avatarSize,zoom,cropX,cropY].every(Number.isFinite)||avatarX<0||avatarX>1100||avatarY<0||avatarY>550||avatarSize<80||avatarSize>500||zoom<1||zoom>3||cropX< -100||cropX>100||cropY< -100||cropY>100)
     return send(res,400,{error:"إعدادات صورة العضو أو اقتصاصها غير صحيحة."});
   output.avatar={x:avatarX,y:avatarY,size:avatarSize,zoom,cropX,cropY};
   const font=String(design.font||"condensed");
