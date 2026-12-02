@@ -782,7 +782,7 @@ async function listDepartmentAssignments(url,key,token,guildId,user) {
     callsign:row.callsign,sequence_number:row.sequence_number===null?null:Number(row.sequence_number),
     used_by:callsignUsage[row.department][row.callsign]||null
   });
-  const prefixes={swat:{prefix:"Alpha ",next_number:0},sheriff:{prefix:"C",next_number:1},fbi:{prefix:"FBI",next_number:1}};
+  const prefixes={swat:{prefix:"Alpha ",next_number:0},sheriff:{prefix:"",next_number:1},fbi:{prefix:"FBI",next_number:1}};
   for(const row of callSettings) prefixes[row.department]={prefix:row.prefix,next_number:Number(row.next_number||0)};
   const cityRanksByDepartment={swat:[],sheriff:[],fbi:[]};
   for(const row of cityRanks) if(cityRanksByDepartment[row.department]) cityRanksByDepartment[row.department].push({
@@ -979,6 +979,55 @@ async function handleDepartmentCallsign(url,key,user,body,res) {
     });
     if(!saved.ok)return send(res,502,{error:"تعذّر حفظ بادئة كود النداء."});
     return send(res,200,{ok:true,prefix,next_number:changed?1:Number(previous?.next_number||1)});
+  }
+  if(body.action==="add_department_custom_callsign"){
+    const callsign=String(body.callsign||"").normalize("NFKC").trim();
+    if(!callsign||callsign.length>40||/[\u0000-\u001f\u007f]/.test(callsign))
+      return send(res,400,{error:"اكتب Badge / Call Sign من 1 إلى 40 حرفًا، بدون أسطر أو رموز تحكم."});
+    const existing=await supabase(url,key,"staff_department_callsigns?department=eq."+department+"&callsign=eq."+encodeURIComponent(callsign)+"&is_active=eq.true&select=callsign&limit=1");
+    if(!existing.ok)return send(res,503,{error:"تعذّر التحقق من كتالوج Badge / Call Sign."});
+    if((await existing.json()).length)return send(res,409,{error:"Badge / Call Sign موجود بالفعل داخل هذا القطاع."});
+    const used=await supabase(url,key,"staff_department_assignments?department=eq."+department+"&callsign=eq."+encodeURIComponent(callsign)+"&status=eq.assigned&select=discord_user_id&limit=1");
+    if(!used.ok)return send(res,503,{error:"تعذّر التحقق من استخدام Badge / Call Sign."});
+    if((await used.json()).length)return send(res,409,{error:"Badge / Call Sign مستخدم حاليًا داخل هذا القطاع."});
+    const created=await supabase(url,key,"staff_department_callsigns",{
+      method:"POST",headers:{Prefer:"return=representation"},
+      body:JSON.stringify({department,callsign,created_by_discord_id:user.id})
+    });
+    if(!created.ok){
+      const detail=await created.text();
+      return send(res,created.status===409||detail.includes("23505")?409:502,{
+        error:created.status===409||detail.includes("23505")?"Badge / Call Sign موجود بالفعل.":"تعذّرت إضافة Badge / Call Sign إلى الكتالوج."
+      });
+    }
+    const auditEvent={actor_discord_id:user.id,actor_name:user.displayName||user.username,action:"create",entity_type:"staff_department_callsign",entity_id:callsign,
+      details:{type:"إضافة Badge / Call Sign يدوي",detail:"تمت إضافة "+callsign+" إلى كتالوج قطاع "+DEPARTMENT_DEFINITIONS[department].label,department,callsign}};
+    try{
+      const audit=await supabase(url,key,"audit_logs",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify(auditEvent)});
+      if(audit.ok)await forwardAuditToDiscord(user,auditEvent);
+    }catch(error){console.warn("Department custom callsign audit failed:",error?.message||"unknown");}
+    return send(res,201,{ok:true,callsign,department,mode:"manual"});
+  }
+  if(body.action==="delete_department_callsign"){
+    const callsign=String(body.callsign||"").normalize("NFKC").trim();
+    if(!callsign||callsign.length>40||/[\u0000-\u001f\u007f]/.test(callsign))
+      return send(res,400,{error:"Badge / Call Sign غير صحيح."});
+    const used=await supabase(url,key,"staff_department_assignments?department=eq."+department+"&callsign=eq."+encodeURIComponent(callsign)+"&status=eq.assigned&select=discord_user_id&limit=1");
+    if(!used.ok)return send(res,503,{error:"تعذّر التحقق من استخدام Badge / Call Sign."});
+    if((await used.json()).length)return send(res,409,{error:"لا يمكن حذف Badge / Call Sign لأنه مستخدم في تعيين حالي. أنهِ التعيين أو غيّر كوده أولًا."});
+    const removed=await supabase(url,key,"staff_department_callsigns?department=eq."+department+"&callsign=eq."+encodeURIComponent(callsign)+"&is_active=eq.true",{
+      method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({is_active:false})
+    });
+    if(!removed.ok)return send(res,502,{error:"تعذّر حذف Badge / Call Sign من الكتالوج."});
+    const removedRows=await removed.json().catch(()=>[]);
+    if(!Array.isArray(removedRows)||!removedRows.length)return send(res,404,{error:"Badge / Call Sign غير موجود في الكتالوج الحالي."});
+    const auditEvent={actor_discord_id:user.id,actor_name:user.displayName||user.username,action:"delete",entity_type:"staff_department_callsign",entity_id:callsign,
+      details:{type:"حذف Badge / Call Sign",detail:"تم حذف "+callsign+" من كتالوج قطاع "+DEPARTMENT_DEFINITIONS[department].label,department,callsign}};
+    try{
+      const audit=await supabase(url,key,"audit_logs",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify(auditEvent)});
+      if(audit.ok)await forwardAuditToDiscord(user,auditEvent);
+    }catch(error){console.warn("Department callsign deletion audit failed:",error?.message||"unknown");}
+    return send(res,200,{ok:true,callsign,department});
   }
   if(body.action==="add_department_callsign"){
     let prefix=String(body.prefix||"").trim();
@@ -1975,7 +2024,7 @@ export default async function handler(req, res) {
         return await handleSaveDepartmentAssignment(url,key,process.env.DISCORD_BOT_TOKEN,process.env.DISCORD_GUILD_ID,user,{...body,action:body.action==="remove_department_assignment"?"remove":"save_department_assignment"},res);
       if(body.action==="add_department_city_rank"||body.action==="delete_department_city_rank")
         return await handleDepartmentCityRank(url,key,user,body,res);
-      if(body.action==="set_department_call_prefix"||body.action==="add_department_callsign")
+      if(body.action==="set_department_call_prefix"||body.action==="add_department_callsign"||body.action==="add_department_custom_callsign"||body.action==="delete_department_callsign")
         return await handleDepartmentCallsign(url,key,user,body,res);
       if(body.action==="save_admin_role_assignment"||body.action==="remove_admin_roles")
         return await handleSaveAdminRoles(url,key,process.env.DISCORD_BOT_TOKEN,process.env.DISCORD_GUILD_ID,user,body,res);
