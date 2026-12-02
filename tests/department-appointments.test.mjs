@@ -397,3 +397,18 @@ test("Discord Roles page exposes the triple-card editor with persistent per-fiel
   assert.match(overlay, /cityRanksByDepartment/);
   assert.match(overlay, /unit_sort_order/);
 });
+
+test("triple personnel cards publish as native Discord attachments without an embed wrapper", async () => {
+  const api = await read("../api/admin/members.js");
+  const start = api.indexOf("async function handlePublishDepartmentCard(");
+  const end = api.indexOf("async function handleSaveSwatUnitBannerTemplate(", start);
+  assert.ok(start >= 0 && end > start);
+  const handler = api.slice(start, end);
+  assert.match(handler, /content:"<@"+targetId+">"/);
+  assert.match(handler, /embeds:\[\]/);
+  assert.match(handler, /files\[0\]/);
+  assert.match(handler, /attachments:\[\{id:0,filename:"redline-personnel-card\.png"/);
+  assert.doesNotMatch(handler, /const embed\s*=/);
+  assert.doesNotMatch(handler, /image:\{url:"attachment:\/\/redline-personnel-card\.png"\}/);
+  assert.match(handler, /allowed_mentions:\{parse:\[\],users:\[targetId\]\}/);
+});
