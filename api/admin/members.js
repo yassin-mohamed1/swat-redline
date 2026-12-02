@@ -709,12 +709,12 @@ const DEPARTMENT_DEFINITIONS = {
 };
 const DEPARTMENT_ORDER = ["swat","sheriff","fbi"];
 
-function departmentRoles(guild, department, user) {
+function departmentRoles(guild, department, user, guildId) {
   const protectedIds = user?.isOwner ? [] : [process.env.DISCORD_WEBSITE_ADMIN_ROLE_ID];
   const all = assignmentRankList(
     guild.roles,
     Number(guild.botTop.position),
-    guild.id,
+    guildId,
     guild.canManageRoles,
     protectedIds
   );
@@ -749,7 +749,7 @@ async function listDepartmentAssignments(url,key,token,guildId,user) {
   const roleProtection=user?.isOwner?[]:[process.env.DISCORD_WEBSITE_ADMIN_ROLE_ID];
   const allRoles=assignmentRankList(guild.roles,Number(guild.botTop.position),guildId,guild.canManageRoles,roleProtection);
   const rolesByDepartment={};
-  for (const department of DEPARTMENT_ORDER) rolesByDepartment[department]=departmentRoles(guild,department,user);
+  for (const department of DEPARTMENT_ORDER) rolesByDepartment[department]=departmentRoles(guild,department,user,guildId);
   const byProfile=new Map(profiles.map(item=>[String(item.discord_user_id),item]));
   const byDepartment=new Map();
   for (const row of assignments) {
@@ -757,6 +757,7 @@ async function listDepartmentAssignments(url,key,token,guildId,user) {
     if(!byDepartment.has(id))byDepartment.set(id,{});
     byDepartment.get(id)[row.department]=departmentAssignmentNormalize(row);
   }
+  const adminRoleIds=allRoles.filter(role=>!/(?:s\.?w\.?a\.?t|sheriff|شريف|f\.?b\.?i)/i.test(String(role.name||''))&&String(role.id)!==String(guildId));
   const adminById=new Map(adminAssignments.map(item=>[String(item.discord_user_id),{
     ...item,role_ids:Array.isArray(item.role_ids)?item.role_ids.map(String):[],role_names:Array.isArray(item.role_names)?item.role_names.map(String):[]
   }]));
@@ -787,7 +788,7 @@ async function listDepartmentAssignments(url,key,token,guildId,user) {
   if(!guild.canManageRoles) memberWarnings.push("البوت لا يمتلك صلاحية Manage Roles.");
   return {
     departments:DEPARTMENT_ORDER.map(key=>({key,label:DEPARTMENT_DEFINITIONS[key].label})),
-    members,rolesByDepartment,adminRoles:allRoles,callsignsByDepartment,prefixes,cityRanksByDepartment,
+    members,rolesByDepartment,adminRoles:adminRoleIds,callsignsByDepartment,prefixes,cityRanksByDepartment,
     bot:{can_manage_roles:Boolean(guild.canManageRoles),top_role:guild.botTop?.name||"",top_role_position:Number(guild.botTop?.position||0)},
     warnings:memberWarnings
   };
@@ -827,7 +828,7 @@ async function handleSaveDepartmentAssignment(url,key,token,guildId,user,body,re
   if(profile.is_active===false||profile.is_banned)return send(res,409,{error:"لا يمكن تعيين حساب موقوف أو محظور."});
   const guild=await assignmentGuildContext(token,guildId);
   if(!guild.canManageRoles)return send(res,409,{error:"البوت لا يمتلك صلاحية Manage Roles."});
-  const permittedRoles=departmentRoles(guild,department,user);
+  const permittedRoles=departmentRoles(guild,department,user,guildId);
   const requestedIds=action==="assign"?(Array.isArray(body.rank_role_ids)?body.rank_role_ids.map(String):[]):[];
   if(action==="assign"&&(!requestedIds.length||requestedIds.length>20||new Set(requestedIds).size!==requestedIds.length))
     return send(res,400,{error:"اختر رتبة واحدة على الأقل، وبحد أقصى 20 رتبة مختلفة لهذا القطاع."});
@@ -1099,6 +1100,38 @@ async function handlePublishDepartmentCard(url,key,token,guildId,user,body,res) 
   return send(res,200,{ok:true,updated,message_id:String(message.id),channel_id:MEMBER_IDENTITIES_CHANNEL_ID,
     message_url:"https://discord.com/channels/"+guildId+"/"+MEMBER_IDENTITIES_CHANNEL_ID+"/"+message.id,reference,
     departments:assignments.map(row=>row.department)});
+}
+
+
+async function handleSaveDepartmentCardTemplate(url,key,user,body,res) {
+  const raw=String(body.image_data||"");
+  const match=raw.match(/^data:image\/(png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if(!match)return send(res,400,{error:"اختر قالب PNG أو WEBP صالحًا."});
+  const mime=match[1]==="webp"?"image/webp":"image/png";
+  const encoded=match[2];
+  if(encoded.length>Math.ceil(1.9*1024*1024*4/3))return send(res,413,{error:"حجم القالب يجب أن يكون أقل من 1.9MB."});
+  const bytes=Uint8Array.from(atob(encoded),ch=>ch.charCodeAt(0));
+  const filename="unit-card-template-"+crypto.randomUUID()+"."+(mime==="image/webp"?"webp":"png");
+  const upload=await fetch(url+"/storage/v1/object/site-media/"+filename,{
+    method:"POST",
+    headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":mime,"x-upsert":"true"},
+    body:bytes
+  });
+  if(!upload.ok){
+    const detail=(await upload.text()).slice(0,250);
+    console.error("Unit card template upload failed:",upload.status,detail);
+    return send(res,502,{error:"تعذّر حفظ القالب في التخزين المشترك. تأكد من مساحة site-media وحدّ 2MB."});
+  }
+  const publicUrl=url+"/storage/v1/object/public/site-media/"+filename;
+  const saved=await supabase(url,key,"site_settings?on_conflict=key",{
+    method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=representation"},
+    body:JSON.stringify({key:"unitCardDepartmentTemplateUrl",value:publicUrl,updated_by:user.id,updated_at:new Date().toISOString()})
+  });
+  if(!saved.ok){
+    await fetch(url+"/storage/v1/object/site-media/"+filename,{method:"DELETE",headers:{apikey:key,Authorization:"Bearer "+key}});
+    return send(res,502,{error:"تم رفع القالب لكن تعذّر حفظ رابط القالب في الإعدادات."});
+  }
+  return send(res,200,{ok:true,url:publicUrl});
 }
 
 async function handleSaveDepartmentCardDesign(url,key,user,body,res) {
@@ -1758,6 +1791,8 @@ export default async function handler(req, res) {
         const result=await listDepartmentAssignments(url,key,token,guildId,user);
         const designResponse=await supabase(url,key,"site_settings?key=eq.unitCardDepartmentDesign&select=value&limit=1");
         if(designResponse.ok)result.cardDesign=(await designResponse.json())[0]?.value||null;
+        const templateResponse=await supabase(url,key,"site_settings?key=eq.unitCardDepartmentTemplateUrl&select=value&limit=1");
+        if(templateResponse.ok)result.cardTemplateUrl=(await templateResponse.json())[0]?.value||"";
         return send(res,200,result);
       }catch(error){console.error("Department assignment list failed:",error?.message||"unknown");return send(res,error.status||502,{error:error.message||"تعذّر تحميل تعيينات القطاعات."});}
     }
@@ -1854,6 +1889,8 @@ export default async function handler(req, res) {
         return await handlePublishDepartmentCard(url,key,process.env.DISCORD_BOT_TOKEN,process.env.DISCORD_GUILD_ID,user,body,res);
       if(body.action==="save_department_card_design")
         return await handleSaveDepartmentCardDesign(url,key,user,body,res);
+      if(body.action==="save_department_card_template")
+        return await handleSaveDepartmentCardTemplate(url,key,user,body,res);
       if(body.action==="clear_unit_channel_messages")
         return await handleClearUnitCardChannel(url,key,process.env.DISCORD_BOT_TOKEN,user,res);
       if(body.action==="publish_all_unit_cards")
