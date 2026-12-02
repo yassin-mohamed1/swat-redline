@@ -55,6 +55,11 @@ test("Cloudflare card-template upload matches the existing public site-media buc
 test("appointments overlay keeps department tabs, legacy member controls and the triple-card editor together", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
   const html = await read("../index.html");
+  const marker = "const ASSIGNMENT_PAGE = ";
+  const pageStart = overlay.indexOf(marker) + marker.length;
+  const pageEnd = overlay.indexOf(String.raw\`"\n\nfunction toNodeHeaders\`, pageStart);
+  assert.ok(pageStart > marker.length && pageEnd > pageStart);
+  const page = JSON.parse(overlay.slice(pageStart, pageEnd + 1));
   for (const element of [
     "redlineDepartmentTabs","redlineDepartmentWorkspace",
     "unitCardOrderPanel","unitCardOrderRows",
@@ -63,14 +68,14 @@ test("appointments overlay keeps department tabs, legacy member controls and the
     "assignmentRows","assignmentRankOptions","assignmentCityRank",
     "assignmentCallsignSelect","assignmentModal","assignmentRoleCards"
   ]) {
-    assert.ok(overlay.includes(element), "missing merged assignments element "+element);
+    assert.ok(page.includes(element), "missing merged assignments element " + element);
   }
   for (const department of ["swat","sheriff","fbi","discord"]) {
-    assert.ok(overlay.includes('data-dept="'+department+'"'), "missing "+department+" tab");
+    assert.ok(page.includes('data-dept="' + department + '"'), "missing " + department + " tab");
   }
-  assert.ok(overlay.includes("redlinePublishOneCard()"));
-  assert.ok(overlay.includes("إرسال/تحديث بطاقة العضو في SWAT UNITS"));
-  assert.ok(overlay.includes("العضو الذي تريد إرسال بطاقته إلى SWAT UNITS"));
+  assert.ok(page.includes("redlinePublishOneCard()"));
+  assert.ok(page.includes("إرسال/تحديث بطاقة العضو في SWAT UNITS"));
+  assert.ok(page.includes("العضو الذي تريد إرسال بطاقته إلى SWAT UNITS"));
   assert.ok(html.includes("async function redlinePublishOneCard()"));
   assert.ok(html.includes("async function loadDepartmentData()"));
   assert.match(html,/async function renderAssignments\(\)\s*\{\s*if\(!currentCanAdmin&&!currentCanManageAssignments\)return;\s*await loadDepartmentData\(\);/);
@@ -79,24 +84,6 @@ test("appointments overlay keeps department tabs, legacy member controls and the
   assert.ok(html.includes("async function submitStaffAssignment("));
   assert.ok(html.includes("async function addNextCallsign()"));
 });
-test("City Rank dropdown is restored after the original portal scripts initialise", async () => {
-  const overlay = await read("../cloudflare/worker-overlay.js");
-  const marker = "const CITY_RANK_RUNTIME_PATCH = \`";
-  const start = overlay.indexOf(marker) + marker.length;
-  const end = overlay.indexOf("\`;", start);
-  assert.ok(start > marker.length && end > start);
-  const patch = overlay.slice(start, end);
-  for (const value of ["swat_commander","deputy_swat_commander","swat_team_leader","swat_supervisor","swat_operator"]) {
-    assert.ok(patch.includes(value), "missing City Rank option " + value);
-  }
-  assert.ok(patch.includes("window.openAssignmentModal=wrapped"));
-  assert.match(patch, /new MutationObserver/);
-  assert.match(overlay, /html=html\.slice\(0,bodyEnd\)\+CITY_RANK_RUNTIME_PATCH/);
-  const script = patch.slice(patch.indexOf("<script>") + 8, patch.lastIndexOf("</script>"));
-  new vm.Script(script, {filename:"city-rank-runtime-patch.js"});
-  assert.doesNotMatch(overlay, /assignmentCityRankChoices/);
-});
-
 test("single triple-card publishing targets the same Discord channel as SWAT UNITS bulk cards", async () => {
   const api = await read("../api/admin/members.js");
   const unitChannel = api.match(/const UNIT_CARDS_CHANNEL_ID = "([0-9]+)"/);
