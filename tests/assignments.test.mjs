@@ -318,7 +318,7 @@ test("live assignment overlay stays synchronized with the portal and opens the S
   for (; valueEnd < overlay.length; valueEnd++) {
     const character = overlay[valueEnd];
     if (escaped) { escaped = false; continue; }
-    if (character === "\\\\") { escaped = true; continue; }
+    if (character === "\\") { escaped = true; continue; }
     if (character === '"') break;
   }
   assert.equal(JSON.parse(overlay.slice(valueStart, valueEnd + 1)), currentPage, "Worker overlay must serve the current assignment page");
