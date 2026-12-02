@@ -7928,6 +7928,12 @@ async function loadDepartmentData(){
  try{
   const result=await api("GET");
   state.data=result;
+  const members=result.members||[];
+  const countDept=department=>members.filter(member=>getAssignment(member,department)).length;
+  if($("assignmentTotal"))$("assignmentTotal").textContent=String(members.length);
+  if($("assignmentAssigned"))$("assignmentAssigned").textContent=String(countDept("swat"));
+  if($("assignmentUnassigned"))$("assignmentUnassigned").textContent=String(countDept("sheriff"));
+  if($("assignmentInGuild"))$("assignmentInGuild").textContent=String(countDept("fbi"));
   state.design={...JSON.parse(JSON.stringify(DEFAULT_DESIGN)),...(result.cardDesign||{})};
   for(const key of Object.keys(DEFAULT_DESIGN))if(key!=="avatar")state.design[key]={...DEFAULT_DESIGN[key],...(result.cardDesign?.[key]||{})};
   state.design.avatar={...DEFAULT_DESIGN.avatar,...(result.cardDesign?.avatar||{})};
@@ -8123,7 +8129,7 @@ function cardFieldText(member,key){
  if(key.endsWith("_callsign"))return assignment.callsign||"لا شيء";
  return rankLabel(dept,assignment.city_rank_key)||"لا شيء";
 }
-async function redrawCard(){
+async async function redrawCard(){
  const canvas=$("redlineUnitCardCanvas");if(!canvas)return;
  const ctx=canvas.getContext("2d");const member=memberById($("redlineCardMember")?.value||state.selectedId);
  ctx.clearRect(0,0,1100,550);ctx.fillStyle="#090b0f";ctx.fillRect(0,0,1100,550);
@@ -8140,8 +8146,13 @@ async function redrawCard(){
  }
  if(state.templateImage)ctx.drawImage(state.templateImage,0,0,1100,550);
  else{
-  ctx.fillStyle="#161b23";ctx.strokeStyle="#d92735";ctx.lineWidth=4;ctx.strokeRect(8,8,1084,534);
-  ctx.fillStyle="#fff";ctx.font="bold 26px Arial";ctx.fillText("ارفع قالب البطاقة الثلاثية لمعاينة التصميم",40,70);
+  ctx.fillStyle="#10141b";ctx.fillRect(8,8,1084,534);
+  ctx.strokeStyle="#d92735";ctx.lineWidth=3;ctx.strokeRect(8,8,1084,534);
+  const boxes=[{x:30,y:155,w:250,h:235,title:"S.W.A.T"},{x:293,y:155,w:250,h:235,title:"SHERIFF"},{x:556,y:155,w:220,h:235,title:"FBI"}];
+  for(const box of boxes){ctx.strokeStyle="#9d202b";ctx.strokeRect(box.x,box.y,box.w,box.h);ctx.fillStyle="#f2f3f5";ctx.font="bold 19px Arial";ctx.textAlign="center";ctx.fillText(box.title,box.x+box.w/2,box.y+28);ctx.strokeRect(box.x+12,box.y+54,box.w-24,64);ctx.strokeRect(box.x+12,box.y+136,box.w-24,72);}
+  ctx.strokeStyle="#9d202b";ctx.strokeRect(25,414,755,75);ctx.strokeRect(795,155,248,235);
+  ctx.fillStyle="#fff";ctx.font="bold 22px Arial";ctx.textAlign="center";ctx.fillText("ارفع قالب REDLINE الثلاثي لعرض التصميم الحقيقي",550,95);
+  ctx.textAlign="left";
  }
  if(member){
   for(const key of Object.keys(FIELDS)){
