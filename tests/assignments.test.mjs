@@ -398,6 +398,11 @@ test("SWAT UNITS channel controls clear the specified channel and republish exis
   assert.match(publishHandler, /content:"<@"\+id\+">"/);
   assert.match(publishHandler, /unit_sort_order:index/);
   assert.match(publishHandler, /allowed_mentions:\{parse:\[\],users:\[id\]\}/);
+  assert.match(publishHandler, /assignmentSendCardDm\(token,id,images\[index\]\)/);
+  assert.match(publishHandler, /dm_sent_count:dmSent/);
+  assert.match(publishHandler, /dm_failed_count:dmFailed/);
+  assert.match(publishHandler, /dm_failures:dmFailures/);
+  assert.match(publishHandler, /dm_sent:Boolean\(dm\)/);
 
   assert.match(html, /id="clearUnitChannelButton"/);
   assert.match(html, /id="publishUnitCardsButton"/);
