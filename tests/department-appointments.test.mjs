@@ -197,3 +197,23 @@ test("production Worker overlay patches the embedded portal HTML for optional Sh
   assert.ok(overlay.includes("const sheriffSavingStatusNew="));
   assert.ok(overlay.includes("const sheriffSuccessStatusNew="));
 });
+
+ 
+test("FBI department supports manually added Discord roles, independent City Rank and Call Sign settings", async () => {
+  const api = await read("../api/admin/members.js");
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  assert.ok(api.includes('fbi: { label: "FBI", color: 0x3267C8, test: role => /\\bfbi\\b/i.test(String(role.name||"")) }'));
+  assert.ok(api.includes('fbi:{prefix:"FBI",next_number:1}'));
+  assert.ok(api.includes('department!=="sheriff"&&department!=="fbi"&&!requestedIds.length'));
+  assert.ok(api.includes('staff_department_city_ranks'));
+  assert.ok(api.includes('staff_department_callsigns'));
+  assert.ok(overlay.includes("const FBI_DEPARTMENT_RUNTIME_PATCH = String.raw"));
+  assert.ok(overlay.includes('id="redlineFbiDepartmentRuntime"'));
+  assert.ok(overlay.includes("دليل أفراد FBI"));
+  assert.ok(overlay.includes('action:"add_department_city_rank",department:"fbi"'));
+  assert.ok(overlay.includes('action:"set_department_call_prefix",department:"fbi"'));
+  assert.ok(overlay.includes('action:"add_department_callsign",department:"fbi"'));
+  assert.ok(overlay.includes('action:"delete_department_callsign",department:"fbi"'));
+  assert.ok(overlay.includes("رتب Discord تُضاف يدويًا."));
+  assert.ok(overlay.includes('dept!=="sheriff"&&dept!=="fbi"&&!rankRoleIds.length'));
+});
