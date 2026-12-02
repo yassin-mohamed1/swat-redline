@@ -59,8 +59,11 @@ test("Discord administrative roles remain separate from department role assignme
   assert.match(handler, /previousIds/);
   assert.match(handler, /roles:desired/);
   assert.match(handler, /roles:original/);
-  assert.doesNotMatch(handler, /staff_department_assignments/);
+  assert.match(handler, /staff_department_assignments/);
+  assert.match(handler, /retainedDepartmentRoleIds/);
+  assert.match(handler, /staff_admin_role_assignments/);
   assert.doesNotMatch(handler, /staff_department_callsigns/);
+  assert.doesNotMatch(handler, /staff_department_assignments[^\n]*method:/);
 });
 
 test("triple member cards require a sector appointment and use seven independently positioned fields", async () => {
