@@ -56,7 +56,7 @@ test("restored assignments page exposes the original member table, role picker a
   const overlay = await read("../cloudflare/worker-overlay.js");
   const marker = "const ASSIGNMENT_PAGE = ";
   const start = overlay.indexOf(marker) + marker.length;
-  const end = overlay.indexOf(";\n\nfunction toNodeHeaders", start);
+  const end = overlay.indexOf('";\n\nfunction toNodeHeaders', start);
   assert.ok(start > marker.length && end > start);
   const page = JSON.parse(overlay.slice(start, end));
   for (const id of [
