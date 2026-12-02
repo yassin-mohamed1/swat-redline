@@ -8862,7 +8862,7 @@ renderAssignments();
    const sourceLink=row.discord_message_url?'<a href="'+esc(row.discord_message_url)+'" target="_blank" rel="noopener noreferrer">فتح الطلب في Discord</a>':'<a href="'+roomUrl+'" target="_blank" rel="noopener noreferrer">فتح روم الاستقالات</a>';
    const cardLink=publishedMessageUrl(row);
    const cardAction=row.status==="approved"&&row.publish_status!=="published"
-    ?'<button class="btn primary" type="button" onclick="previewResignationCardPortal(\''+esc(row.id)+'\')">معاينة بطاقة الاستقالة</button>'
+    ?'<button class="btn primary" type="button" onclick="publishApprovedResignationCardPortal(\''+esc(row.id)+'\',this)">إرسال بطاقة الاستقالة إلى Discord</button>'
     :cardLink?'<a class="btn" href="'+esc(cardLink)+'" target="_blank" rel="noopener noreferrer">فتح البطاقة المنشورة</a>':'';
    const reviewActions=pending
     ?'<button class="btn primary" type="button" onclick="reviewPortalResignation(\''+esc(row.id)+'\',\'approved\')">اعتماد الاستقالة</button><button class="btn danger" type="button" onclick="reviewPortalResignation(\''+esc(row.id)+'\',\'rejected\')">رفض الاستقالة</button>'
@@ -8930,6 +8930,50 @@ renderAssignments();
    img.src=url;
   });
  }
+
+ const publishingResignationIds=new Set();
+ async function publishApprovedResignationCardPortal(id,button){
+  const row=adminRequests.find(item=>String(item.id)===String(id));
+  if(!isManager()){setStatus("resignationAdminStatus","لا تملك صلاحية إرسال بطاقة الاستقالة.","error");return;}
+  if(!row||row.status!=="approved"){setStatus("resignationAdminStatus","لا يمكن إرسال بطاقة قبل اعتماد طلب الاستقالة.","error");return;}
+  if(row.publish_status==="published"&&row.publication_message_id){setStatus("resignationAdminStatus","بطاقة الاستقالة منشورة بالفعل؛ لن يتم إرسال نسخة مكررة.","success");await loadResignationAdminRequests();return;}
+  if(publishingResignationIds.has(String(id)))return;
+  publishingResignationIds.add(String(id));
+  if(button){button.disabled=true;button.textContent="جارٍ الإرسال إلى Discord...";}
+  setStatus("resignationAdminStatus","جارٍ تجهيز البطاقة من التصميم المحفوظ وإرسالها مباشرة إلى Discord...");
+  try{
+   const settings=await requestJson("/api/admin/settings");
+   const values=settings.settings||{};
+   const templateUrl=String(values.resignationTemplateUrl||"");
+   if(!templateUrl)throw new Error("قالب الاستقالة غير محفوظ. افتح تعديل بطاقة الاستقالة واحفظ القالب أولًا.");
+   if(!row.avatar_url)throw new Error("لا توجد صورة شخصية محفوظة لهذا العضو؛ لم يتم إرسال بطاقة ناقصة.");
+   const loaded=await Promise.all([loadImage(templateUrl),loadImage(row.avatar_url)]);
+   const template=loaded[0],avatar=loaded[1];
+   const design=normalizeResignationDesign(values.resignationCardDesign||null);
+   const canvas=document.createElement("canvas");
+   drawResignationCardLayers(canvas,row,template,avatar,design);
+   let imageData="";
+   for(const quality of [.78,.68,.58,.48]){
+    imageData=canvas.toDataURL("image/jpeg",quality);
+    const encoded=imageData.split(",")[1]||"";
+    const estimatedBytes=Math.ceil(encoded.length*3/4);
+    if(imageData.length<=950000&&estimatedBytes<=680000)break;
+   }
+   const encoded=imageData.split(",")[1]||"";
+   if(!imageData.startsWith("data:image/jpeg;base64,")||imageData.length>950000||Math.ceil(encoded.length*3/4)>700000){
+    throw new Error("حجم البطاقة أكبر من الحد المسموح. قلّل أبعاد القالب أو تفاصيل الصورة من محرّر بطاقة الاستقالة.");
+   }
+   const result=await postAction("publish_resignation_card",{resignation_request_id:String(id),image_data:imageData});
+   const messageUrl=String(result.messageUrl||"");
+   setStatus("resignationAdminStatus",result.reused?"البطاقة منشورة بالفعل؛ تم منع التكرار.":"تم إرسال بطاقة الاستقالة مباشرة إلى Discord بنجاح."+(messageUrl?" رابط الرسالة: "+messageUrl:""),"success");
+   await loadResignationAdminRequests();
+  }catch(error){
+   setStatus("resignationAdminStatus",error.message||"تعذّر إرسال بطاقة الاستقالة إلى Discord.","error");
+   if(button){button.disabled=false;button.textContent="إعادة محاولة إرسال البطاقة";}
+  }finally{publishingResignationIds.delete(String(id));}
+ }
+ window.publishApprovedResignationCardPortal=publishApprovedResignationCardPortal;
+
  async function previewResignationCardPortal(id){
   const row=adminRequests.find(item=>String(item.id)===String(id));
   if(!row||row.status!=="approved"){setStatus("resignationAdminStatus","لا يمكن معاينة البطاقة قبل اعتماد الطلب.","error");return;}
