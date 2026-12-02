@@ -566,6 +566,303 @@ schedule();
 })();
 </script>`;
 
+const SHERIFF_DEPARTMENT_RUNTIME_PATCH = String.raw`<script id="redlineSheriffDepartmentRuntime">
+(function(){
+"use strict";
+var page=document.getElementById("page-assignments");
+if(!page||page.dataset.redlineSheriffStep4Ready==="1")return;
+page.dataset.redlineSheriffStep4Ready="1";
+var workspace=page.querySelector("#redlineDepartmentWorkspace");
+if(!workspace)return;
+var header=page.querySelector(".sectionhead");
+var title=header&&header.querySelector("h2"),subtitle=header&&header.querySelector(".sub");
+var originalTitle=title?title.textContent:"التعيينات والنداءات";
+var originalSubtitle=subtitle?subtitle.textContent:"";
+var currentDepartment="swat",queued=false;
+var style=document.createElement("style");
+style.id="redlineSheriffDepartmentStep4Styles";
+style.textContent=[
+"#page-assignments.redline-sheriff-step4 .redline-dept-layout{grid-template-columns:minmax(0,1fr)!important;gap:14px}",
+"#page-assignments.redline-sheriff-step4 .redline-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}",
+"#page-assignments.redline-sheriff-step4 .redline-control{min-height:44px;border:1px solid #4b4330;border-radius:9px;background:#111722;color:#f4f6fa;padding:10px 12px;max-width:100%;box-sizing:border-box}",
+"#page-assignments .sheriff4-settings-trigger{display:inline-flex;align-items:center;gap:9px;border:1px solid rgba(215,165,44,.65);background:linear-gradient(135deg,#292519,#111722);color:#fff;font-weight:850;min-height:40px}",
+"#page-assignments .sheriff4-settings-trigger span:first-child{color:#e4bd5d;font-size:18px}",
+"#page-assignments .sheriff4-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:0 0 14px}",
+"#page-assignments .sheriff4-stat{padding:15px 16px;border:1px solid #49402c;border-radius:12px;background:linear-gradient(145deg,#252217,#111722);display:grid;gap:8px}",
+"#page-assignments .sheriff4-stat span{color:#c4b58b;font-size:11px;font-weight:700}",
+"#page-assignments .sheriff4-stat strong{color:#fff5d9;font-size:25px;font-weight:950}",
+"#page-assignments #redlineDepartmentWorkspace .redline-table-wrap{overflow-x:auto}",
+"#page-assignments #redlineDepartmentWorkspace .redline-table{min-width:760px;width:100%;border-collapse:separate;border-spacing:0 6px}",
+"#page-assignments #redlineDepartmentWorkspace .redline-table thead th{background:#282316;color:#e0d2a7;font-size:11px;padding:12px 10px}",
+"#page-assignments #redlineDepartmentWorkspace .redline-table tbody tr{background:#171a1e}",
+"#page-assignments #redlineDepartmentWorkspace .redline-table tbody td{padding:11px 10px;border-top:1px solid #3d382a;border-bottom:1px solid #3d382a;color:#eee9db;font-size:12px;vertical-align:middle}",
+"#page-assignments .sheriff4-member-cell{display:flex;align-items:center;gap:10px;min-width:180px}",
+"#page-assignments .sheriff4-member-cell img{width:36px;height:36px;border-radius:50%;object-fit:cover;border:1px solid #76643c}",
+"#page-assignments .sheriff4-member-cell span{display:grid;gap:3px;min-width:0}",
+"#page-assignments .sheriff4-member-cell strong{color:#fff5dd;font-size:12px;overflow-wrap:anywhere}",
+"#page-assignments .sheriff4-member-cell small{color:#a89d81;font-size:10px;direction:ltr;text-align:right}",
+"#page-assignments .sheriff4-status{display:inline-flex;padding:5px 9px;border-radius:999px;font-size:10px;font-weight:850;white-space:nowrap}",
+"#page-assignments .sheriff4-status.assigned{color:#a7e5ba;background:rgba(47,147,88,.13);border:1px solid rgba(47,147,88,.35)}",
+"#page-assignments .sheriff4-status.unassigned{color:#e8cc83;background:rgba(196,151,45,.12);border:1px solid rgba(196,151,45,.35)}",
+"#page-assignments .sheriff4-status.inactive{color:#ff9a9a;background:rgba(201,55,55,.12);border:1px solid rgba(201,55,55,.35)}",
+"#page-assignments .sheriff4-badge{display:inline-block;padding:6px 9px;border-radius:7px;background:#211c10;border:1px solid #776334;color:#f0d17a;font-weight:850;direction:ltr}",
+"#page-assignments .sheriff4-member-action{border:1px solid #856b32;background:linear-gradient(135deg,#69521e,#382d14);color:#fff5dc;padding:8px 11px;border-radius:8px;font-size:11px;font-weight:850;cursor:pointer;white-space:nowrap}",
+".sheriff4-settings-backdrop{position:fixed;inset:0;z-index:13010;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(1,4,9,.84);backdrop-filter:blur(7px)}",
+".sheriff4-settings-backdrop[hidden]{display:none!important}",
+".sheriff4-settings-dialog{width:min(860px,100%);max-height:min(92vh,1000px);overflow:auto;border:1px solid #78643c;border-radius:16px;background:linear-gradient(145deg,#211f17,#0b111b);box-shadow:0 25px 90px #000b;color:#f4f6fa}",
+".sheriff4-settings-head{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:20px 22px;border-bottom:1px solid #514328;background:linear-gradient(100deg,#302919,#111925)}",
+".sheriff4-settings-head h2{margin:6px 0;color:#fff4d4;font-size:21px;font-weight:950}",
+".sheriff4-settings-head p{margin:0;color:#b6a77d;font-size:11px;line-height:1.7}",
+".sheriff4-settings-kicker{color:#e4bd5d;font-size:10px;font-weight:900;letter-spacing:1.5px}",
+".sheriff4-settings-close{width:38px;height:38px;border:1px solid #6b5933;border-radius:9px;background:#171b22;color:#fff;font-size:17px;cursor:pointer}",
+".sheriff4-settings-content{padding:18px;display:grid;gap:14px}",
+".sheriff4-settings-note{display:grid;gap:5px;padding:12px 14px;border:1px solid rgba(215,165,44,.35);border-radius:10px;background:rgba(141,109,31,.1)}",
+".sheriff4-settings-note strong{color:#f0d99a;font-size:13px}",
+".sheriff4-settings-note span{color:#b6a77d;font-size:11px;line-height:1.7}",
+".sheriff4-settings-content .sheriff4-catalog-panel{margin:0!important;width:100%;box-sizing:border-box}",
+".sheriff4-settings-content .sheriff4-prefix-field{padding:13px;border:1px solid #594a2c;border-radius:10px;background:#171a20}",
+".sheriff4-manual-badge{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:end;padding:13px;border:1px solid #594a2c;border-radius:10px;background:#15181e;margin:10px 0}",
+".sheriff4-manual-badge label{display:block;color:#e4d7b3;font-size:11px;font-weight:800;margin-bottom:7px}",
+".sheriff4-manual-badge input{width:100%;min-height:40px;box-sizing:border-box;border:1px solid #51462e;border-radius:8px;background:#0c121b;color:#fff;padding:9px 11px;font:inherit}",
+".sheriff4-manual-badge button{min-height:40px;padding:8px 14px;border:1px solid #94753b;border-radius:8px;background:#604b1d;color:#fff4d8;font-weight:850;cursor:pointer}",
+".sheriff4-badge-pill{display:inline-flex;align-items:center;gap:7px;margin:3px;padding:5px 7px;border:1px solid #65542e;border-radius:8px;background:#211d13;color:#f4dfaa}",
+".sheriff4-badge-pill button{border:0;border-radius:5px;background:rgba(173,60,60,.2);color:#ffb0a8;padding:2px 6px;cursor:pointer}",
+".sheriff4-badge-pill button:disabled{opacity:.4;cursor:not-allowed}",
+"body.sheriff4-settings-open{overflow:hidden}",
+"@media(max-width:900px){#page-assignments .sheriff4-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}",
+"@media(max-width:650px){#page-assignments.redline-sheriff-step4 .redline-form-grid{grid-template-columns:1fr}#page-assignments .sheriff4-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sheriff4-settings-backdrop{padding:8px}.sheriff4-settings-dialog{max-height:96vh}.sheriff4-settings-head{padding:14px}.sheriff4-settings-content{padding:12px}.sheriff4-manual-badge{grid-template-columns:1fr}}"
+].join("\n");
+document.head.appendChild(style);
+
+var modal=document.createElement("div");
+modal.id="sheriffDepartmentSettingsModal";
+modal.className="sheriff4-settings-backdrop";
+modal.hidden=true;
+modal.setAttribute("aria-hidden","true");
+modal.innerHTML='<section class="sheriff4-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="sheriff4SettingsTitle"><header class="sheriff4-settings-head"><div><span class="sheriff4-settings-kicker">SHERIFF • DEPARTMENT SETTINGS</span><h2 id="sheriff4SettingsTitle">إعدادات قطاع SHERIFF</h2><p>إعدادات الشريف وكتالوج Badge / Call Sign وCity Rank فقط. لا تؤثر على S.W.A.T أو FBI.</p></div><button type="button" class="sheriff4-settings-close" aria-label="إغلاق الإعدادات">✕</button></header><div class="sheriff4-settings-content" id="sheriff4SettingsDynamic"></div></section>';
+document.body.appendChild(modal);
+var modalContent=modal.querySelector("#sheriff4SettingsDynamic");
+var settingsButton=document.createElement("button");
+settingsButton.type="button";
+settingsButton.id="sheriffDepartmentSettingsButton";
+settingsButton.className="btn sheriff4-settings-trigger";
+settingsButton.innerHTML='<span aria-hidden="true">⚙</span><span>إعدادات SHERIFF</span>';
+settingsButton.hidden=true;
+var actionBox=header?header.lastElementChild:null;
+if(actionBox)actionBox.insertBefore(settingsButton,actionBox.firstChild);
+
+function readState(){return window.redlineDepartmentState||null;}
+function isSheriff(){var data=readState();return String(data&&data.department||currentDepartment||"")==="sheriff";}
+function esc(value){return String(value===null||value===undefined?"":value).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function closeSettings(){modal.hidden=true;modal.setAttribute("aria-hidden","true");document.body.classList.remove("sheriff4-settings-open");}
+function openSettings(){if(!isSheriff())return;refreshSettingsPanel();modal.hidden=false;modal.setAttribute("aria-hidden","false");document.body.classList.add("sheriff4-settings-open");}
+settingsButton.addEventListener("click",openSettings);
+modal.querySelector(".sheriff4-settings-close").addEventListener("click",closeSettings);
+modal.addEventListener("click",function(e){if(e.target===modal)closeSettings();});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!modal.hidden)closeSettings();});
+
+function renderBadgePills(){
+ var data=readState(),callsigns=data&&data.data&&Array.isArray(data.data.callsignsByDepartment?.sheriff)?data.data.callsignsByDepartment.sheriff:[];
+ var pills=modalContent.querySelector(".redline-pills");
+ if(!pills)return;
+ pills.innerHTML=callsigns.map(function(item){
+  var used=Boolean(item.used_by);
+  return '<span class="sheriff4-badge-pill"><b>'+esc(item.callsign)+'</b><small>'+(used?"محجوز":"متاح")+'</small><button type="button" data-sheriff-delete-badge="'+esc(item.callsign)+'" '+(used?"disabled title=\"الكود مستخدم في تعيين حالي\"":"")+' aria-label="حذف '+esc(item.callsign)+'">×</button></span>';
+ }).join("")||'<span class="redline-muted">كتالوج Badge / Call Sign فارغ. أضف أول كود يدويًا.</span>';
+}
+function syncPrefixControls(){
+ var panel=modalContent.querySelector(".sheriff4-catalog-panel");
+ var prefix=String(modalContent.querySelector("#redlineDeptPrefix")?.value||"").trim();
+ if(!panel)return;
+ var buttons=panel.querySelectorAll("button[onclick]");
+ buttons.forEach(function(button){
+  var action=button.getAttribute("onclick")||"";
+  if(action.includes("redlineSavePrefix")||action.includes("redlineAddCallsign")){
+   button.disabled=!prefix;
+   button.title=prefix?"":"استخدم إضافة Badge / Call Sign يدويًا أو اكتب بادئة أولًا.";
+  }
+ });
+}
+function addManualBadgeControl(){
+ var panel=modalContent.querySelector(".sheriff4-catalog-panel");
+ var body=panel&&panel.querySelector(".panelbody");
+ if(!body)return;
+ if(!body.querySelector(".sheriff4-manual-badge")){
+  var control=document.createElement("div");
+  control.className="sheriff4-manual-badge";
+  control.innerHTML='<div><label for="sheriff4ManualBadgeInput">Badge / Call Sign جديد</label><input id="sheriff4ManualBadgeInput" maxlength="40" autocomplete="off" placeholder="اكتب الاسم أو الرمز اللي تختاره"></div><button type="button" data-sheriff-add-badge>＋ إضافة للكتالوج</button>';
+  var pills=body.querySelector(".redline-pills");
+  if(pills)pills.insertAdjacentElement("beforebegin",control);else body.insertBefore(control,body.firstChild);
+  var note=document.createElement("div");
+  note.id="sheriff4BadgeStatus";
+  note.className="redline-muted";
+  note.setAttribute("aria-live","polite");
+  control.insertAdjacentElement("afterend",note);
+ }
+ renderBadgePills();
+ syncPrefixControls();
+}
+async function postAction(payload){
+ var response=await fetch("/api/admin/members",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+ var result=await response.json().catch(function(){return {};});
+ if(!response.ok||result.ok===false)throw new Error(result.error||"تعذّر تنفيذ العملية.");
+ return result;
+}
+modalContent.addEventListener("click",async function(event){
+ var add=event.target&&event.target.closest?event.target.closest("[data-sheriff-add-badge]"):null;
+ var remove=event.target&&event.target.closest?event.target.closest("[data-sheriff-delete-badge]"):null;
+ var input=modalContent.querySelector("#sheriff4ManualBadgeInput");
+ var status=modalContent.querySelector("#sheriff4BadgeStatus");
+ if(add){
+  var callsign=String(input&&input.value||"").trim();
+  if(!callsign){if(status)status.textContent="اكتب Badge / Call Sign الأول.";return;}
+  add.disabled=true;if(status)status.textContent="جارٍ إضافة الكود إلى كتالوج الشريف...";
+  try{
+   await postAction({action:"add_department_custom_callsign",department:"sheriff",callsign:callsign});
+   if(input)input.value="";
+   if(typeof window.loadDepartmentData==="function")await window.loadDepartmentData();
+   refreshSettingsPanel();
+   var s=modalContent.querySelector("#sheriff4BadgeStatus");if(s)s.textContent="تمت إضافة "+callsign+" إلى كتالوج الشريف.";
+  }catch(error){if(status)status.textContent=error.message||"تعذّرت إضافة الكود.";}
+  finally{add.disabled=false;}
+  return;
+ }
+ if(remove){
+  var code=remove.getAttribute("data-sheriff-delete-badge");
+  if(!code)return;
+  remove.disabled=true;if(status)status.textContent="جارٍ حذف الكود من الكتالوج...";
+  try{
+   await postAction({action:"delete_department_callsign",department:"sheriff",callsign:code});
+   if(typeof window.loadDepartmentData==="function")await window.loadDepartmentData();
+   refreshSettingsPanel();
+   var s2=modalContent.querySelector("#sheriff4BadgeStatus");if(s2)s2.textContent="تم حذف "+code+" من الكتالوج.";
+  }catch(error){if(status)status.textContent=error.message||"تعذّر حذف الكود.";}
+  finally{remove.disabled=false;}
+ }
+});
+function refreshSettingsPanel(){
+ if(!isSheriff()||!modalContent)return;
+ var layout=workspace.querySelector(".redline-dept-layout");
+ if(!layout)return;
+ var panels=Array.prototype.filter.call(layout.children,function(node){return node.classList&&node.classList.contains("panel");});
+ var assignmentPanel=panels[0]||null,catalogPanel=panels[1]||null;
+ var prefixField=assignmentPanel&&assignmentPanel.querySelector("#redlineDeptPrefix");
+ prefixField=prefixField&&prefixField.closest(".redline-field");
+ modalContent.innerHTML="";
+ var note=document.createElement("div");
+ note.className="sheriff4-settings-note";
+ note.innerHTML='<strong>إعدادات الشريف مستقلة</strong><span>أضف Badge / Call Sign بأي اسم تختاره، وأضف أو احذف City Rank بنفسك. كتالوج الأكواد يبدأ فارغًا ولا نفرض عليك بادئة.</span>';
+ modalContent.appendChild(note);
+ if(prefixField){prefixField.classList.add("sheriff4-prefix-field");modalContent.appendChild(prefixField);}
+ if(catalogPanel){catalogPanel.classList.add("sheriff4-catalog-panel");modalContent.appendChild(catalogPanel);addManualBadgeControl();}
+}
+function renderStats(){
+ var state=readState(),data=state&&state.data;
+ var members=data&&Array.isArray(data.members)?data.members:[];
+ var roles=data&&data.rolesByDepartment&&Array.isArray(data.rolesByDepartment.sheriff)?data.rolesByDepartment.sheriff:[];
+ var assigned=members.filter(function(m){return m.departments&&m.departments.sheriff&&m.departments.sheriff.status==="assigned";}).length;
+ var stats=workspace.querySelector(".sheriff4-stats");
+ if(!stats){
+  stats=document.createElement("div");stats.className="sheriff4-stats";
+  stats.innerHTML='<div class="sheriff4-stat"><span>إجمالي أفراد الدليل</span><strong data-sheriff-stat="total">0</strong></div><div class="sheriff4-stat"><span>تعيينات SHERIFF</span><strong data-sheriff-stat="assigned">0</strong></div><div class="sheriff4-stat"><span>بدون تعيين SHERIFF</span><strong data-sheriff-stat="unassigned">0</strong></div><div class="sheriff4-stat"><span>رولات SHERIFF المكتشفة</span><strong data-sheriff-stat="roles">0</strong></div>';
+  var layout=workspace.querySelector(".redline-dept-layout");if(layout)layout.insertAdjacentElement("afterend",stats);
+ }
+ var put=function(k,v){var node=stats.querySelector('[data-sheriff-stat="'+k+'"]');if(node)node.textContent=String(v);};
+ put("total",members.length);put("assigned",assigned);put("unassigned",Math.max(0,members.length-assigned));put("roles",roles.length);
+}
+function renderMembers(){
+ if(!isSheriff())return;
+ var data=readState()?.data;
+ if(!data||!Array.isArray(data.members))return;
+ var tbody=workspace.querySelector("#redlineDeptRows");if(!tbody)return;
+ var panel=tbody.closest(".panel");if(!panel)return;
+ var h=panel.querySelector(".panelhead h3"),sub=panel.querySelector(".panelhead .sub"),count=panel.querySelector(".panelhead .tag");
+ if(h)h.textContent="جميع أفراد دليل الأفراد";
+ if(sub)sub.textContent="كل الأعضاء ظاهرون هنا. ابدأ تعيين SHERIFF أو عدّل تعيينًا قائمًا بدون التأثير على القطاعات الأخرى.";
+ if(count)count.textContent=data.members.length+" فرد";
+ var search=panel.querySelector("#redlineDeptSearch");
+ if(search){search.placeholder="ابحث بالاسم أو Discord ID أو Badge / Call Sign...";search.removeAttribute("oninput");search.oninput=renderMembers;}
+ var table=tbody.closest("table"),thead=table&&table.querySelector("thead");
+ if(thead)thead.innerHTML="<tr><th>العضو</th><th>حالة التعيين</th><th>City Rank</th><th>Badge / Call Sign</th><th>Discord Roles</th><th>الإجراء</th></tr>";
+ var query=String(search&&search.value||"").trim().toLowerCase();
+ var ranks=data.cityRanksByDepartment&&Array.isArray(data.cityRanksByDepartment.sheriff)?data.cityRanksByDepartment.sheriff:[];
+ var list=data.members.filter(function(m){
+  var a=m.departments&&m.departments.sheriff;
+  var city=a&&a.city_rank_key?((ranks.find(function(r){return r.key===a.city_rank_key;})||{}).label||""):"";
+  var names=a&&Array.isArray(a.rank_role_names)?a.rank_role_names.join(" "):"";
+  var badge=a&&a.status==="assigned"?a.callsign||"":"";
+  return !query||[m.display_name,m.username,m.discord_user_id,city,names,badge].join(" ").toLowerCase().includes(query);
+ });
+ tbody.innerHTML=list.map(function(m){
+  var a=m.departments&&m.departments.sheriff&&m.departments.sheriff.status==="assigned"?m.departments.sheriff:null;
+  var city=a&&a.city_rank_key?((ranks.find(function(r){return r.key===a.city_rank_key;})||{}).label||"لا شيء"):"لا شيء";
+  var badge=a&&a.callsign?a.callsign:"لا شيء";
+  var roleNames=a&&Array.isArray(a.rank_role_names)&&a.rank_role_names.length?a.rank_role_names.join("، "):"لا يوجد تعيين";
+  var banned=m.is_banned===true,inactive=m.is_active===false;
+  var status=banned?"محظور":inactive?"موقوف":a?"مُعيّن":"غير معيّن";
+  var statusClass=banned||inactive?"inactive":a?"assigned":"unassigned";
+  var name=m.display_name||m.username||m.discord_user_id;
+  var avatar=m.avatar_url?'<img src="'+esc(m.avatar_url)+'" alt="" loading="lazy">':"";
+  var action=banned||inactive?'<button class="sheriff4-member-action" disabled>الحساب '+(banned?"محظور":"موقوف")+'</button>':'<button class="sheriff4-member-action" data-sheriff-edit="'+esc(m.discord_user_id)+'">'+(a?"تعديل التعيين":"بدء التعيين")+'</button>';
+  return '<tr class="'+statusClass+'"><td><div class="sheriff4-member-cell">'+avatar+'<span><strong>'+esc(name)+'</strong><small>'+esc(m.username?"@"+m.username:m.discord_user_id)+'</small></span></div></td><td><span class="sheriff4-status '+statusClass+'">'+status+'</span></td><td>'+esc(city)+'</td><td><span class="sheriff4-badge">'+esc(badge)+'</span></td><td>'+esc(roleNames)+'</td><td>'+action+'</td></tr>';
+ }).join("")||'<tr><td colspan="6" class="redline-muted">لا توجد نتائج مطابقة للبحث.</td></tr>';
+ if(!tbody.dataset.sheriff4Bound){
+  tbody.addEventListener("click",function(e){
+   var button=e.target&&e.target.closest?e.target.closest("[data-sheriff-edit]"):null;
+   if(!button||button.disabled)return;
+   if(typeof window.redlineEditMember==="function"){window.redlineEditMember(button.getAttribute("data-sheriff-edit"));window.setTimeout(function(){var form=workspace.querySelector(".redline-dept-layout");if(form)form.scrollIntoView({behavior:"smooth",block:"start"});},100);}
+  });
+  tbody.dataset.sheriff4Bound="1";
+ }
+ renderStats();
+}
+function applyMode(){
+ var state=readState(),dept=String(state&&state.department||currentDepartment||"swat"),sheriff=dept==="sheriff";
+ page.classList.toggle("redline-sheriff-step4",sheriff);
+ settingsButton.hidden=!sheriff;
+ if(!sheriff){
+  closeSettings();
+  if(dept!=="swat"){
+   var tabs=page.querySelector("#redlineDepartmentTabs");if(tabs)tabs.hidden=false;
+   var summary=page.querySelector(".assignment-summary");if(summary)summary.hidden=false;
+   var roleGrid=page.querySelector("#assignmentRoleCards"),rolePanel=roleGrid&&roleGrid.closest(".panel");if(rolePanel)rolePanel.hidden=false;
+   var order=page.querySelector("#unitCardOrderPanel");if(order)order.hidden=true;
+   var cards=page.querySelector("#openRedlineCardManagerButton");if(cards)cards.hidden=true;
+   if(title)title.textContent=originalTitle;if(subtitle)subtitle.textContent=originalSubtitle;
+  }
+  return;
+ }
+ var tabs=page.querySelector("#redlineDepartmentTabs");if(tabs)tabs.hidden=true;
+ var summary=page.querySelector(".assignment-summary");if(summary)summary.hidden=true;
+ var roleGrid=page.querySelector("#assignmentRoleCards"),rolePanel=roleGrid&&roleGrid.closest(".panel");if(rolePanel)rolePanel.hidden=true;
+ var order=page.querySelector("#unitCardOrderPanel");if(order)order.hidden=true;
+ var cards=page.querySelector("#openRedlineCardManagerButton");if(cards)cards.hidden=true;
+ if(title)title.textContent="تعيينات SHERIFF";
+ if(subtitle)subtitle.textContent="إدارة أفراد الشريف ورتب Discord وBadge / Call Sign وCity Rank. إعدادات الشريف مستقلة عن القطاعات الأخرى.";
+ refreshSettingsPanel();renderMembers();
+}
+function schedule(){if(queued)return;queued=true;window.requestAnimationFrame(function(){queued=false;applyMode();});}
+var choose=window.redlineChooseDepartment;
+if(typeof choose==="function"&&!choose.__sheriff4Wrapped){
+ var wrapped=function(dept){currentDepartment=String(dept||"");var result=choose.apply(this,arguments);schedule();return result;};
+ wrapped.__sheriff4Wrapped=true;window.redlineChooseDepartment=wrapped;
+}
+var load=window.loadDepartmentData;
+if(typeof load==="function"&&!load.__sheriff4Wrapped){
+ var wrappedLoad=async function(){try{return await load.apply(this,arguments);}finally{schedule();}};
+ wrappedLoad.__sheriff4Wrapped=true;window.loadDepartmentData=wrappedLoad;
+}
+var filter=window.redlineFilterDepartmentRows;
+if(typeof filter==="function"&&!filter.__sheriff4Wrapped){
+ var wrappedFilter=function(){if(isSheriff())return renderMembers();return filter.apply(this,arguments);};
+ wrappedFilter.__sheriff4Wrapped=true;window.redlineFilterDepartmentRows=wrappedFilter;
+}
+var observer=new MutationObserver(schedule);
+observer.observe(workspace,{childList:true});
+schedule();
+})();
+</script>`;
+
 async function fetchUpdatedIndex(request,env,ctx) {
   const response=await legacy.fetch(request,env,ctx);
   const contentType=response.headers.get("content-type")||"";
@@ -639,7 +936,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   html=html.slice(0,start)+ASSIGNMENT_PAGE+html.slice(end);
   const bodyEnd=html.toLowerCase().lastIndexOf("</body>");
   if(bodyEnd<0)return new Response(html,{status:response.status,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
-  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
+  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
   // Keep the original portal assignment controller from the ASSETS page. Do not override its handlers.
   const headers=new Headers(response.headers);
   headers.delete("content-length");
