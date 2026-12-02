@@ -2620,15 +2620,30 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
   document.addEventListener("keydown",function(event){if(event.key==="Escape"&&!modal.hidden)closeEditor();});
   return modal;
  }
+ var unitCardOrderPanelRef=null;
  function ensureLauncher(){
   var page=$("redlineDiscordRolesEmbedded");
   var root=page&&page.querySelector(".droles-root");
-  if(!root||root.querySelector("#drolesTripleCardLaunchPanel"))return;
-  var panel=document.createElement("section");
-  panel.id="drolesTripleCardLaunchPanel";
-  panel.className="rtc-launch";
-  panel.innerHTML='<div><h3>إدارة بطاقة REDLINE الثلاثية</h3><p>محرر مستقل داخل إدارة رتب وصلاحيات Discord لمعاينة أي عضو وضبط القالب والحقول ثم نشر بطاقته أو تحديث رسالته الحالية.</p></div><button type="button" id="drolesTripleCardLaunch">فتح محرر البطاقة الثلاثية</button>';
-  root.appendChild(panel);
+  if(!root)return;
+  var launcher=root.querySelector("#drolesTripleCardLaunchPanel");
+  if(!launcher){
+   launcher=document.createElement("section");
+   launcher.id="drolesTripleCardLaunchPanel";
+   launcher.className="rtc-launch";
+   launcher.innerHTML='<div><h3>إدارة بطاقة REDLINE الثلاثية</h3><p>محرر مستقل داخل إدارة رتب وصلاحيات Discord لمعاينة أي عضو وضبط القالب والحقول ثم نشر بطاقته أو تحديث رسالته الحالية.</p></div><button type="button" id="drolesTripleCardLaunch">فتح محرر البطاقة الثلاثية</button>';
+   root.appendChild(launcher);
+  }
+  if(!unitCardOrderPanelRef)unitCardOrderPanelRef=$("unitCardOrderPanel");
+  if(unitCardOrderPanelRef){
+   unitCardOrderPanelRef.hidden=false;
+   unitCardOrderPanelRef.style.removeProperty("display");
+   unitCardOrderPanelRef.dataset.redlineMovedToDiscordRoles="1";
+   var heading=unitCardOrderPanelRef.querySelector(".panelhead h3");
+   var description=unitCardOrderPanelRef.querySelector(".panelhead .sub");
+   if(heading)heading.textContent="إدارة وترتيب بطاقات SWAT UNITS";
+   if(description)description.textContent="رتّب البطاقات يدويًا أو حسب Alpha، احفظ الترتيب، ثم امسح رسائل الروم أو أعد نشر البطاقات كلها بنفس الترتيب المحفوظ.";
+   if(unitCardOrderPanelRef.parentElement!==root||launcher.nextElementSibling!==unitCardOrderPanelRef)root.appendChild(unitCardOrderPanelRef);
+  }
  }
  function closeEditor(){
   var modal=$("redlineTripleCardEditorModal");
