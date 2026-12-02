@@ -235,6 +235,7 @@ var css=document.createElement("style");
 css.id="redlineAssignmentsHubStyles";
 css.textContent=[
 "#page-assignments #redlineAssignmentsHub[hidden],#page-assignments #redlineAssignmentsLegacyView[hidden]{display:none!important}",
+"#page-assignments #redlineAssignmentsLegacyView>[hidden],#page-assignments #redlineDiscordRolesEmbedded[hidden]{display:none!important}",
 "#page-assignments #redlineAssignmentsHub{width:100%;max-width:100%;padding:0 0 28px;box-sizing:border-box;color:#f3f5fa}",
 "#page-assignments .rah-shell{display:grid;gap:22px}",
 "#page-assignments .rah-hero{position:relative;isolation:isolate;min-height:220px;overflow:hidden;border:1px solid rgba(205,39,53,.58);border-radius:18px;background-image:linear-gradient(90deg,rgba(5,8,14,.97) 0%,rgba(5,8,14,.62) 40%,rgba(5,8,14,.30) 70%,rgba(5,8,14,.76) 100%),var(--rah-hero-image);background-size:cover;background-position:center 43%;box-shadow:0 16px 38px rgba(0,0,0,.32),inset 0 0 35px rgba(0,0,0,.38)}",
@@ -323,18 +324,30 @@ backbar.className="rah-backbar";
 backbar.innerHTML='<button type="button" class="rah-back-button"><span class="rah-back-arrow">←</span><span>العودة لاختيار القسم</span></button>';
 backbar.querySelector("button").addEventListener("click",showHub);
 legacy.insertBefore(backbar,legacy.firstChild);
+var originalLegacyNodes=Array.from(legacy.children).filter(function(node){return node!==backbar;});
+var originalLegacyHidden=new Map(originalLegacyNodes.map(function(node){return [node,Boolean(node.hidden)];}));
+function restoreLegacyNodes(){
+ originalLegacyNodes.forEach(function(node){node.hidden=originalLegacyHidden.get(node)===true;});
+}
+function hideLegacyNodes(){
+ originalLegacyNodes.forEach(function(node){node.hidden=true;});
+}
+function hideDiscordPanel(){
+ var panel=document.getElementById("redlineDiscordRolesEmbedded");
+ if(panel){panel.hidden=true;panel.style.display="none";}
+}
 page.appendChild(hub);
 page.appendChild(legacy);
 function showHub(){
  legacy.hidden=true;
  hub.hidden=false;
- var shell=hub.querySelector(".rah-shell");
- if(shell)shell.hidden=false;
- var discordPanel=document.getElementById("redlineDiscordRolesEmbedded");
- if(discordPanel)discordPanel.hidden=true;
+ restoreLegacyNodes();
+ hideDiscordPanel();
  window.scrollTo(0,0);
 }
 function openSector(sector){
+ hideDiscordPanel();
+ restoreLegacyNodes();
  hub.hidden=true;
  legacy.hidden=false;
  window.scrollTo(0,0);
@@ -345,20 +358,22 @@ function openSector(sector){
    if(workspace)workspace.textContent="محمّل القسم غير جاهز. حدّث الصفحة وحاول مرة أخرى.";
  }
 }
+function openDiscordRoles(){
+ var panel=document.getElementById("redlineDiscordRolesEmbedded");
+ if(!panel&&typeof window.ensureDiscordRolesPage==="function")panel=window.ensureDiscordRolesPage();
+ if(!panel){window.alert("تعذّر فتح إدارة رتب Discord. حدّث الصفحة وحاول مرة أخرى.");return;}
+ hub.hidden=true;
+ legacy.hidden=false;
+ hideLegacyNodes();
+ panel.hidden=false;
+ panel.style.display="block";
+ if(typeof window.renderDedicatedDiscordRolesPage==="function")window.renderDedicatedDiscordRolesPage();
+ window.scrollTo(0,0);
+}
 hub.querySelectorAll("[data-rah-sector]").forEach(function(button){
  button.addEventListener("click",function(){
   var sector=String(button.getAttribute("data-rah-sector")||"");
-  if(sector==="discord"){
-   legacy.hidden=true;
-   hub.hidden=false;
-   var shell=hub.querySelector(".rah-shell");
-   if(shell)shell.hidden=true;
-   if(typeof window.renderDedicatedDiscordRolesPage==="function")window.renderDedicatedDiscordRolesPage();
-   var panel=document.getElementById("redlineDiscordRolesEmbedded");
-   if(panel)panel.hidden=false;
-   window.scrollTo(0,0);
-   return;
-  }
+  if(sector==="discord"){openDiscordRoles();return;}
   openSector(sector);
  });
 });
@@ -2227,13 +2242,17 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
  const adminPageState={selectedId:"",memberQuery:"",roleQuery:"",status:"",statusType:"",busy:false};let dedicatedPage=null;
  function ensureDiscordRolesPage(){
   const hub=document.getElementById("redlineAssignmentsHub");
+  const legacyView=document.getElementById("redlineAssignmentsLegacyView");
   if(!dedicatedPage)dedicatedPage=document.getElementById("redlineDiscordRolesEmbedded");
-  if(!dedicatedPage&&hub){
+  if(!dedicatedPage&&(legacyView||hub)){
    dedicatedPage=document.createElement("section");
    dedicatedPage.id="redlineDiscordRolesEmbedded";
    dedicatedPage.hidden=true;
-   dedicatedPage.innerHTML='<div class="rah-backbar"><button type="button" class="rah-back-button" data-droles-action="back"><span class="rah-back-arrow">←</span><span>العودة إلى التعيينات والنداءات</span></button></div><div class="sectionhead"><div><h2>إدارة رتب وصلاحيات Discord</h2><div class="sub">إدارة الرتب الإدارية العامة للأعضاء، بمعزل عن رتب S.W.A.T وSHERIFF وFBI.</div></div><button class="btn" type="button" data-droles-action="refresh">↻ تحديث البيانات</button></div><div class="droles-root"><div class="droles-empty">جارٍ تجهيز إدارة رتب Discord...</div></div>';
-   hub.appendChild(dedicatedPage);
+   dedicatedPage.style.display="none";
+   dedicatedPage.innerHTML='<div class="sectionhead"><div><h2>إدارة رتب وصلاحيات Discord</h2><div class="sub">إدارة الرتب الإدارية العامة للأعضاء، بمعزل عن رتب S.W.A.T وSHERIFF وFBI.</div></div><button class="btn" type="button" data-droles-action="refresh">↻ تحديث البيانات</button></div><div class="droles-root"><div class="droles-empty">جارٍ تجهيز إدارة رتب Discord...</div></div>';
+   (legacyView||hub).appendChild(dedicatedPage);
+  }else if(dedicatedPage&&legacyView&&dedicatedPage.parentElement!==legacyView){
+   legacyView.appendChild(dedicatedPage);
   }
   return dedicatedPage;
  }
@@ -2295,13 +2314,6 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
     const actionButton=event.target&&event.target.closest?event.target.closest("[data-droles-action]"):null;
     if(actionButton&&page.contains(actionButton)){
      const action=actionButton.getAttribute("data-droles-action");
-     if(action==="back"){
-      page.hidden=true;
-      const shell=document.querySelector("#redlineAssignmentsHub .rah-shell");
-      if(shell)shell.hidden=false;
-      window.scrollTo(0,0);
-      return;
-     }
      if(action==="refresh"){if(typeof window.loadDepartmentData==="function"){actionButton.disabled=true;setDiscordRoleStatus("جارٍ تحديث الأعضاء والرتب الإدارية...");await window.loadDepartmentData();adminPageState.status="تم تحديث البيانات.";adminPageState.statusType="success";window.renderDedicatedDiscordRolesPage();}return;}
      await saveDiscordAdminRoles(action==="remove");
     }
