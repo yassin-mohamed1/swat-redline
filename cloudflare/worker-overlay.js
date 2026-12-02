@@ -3008,6 +3008,57 @@ document.addEventListener("click",function(event){
 })();
 </script>`;
 
+const REDLINE_UNIT_CARD_WORKFLOW_RUNTIME_PATCH = String.raw`<script id="redlineUnitCardWorkflowRuntime">
+(function(){
+ "use strict";
+ if(window.__redlineUnitCardWorkflowInstalled)return;
+ window.__redlineUnitCardWorkflowInstalled=true;
+ window.memberHasDepartmentAppointment=function(member){
+  return Boolean(member&&member.is_active!==false&&!member.is_banned&&["swat","sheriff","fbi"].some(function(department){return member.departments?.[department]?.status==="assigned";}));
+ };
+ window.publishUnitCardsInOrder=async function(){
+  if(!currentCanAdmin||unitCardOrderBusy)return;
+  if(unitCardOrderDirty){toast("احفظ الترتيب أولًا قبل نشر البطاقات.");return;}
+  var ids=[...unitCardOrderIds],count=ids.length;
+  if(!count){toast("لا توجد بطاقات جاهزة للنشر.");return;}
+  if(typeof window.renderRedlineTripleCardImages!=="function"){toast("محرّك إنشاء البطاقة الثلاثية غير جاهز. حدّث الصفحة وحاول مرة أخرى.");return;}
+  if(!window.confirm("سيتم إنشاء ونشر "+count+" صورة بطاقة ثلاثية، صورة واحدة لكل عضو لديه تعيين فعال، داخل روم SWAT UNITS وبالترتيب المحفوظ. يجب أن تكون الروم فارغة. متابعة؟"))return;
+  var button=document.getElementById("publishUnitCardsButton");
+  var clear=document.getElementById("clearUnitChannelButton");
+  var status=document.getElementById("unitCardOrderStatus");
+  unitCardOrderBusy=true;
+  renderUnitCardOrder();
+  if(button)button.textContent="جارٍ تجهيز الصور...";
+  if(clear)clear.disabled=true;
+  if(status)status.textContent="جارٍ تجهيز صورة بطاقة واحدة لكل عضو ثم إرسالها بالترتيب المحفوظ. لا تغلق الصفحة أثناء التنفيذ.";
+  try{
+   var cards=await window.renderRedlineTripleCardImages(ids);
+   if(!Array.isArray(cards)||cards.length!==ids.length)throw new Error("لم يتم تجهيز صورة مستقلة لكل عضو. لم يبدأ النشر.");
+   if(button)button.textContent="جارٍ النشر...";
+   if(status)status.textContent="تم تجهيز "+cards.length+" صورة. جارٍ إرسال البطاقات الموحّدة إلى Discord...";
+   var response=await fetch("/api/admin/members",{
+    method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"publish_all_unit_cards",discord_user_ids:ids,cards:cards})
+   });
+   var data=await response.json().catch(function(){return {};});
+   if(!response.ok||!data.ok||!data.complete){
+    var countText=Number.isFinite(Number(data.published_count))?" تم نشر "+Number(data.published_count)+" من "+Number(data.total_count||count)+" بطاقة.":"";
+    throw new Error((data.error||"تعذّر نشر كل البطاقات.")+countText);
+   }
+   toast("تم نشر "+Number(data.published_count||0)+" بطاقة ثلاثية موحّدة بالترتيب المحفوظ.");
+   await renderAssignments();
+  }catch(error){
+   toast(error?.message||"تعذّر نشر البطاقات.");
+   if(status)status.textContent=error?.message||"تعذّر نشر البطاقات.";
+  }finally{
+   unitCardOrderBusy=false;
+   if(button)button.textContent="نشر جميع البطاقات الموحّدة";
+   renderUnitCardOrder();
+  }
+ };
+})();
+</script>`;
+
 const REDLINE_BOOT_FETCH_GUARD_SCRIPT = String.raw`<script id="redlineBootFetchGuard">
 (function(){
  "use strict";
@@ -3184,7 +3235,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   html=html.slice(0,start)+ASSIGNMENT_PAGE+html.slice(end);
   const bodyEnd=html.toLowerCase().lastIndexOf("</body>");
   if(bodyEnd<0)return new Response(html,{status:response.status,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
-  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+FBI_DEPARTMENT_RUNTIME_PATCH+"\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH+"\n"+REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
+  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+FBI_DEPARTMENT_RUNTIME_PATCH+"\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH+"\n"+REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH+"\n"+REDLINE_UNIT_CARD_WORKFLOW_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
   // Keep the original portal assignment controller from the ASSETS page. Do not override its handlers.
   const headers=new Headers(response.headers);
   headers.delete("content-length");
