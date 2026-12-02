@@ -216,7 +216,9 @@ test("leave and resignation portal restores the existing Discord resignation wor
   assert.match(overlay, /RESIGNATION_RUNTIME_PATCH/);
   assert.match(overlay, /id="page-leaves"/);
   assert.match(overlay, /الإجازات والاستقالات/);
-  const runtime = html.match(/<script id="resignationRestoreRuntime">([\\s\\S]*?)<\\/script>/);
-  assert.ok(runtime, "missing resignation runtime script");
-  new vm.Script(runtime[1], { filename: "resignation-restore-runtime.js" });
+  const runtimeOpen = '<script id="resignationRestoreRuntime">';
+  const runtimeStart = html.indexOf(runtimeOpen);
+  const runtimeEnd = html.indexOf("</script>", runtimeStart);
+  assert.ok(runtimeStart >= 0 && runtimeEnd > runtimeStart, "missing resignation runtime script");
+  new vm.Script(html.slice(runtimeStart + runtimeOpen.length, runtimeEnd), { filename: "resignation-restore-runtime.js" });
 });
