@@ -244,9 +244,20 @@ test("leave and resignation navigation shows two choices and opens separate subp
   assert.ok(overlay.includes("maxBytes=620000"), "image data must stay safely under the server upload limit");
   assert.ok(overlay.includes('جارٍ ضغط صورة البطاقة لتناسب حدود Discord'), "the UI should show the compression stage before posting");
   assert.ok(overlay.includes("function publishApprovedResignationCardPortal(id,button)"));
-  const runtimeMatch = overlay.match(/const RESIGNATION_RUNTIME_PATCH = ("(?:\\\\.|[^"])*");/s);
-  assert.ok(runtimeMatch, "missing live resignation runtime patch");
-  const runtimeCode = JSON.parse(runtimeMatch[1]);
+  const runtimeMarker = "const RESIGNATION_RUNTIME_PATCH = ";
+  const runtimeMarkerStart = overlay.indexOf(runtimeMarker);
+  assert.ok(runtimeMarkerStart >= 0, "missing live resignation runtime patch");
+  const runtimeLiteralStart = runtimeMarkerStart + runtimeMarker.length;
+  assert.equal(overlay[runtimeLiteralStart], '"', "resignation runtime must be a quoted source string");
+  let runtimeLiteralEnd = runtimeLiteralStart + 1;
+  for (; runtimeLiteralEnd < overlay.length; runtimeLiteralEnd++) {
+    if (overlay[runtimeLiteralEnd] !== '"') continue;
+    let slashCount = 0;
+    for (let cursor = runtimeLiteralEnd - 1; cursor >= runtimeLiteralStart && overlay[cursor] === "\\\\"; cursor--) slashCount++;
+    if (slashCount % 2 === 0) break;
+  }
+  assert.ok(runtimeLiteralEnd < overlay.length, "unterminated resignation runtime source string");
+  const runtimeCode = JSON.parse(overlay.slice(runtimeLiteralStart, runtimeLiteralEnd + 1));
   const publisherStart = runtimeCode.indexOf("async function publishApprovedResignationCardPortal");
   const previewStart = runtimeCode.indexOf("async function previewResignationCardPortal", publisherStart);
   assert.ok(publisherStart >= 0 && previewStart > publisherStart, "missing direct resignation card publisher");
