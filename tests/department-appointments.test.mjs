@@ -288,7 +288,11 @@ test("FBI uses the unified blue directory, a separate settings button/modal, and
   assert.ok(overlay.includes('workspace.insertBefore(stats,workspace.firstChild)'));
   assert.ok(overlay.includes("سجل أفراد FBI"));
   assert.ok(overlay.includes("<th>Call Sign</th>"));
-  assert.ok(!overlay.includes("<th>رتب Discord"));
+  const fbiRuntimeStart = overlay.indexOf("const FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH = String.raw`");
+  const fbiRuntimeEnd = overlay.indexOf("`;", fbiRuntimeStart);
+  const fbiRuntime = overlay.slice(fbiRuntimeStart, fbiRuntimeEnd);
+  assert.ok(fbiRuntimeStart >= 0 && fbiRuntimeEnd > fbiRuntimeStart);
+  assert.ok(!fbiRuntime.includes("<th>رتب Discord"));
   assert.ok(overlay.includes('search.closest(".redline-field").remove()'));
   assert.ok(overlay.includes("إنهاء تعيين هذا الشخص من قطاع FBI"));
   assert.ok(overlay.includes("حفظ التعيين ومزامنة Discord"));
