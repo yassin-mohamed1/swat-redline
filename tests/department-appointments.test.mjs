@@ -1,3 +1,5 @@
+[Reading 116 lines from start (total: 116 lines, 0 remaining)]
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -101,4 +103,16 @@ test("appointment panel exposes the four requested independent sections in the r
   assert.match(page, /redlineChooseDepartment\('sheriff'\)/);
   assert.match(page, /redlineChooseDepartment\('fbi'\)/);
   assert.match(page, /redlineChooseDepartment\('discord'\)/);
+});
+
+test("S.W.A.T sector maps the live Deputy Commander role name and renders all directory members", async () => {
+  const api = await read("../api/admin/members.js");
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  assert.ok(api.includes('key: "deputyswatcommander", aliases: ["swatdeputycommander"]'));
+  assert.ok(overlay.includes("window.redlineDepartmentState=state"));
+  assert.ok(overlay.includes("const SWAT_DEPARTMENT_RUNTIME_PATCH = String.raw"));
+  assert.ok(overlay.includes("إعدادات S.W.A.T"));
+  assert.ok(overlay.includes("جميع أفراد دليل الأفراد"));
+  assert.ok(overlay.includes("data-swat-edit"));
+  assert.ok(overlay.includes("observer.observe(workspace,{childList:true})"));
 });
