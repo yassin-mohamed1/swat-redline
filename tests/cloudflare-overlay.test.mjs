@@ -64,7 +64,7 @@ test("restored assignments page keeps original counters, unit ordering and only 
   assert.equal((page.match(/id="redlineUnitCardCanvas"/g)||[]).length,1);
   const ids=[...page.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);
   assert.equal(ids.length,new Set(ids).size,"duplicate IDs in restored assignments page");
-  assert.ok(page.indexOf('redlineDepartmentTabs')<page.indexOf('assignment-summary'));
+  assert.ok(page.indexOf('<div class=\"redline-dept-tabs\"')<page.indexOf('<div class=\"assignment-summary\"'));
 });
 
 test("the appended assignments controller is valid JavaScript", async () => {
