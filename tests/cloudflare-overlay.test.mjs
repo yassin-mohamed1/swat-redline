@@ -253,7 +253,7 @@ test("leave and resignation navigation shows two choices and opens separate subp
   for (; runtimeLiteralEnd < overlay.length; runtimeLiteralEnd++) {
     if (overlay[runtimeLiteralEnd] !== '"') continue;
     let slashCount = 0;
-    for (let cursor = runtimeLiteralEnd - 1; cursor >= runtimeLiteralStart && overlay[cursor] === "\\\\"; cursor--) slashCount++;
+    for (let cursor = runtimeLiteralEnd - 1; cursor >= runtimeLiteralStart && overlay[cursor] === "\\"; cursor--) slashCount++;
     if (slashCount % 2 === 0) break;
   }
   assert.ok(runtimeLiteralEnd < overlay.length, "unterminated resignation runtime source string");
