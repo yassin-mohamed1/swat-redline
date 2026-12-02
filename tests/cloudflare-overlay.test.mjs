@@ -169,3 +169,21 @@ test("Worker overlay provides the unified SWAT banner controller and bulk publis
   assert.match(runtimeHtml, /لن يتم مسح رسائل الروم/);
   assert.match(overlay, /serving the original portal page/);
 });
+
+test("Discord Roles list shows every server role without changing department role pickers", async () => {
+  const api = await read("../api/admin/members.js");
+  const html = await read("../index.html");
+  const overlay = await read("../cloudflare/worker-overlay.js");
+
+  assert.match(api, /discordRoles:\s*allRoles/);
+  assert.match(html, /<h3>رولات الديسكورد<\/h3>/);
+  assert.match(html, /discordRoles:\s*result\.discordRoles\|\|\[\]/);
+  assert.match(html, /const roles=Array\.isArray\(assignmentData\.discordRoles\)/);
+  assert.match(html, /roles\.map\(role=>/);
+  assert.match(html, /البوت يستطيع تعيينها/);
+  assert.match(html, /البوت لا يستطيع تعيينها/);
+  assert.match(html, /function renderAssignmentRolePicker\(selectedIds=\[\]\)[\s\S]*?assignmentData\.roles\.map\(role=>/);
+  assert.match(overlay, /رولات الديسكورد/);
+  assert.match(overlay, /discordRoles:result\.discordRoles\|\|\[\]/);
+  assert.match(overlay, /const discordRolesRenderer=String\.raw/);
+});
