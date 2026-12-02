@@ -2109,7 +2109,7 @@ body.redline-card-manager-open{overflow:hidden}
   <div id="siteCodeCenterPanel" style="display:none;gap:12px">
 
   <p class="muted" style="line-height:1.9;margin:0">هذا المركز يقبل حزمة واحدة تحتوي تغييرات متعددة في ملفات المشروع: إضافة ملفات جديدة، استبدال محتويات ملفات موجودة، أو حذف ملفات غير محمية. يدعم ملفات الواجهة وواجهات API ومكتبات الخادم والاختبارات والإعدادات وترحيلات SQL النصية. عند الاعتماد، تُسجّل التغييرات مباشرة على فرع main وتبدأ عملية نشر Production المعتادة؛ لا ينشئ رابط Preview منفصلًا.</p>
-  <p class="muted" style="line-height:1.9;margin:0">الحزمة لا تنفّذ أوامر من المتصفح ولا تستخدم eval. ملفات الأسرار ومفاتيح الاعتماد وسير عمل GitHub محمية. ترحيلات SQL تُحفظ داخل المشروع فقط ولا تُنفّذ تلقائيًا على قاعدة البيانات، وتغيير متغيرات البيئة والأسرار يظل من إعدادات Vercel المحمية.</p>
+  <p class="muted" style="line-height:1.9;margin:0">الحزمة لا تنفّذ أوامر من المتصفح ولا تستخدم eval. ملفات الأسرار ومفاتيح الاعتماد وسير عمل GitHub محمية. ترحيلات SQL تُحفظ داخل المشروع فقط ولا تُنفّذ تلقائيًا على قاعدة البيانات، وتغيير متغيرات البيئة والأسرار يظل من إعدادات Cloudflare Workers المحمية.</p>
   <div id="siteCodeCenterConnection" class="panel" style="padding:12px;background:#0c1118">
    <b>حالة ربط GitHub</b>
    <div id="siteCodeCenterConnectionText" class="muted" style="margin-top:6px">جاري فحص الاتصال...</div>
@@ -5315,7 +5315,7 @@ async function checkDiscordBotStatus(button){
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||'تعذر فحص اتصال البوت');
   if(data.tokenValid===false){
-   badge.className='tag red';badge.textContent='التوكن غير صالح';message.textContent=data.message||'تحقق من Bot Token في Vercel.';
+   badge.className='tag red';badge.textContent='التوكن غير صالح';message.textContent=data.message||'تحقق من Bot Token في أسرار Cloudflare Worker.';
   }else if(data.botInGuild===false){
    badge.className='tag orange';badge.textContent='البوت غير مثبت';message.textContent=data.message||'أضف البوت إلى سيرفر الموقع نفسه.';
   }else if(data.botInGuild){
@@ -7866,7 +7866,7 @@ async function previewSiteCodePackage(){
   preview.innerHTML='<b>ملخص الحزمة: '+adminEscape(data.summary||'')+'</b><div class="muted" style="margin:7px 0 10px">عدد الملفات: '+Number(data.fileCount||0)+' · إجمالي الحجم: '+Math.ceil(Number(data.totalBytes||0)/1024)+' KB</div>'+rows;
   preview.style.display='block';
   publish.disabled=!siteCodeCenterConnected;
-  status.textContent=siteCodeCenterConnected?'الحزمة سليمة والاتصال جاهز. زر النشر سيكتب مباشرة إلى main ويبدأ نشر Production.':'الحزمة سليمة، لكن GitHub غير مربوط بعد؛ لا يمكن نشر ملفات المشروع قبل إضافة Secret المطلوب في Vercel.';
+  status.textContent=siteCodeCenterConnected?'الحزمة سليمة والاتصال جاهز. زر الحفظ سيكتب مباشرة إلى GitHub main، ولا ينشر على Cloudflare تلقائيًا.':'الحزمة سليمة، لكن GitHub غير مربوط بعد؛ أضف Secret المطلوب إلى Cloudflare Worker.';
  }catch(error){
   preview.style.display='block';preview.textContent=error.message||'فشل فحص الحزمة.';
   status.textContent='لم يتم اعتماد أي تغيير.';previewedSiteCodePackage=null;publish.disabled=true;
@@ -7877,13 +7877,13 @@ async function publishSiteCodePackage(){
  if(!currentIsOwner||!previewedSiteCodePackage||!siteCodeCenterConnected||!publish||publish.disabled)return;
  const summary=String(previewedSiteCodePackage.summary||'تحديث المشروع');
  const count=Array.isArray(previewedSiteCodePackage.files)?previewedSiteCodePackage.files.length:0;
- if(!confirm('سيتم تسجيل '+count+' تغيير ملف مباشرة على فرع main، وبعدها يبدأ نشر الموقع الأساسي عبر Vercel. هل تريد المتابعة؟'))return;
+ if(!confirm('سيتم تسجيل '+count+' تغيير ملف مباشرة على فرع GitHub main فقط. لن يتم نشر التغييرات على Cloudflare تلقائيًا. هل تريد المتابعة؟'))return;
  publish.disabled=true;status.textContent='جاري تسجيل التعديلات على GitHub main...';
  try{
   const response=await fetch('/api/admin/settings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'apply',package:previewedSiteCodePackage})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||'تعذر نشر حزمة المشروع.');
-  status.textContent='تم تسجيل التعديلات على main. بدأ Vercel نشر Production. Commit: '+String(data.commitSha||'');
+  status.textContent='تم تسجيل التعديلات على GitHub main. لم يبدأ نشر Cloudflare تلقائيًا. Commit: '+String(data.commitSha||'');
   const url=new URL(String(data.commitUrl||''));
   if(url.hostname==='github.com'){const link=document.createElement('a');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='عرض Commit على GitHub';link.style.display='inline-block';link.style.marginInlineStart='8px';status.appendChild(link)}
   toast('تم تسجيل التعديلات على المشروع وبدء نشر الموقع الأساسي.');
