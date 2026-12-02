@@ -2901,11 +2901,70 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
 })();
 </script>`;
 
+const REDLINE_BOOT_FETCH_GUARD_SCRIPT = String.raw`<script id="redlineBootFetchGuard">
+(function(){
+ "use strict";
+ if(window.__redlineBootFetchGuardInstalled)return;
+ window.__redlineBootFetchGuardInstalled=true;
+ var nativeFetch=window.fetch.bind(window);
+ window.fetch=function(input,init){
+  var url;
+  try{url=new URL(input instanceof Request?input.url:String(input),location.href);}
+  catch(error){return nativeFetch(input,init);}
+  if(url.origin!==location.origin||!url.pathname.startsWith("/api/")||window.__redlineBootCompleted===true)return nativeFetch(input,init);
+  var controller=new AbortController();
+  var externalSignal=(init&&init.signal)||(input instanceof Request?input.signal:null);
+  var abortFromCaller=null;
+  if(externalSignal){
+   if(externalSignal.aborted)controller.abort(externalSignal.reason);
+   else{
+    abortFromCaller=function(){controller.abort(externalSignal.reason);};
+    externalSignal.addEventListener("abort",abortFromCaller,{once:true});
+   }
+  }
+  var timer=window.setTimeout(function(){
+   try{
+    controller.abort(typeof DOMException==="function"?new DOMException("REDLINE startup API request timed out","TimeoutError"):new Error("REDLINE startup API request timed out"));
+   }catch{}
+  },6500);
+  var requestOptions=Object.assign({},init||{},{signal:controller.signal});
+  return nativeFetch(input,requestOptions).finally(function(){
+   clearTimeout(timer);
+   if(externalSignal&&abortFromCaller)externalSignal.removeEventListener("abort",abortFromCaller);
+  });
+ };
+ window.setTimeout(function(){
+  if(window.__redlineBootCompleted===true)return;
+  var splash=document.getElementById("portalSplash");
+  if(!splash)return;
+  var status=splash.querySelector(".splash-status span:last-child");
+  if(status)status.textContent="SECURE CONNECTION DELAYED";
+  var card=splash.querySelector(".splash-card");
+  if(!card||document.getElementById("redlineBootRetry"))return;
+  var note=document.createElement("div");
+  note.textContent="The secure connection did not finish. Reload to retry.";
+  note.style.cssText="margin-top:12px;color:#aab3c1;font-size:11px;text-align:center";
+  var button=document.createElement("button");
+  button.id="redlineBootRetry";
+  button.type="button";
+  button.textContent="إعادة المحاولة / RETRY";
+  button.style.cssText="display:block;margin:14px auto 0;padding:9px 18px;border:1px solid #d52c3b;border-radius:8px;background:#821b29;color:#fff;font-weight:800;cursor:pointer";
+  button.addEventListener("click",function(){location.reload();});
+  card.appendChild(note);
+  card.appendChild(button);
+ },22000);
+})();
+</script>`;
+
 async function fetchUpdatedIndex(request,env,ctx) {
   const response=await legacy.fetch(request,env,ctx);
   const contentType=response.headers.get("content-type")||"";
   if(!response.ok||!contentType.toLowerCase().includes("text/html"))return response;
   let html=await response.text();
+  const headEnd=html.toLowerCase().indexOf("</head>");
+  if(headEnd>=0&&!html.includes('id="redlineBootFetchGuard"')){
+    html=html.slice(0,headEnd)+REDLINE_BOOT_FETCH_GUARD_SCRIPT+html.slice(headEnd);
+  }
   // The production portal HTML is embedded in the legacy Worker module.
   // Keep Sheriff role selection optional in the served HTML without rebuilding
   // or replacing that preserved legacy asset bundle.
@@ -2920,7 +2979,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   if(html.includes(startupLoadOld))html=html.replace(startupLoadOld,startupLoadNew);
   else if(!html.includes('await window.preloadPortalStartupData()'))console.warn("Startup preload insertion point was not found.");
   const splashFinishOld='  }finally{\n    portalBootReady=true;\n    document.getElementById(\'portalSplash\')?.classList.add(\'is-ready\');\n    setTimeout(()=>{portalSplashHoldElapsed=true;dismissPortalSplash();},10000);\n  }';
-  const splashFinishNew='  }finally{\n    portalBootReady=true;\n    dismissPortalSplash();\n  }';
+  const splashFinishNew='  }finally{\n    window.__redlineBootCompleted=true;\n    portalBootReady=true;\n    dismissPortalSplash();\n  }';
   if(html.includes(splashFinishOld))html=html.replace(splashFinishOld,splashFinishNew);
   else if(!html.includes('portalBootReady=true;\n    dismissPortalSplash();'))console.warn("Splash completion block was not found.");
 
