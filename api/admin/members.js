@@ -1125,6 +1125,70 @@ async function handlePublishDepartmentCard(url,key,token,guildId,user,body,res) 
 }
 
 
+async function handleSaveSwatUnitBannerTemplate(url,key,user,body,res) {
+  const raw=String(body.image_data||"");
+  const match=raw.match(/^data:image\/(png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if(!match)return send(res,400,{error:"اختر قالب PNG أو WEBP صالحًا."});
+  const mime=match[1]==="webp"?"image/webp":"image/png";
+  const encoded=match[2];
+  if(encoded.length>Math.ceil(1.9*1024*1024*4/3))return send(res,413,{error:"حجم القالب يجب أن يكون أقل من 1.9MB."});
+  const bytes=Uint8Array.from(atob(encoded),ch=>ch.charCodeAt(0));
+  const filename="swat-unit-banner-"+crypto.randomUUID()+"."+(mime==="image/webp"?"webp":"png");
+  const upload=await fetch(url+"/storage/v1/object/site-media/"+filename,{
+    method:"POST",
+    headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":mime,"x-upsert":"true"},
+    body:bytes
+  });
+  if(!upload.ok){
+    const detail=(await upload.text()).slice(0,250);
+    console.error("SWAT unit banner template upload failed:",upload.status,detail);
+    return send(res,502,{error:"تعذّر حفظ قالب SWAT UNITS في التخزين المشترك. تأكد من مساحة site-media وحدّ 2MB."});
+  }
+  const publicUrl=url+"/storage/v1/object/public/site-media/"+filename;
+  const saved=await supabase(url,key,"site_settings?on_conflict=key",{
+    method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=representation"},
+    body:JSON.stringify({key:"swatUnitBannerTemplateUrl",value:publicUrl,updated_by:user.id,updated_at:new Date().toISOString()})
+  });
+  if(!saved.ok){
+    await fetch(url+"/storage/v1/object/site-media/"+filename,{method:"DELETE",headers:{apikey:key,Authorization:"Bearer "+key}});
+    return send(res,502,{error:"تم رفع القالب لكن تعذّر حفظ رابط قالب SWAT UNITS."});
+  }
+  return send(res,200,{ok:true,url:publicUrl});
+}
+
+async function handleSaveSwatUnitBannerDesign(url,key,user,body,res) {
+  const design=body.design;
+  if(!design||typeof design!=="object"||Array.isArray(design))return send(res,400,{error:"إعدادات تصميم SWAT UNITS غير صحيحة."});
+  const output={};
+  for(const field of ["name","rank","callsign"]){
+    const value=design[field];
+    if(!value||typeof value!=="object")return send(res,400,{error:"إعدادات موضع "+field+" غير مكتملة."});
+    const x=Number(value.x),y=Number(value.y),size=Number(value.size),width=Number(value.width),rotation=Number(value.rotation||0),color=String(value.color||"#f4f5f7");
+    if(![x,y,size,width,rotation].every(Number.isFinite)||x<0||x>1100||y<0||y>420||size<10||size>90||width<50||width>1000||rotation< -45||rotation>45||!/^#[0-9a-f]{6}$/i.test(color))
+      return send(res,400,{error:"موضع أو حجم أو لون حقل "+field+" خارج النطاق."});
+    output[field]={x,y,size,width,rotation,color};
+  }
+  const avatar=design.avatar||{};
+  const avatarX=Number(avatar.x),avatarY=Number(avatar.y),avatarSize=Number(avatar.size),zoom=Number(avatar.zoom||1),cropX=Number(avatar.cropX||0),cropY=Number(avatar.cropY||0);
+  if(![avatarX,avatarY,avatarSize,zoom,cropX,cropY].every(Number.isFinite)||avatarX<0||avatarX>1100||avatarY<0||avatarY>420||avatarSize<80||avatarSize>500||zoom<1||zoom>3||cropX< -100||cropX>100||cropY< -100||cropY>100)
+    return send(res,400,{error:"إعدادات صورة العضو أو اقتصاصها غير صحيحة."});
+  output.avatar={x:avatarX,y:avatarY,size:avatarSize,zoom,cropX,cropY};
+  const font=String(design.font||"condensed");
+  if(!["condensed","discord","inter","arabic","serif"].includes(font))return send(res,400,{error:"الخط المختار غير مدعوم."});
+  const overlayColor=String(design.overlayColor||"#000000"),overlayOpacity=Number(design.overlayOpacity||0);
+  if(!/^#[0-9a-f]{6}$/i.test(overlayColor)||!Number.isInteger(overlayOpacity)||overlayOpacity<0||overlayOpacity>70)
+    return send(res,400,{error:"إعدادات طبقة التعتيم غير صحيحة."});
+  output.font=font;
+  output.overlayColor=overlayColor;
+  output.overlayOpacity=overlayOpacity;
+  const saved=await supabase(url,key,"site_settings?on_conflict=key",{
+    method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=representation"},
+    body:JSON.stringify({key:"swatUnitBannerDesign",value:output,updated_by:user.id,updated_at:new Date().toISOString()})
+  });
+  if(!saved.ok)return send(res,502,{error:"تعذّر حفظ إعدادات تصميم بطاقة SWAT UNITS."});
+  return send(res,200,{ok:true,design:output});
+}
+
 async function handleSaveDepartmentCardTemplate(url,key,user,body,res) {
   const raw=String(body.image_data||"");
   const match=raw.match(/^data:image\/(png|webp);base64,([A-Za-z0-9+/=]+)$/);
@@ -1815,6 +1879,14 @@ export default async function handler(req, res) {
         if(designResponse.ok)result.cardDesign=(await designResponse.json())[0]?.value||null;
         const templateResponse=await supabase(url,key,"site_settings?key=eq.unitCardDepartmentTemplateUrl&select=value&limit=1");
         if(templateResponse.ok)result.cardTemplateUrl=(await templateResponse.json())[0]?.value||"";
+        const [swatBannerDesignResponse,swatBannerTemplateResponse]=await Promise.all([
+          supabase(url,key,"site_settings?key=eq.swatUnitBannerDesign&select=value&limit=1"),
+          supabase(url,key,"site_settings?key=eq.swatUnitBannerTemplateUrl&select=value&limit=1")
+        ]);
+        result.swatUnitBanner={
+          design:swatBannerDesignResponse.ok?(await swatBannerDesignResponse.json())[0]?.value||null:null,
+          templateUrl:swatBannerTemplateResponse.ok?(await swatBannerTemplateResponse.json())[0]?.value||"": ""
+        };
         return send(res,200,result);
       }catch(error){console.error("Department assignment list failed:",error?.message||"unknown");return send(res,error.status||502,{error:error.message||"تعذّر تحميل تعيينات القطاعات."});}
     }
@@ -1913,6 +1985,10 @@ export default async function handler(req, res) {
         return await handleSaveDepartmentCardDesign(url,key,user,body,res);
       if(body.action==="save_department_card_template")
         return await handleSaveDepartmentCardTemplate(url,key,user,body,res);
+      if(body.action==="save_swat_unit_banner_template")
+        return await handleSaveSwatUnitBannerTemplate(url,key,user,body,res);
+      if(body.action==="save_swat_unit_banner_design")
+        return await handleSaveSwatUnitBannerDesign(url,key,user,body,res);
       if(body.action==="clear_unit_channel_messages")
         return await handleClearUnitCardChannel(url,key,process.env.DISCORD_BOT_TOKEN,user,res);
       if(body.action==="publish_all_unit_cards")
