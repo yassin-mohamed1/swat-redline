@@ -278,10 +278,12 @@ test("SHERIFF uses the SWAT directory and assignment modal layout with gold styl
 });
 
  
-test("FBI uses the unified blue directory and assignment modal, hides settings, and shows empty catalog states", async () => {
+
+test("FBI uses the unified blue directory, a separate settings button/modal, and hides the embedded catalogue", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
   const api = await read("../api/admin/members.js");
-  const runtime = overlay.match(/const FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH = String\.raw\`([\s\S]*?)\`;/)?.[1] || "";
+  const runtime = overlay.match(/const FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH = String\\.raw\`([\\s\\S]*?)\`;/)?.[1] || "";
+  const settingsRuntime = overlay.match(/const FBI_DEPARTMENT_RUNTIME_PATCH = String\\.raw\`([\\s\\S]*?)\`;/)?.[1] || "";
   assert.ok(runtime.includes('id="redlineFbiAssignmentExperienceRuntime"'));
   assert.ok(runtime.includes('id="fbiAssignmentExperienceModal"'));
   assert.ok(runtime.includes('workspace.insertBefore(stats,workspace.firstChild)'));
@@ -295,8 +297,15 @@ test("FBI uses the unified blue directory and assignment modal, hides settings, 
   assert.ok(runtime.includes("لا توجد City Rank مضافة لقطاع FBI حتى الآن."));
   assert.ok(runtime.includes("لا توجد أكواد Call Sign متاحة في FBI حتى الآن."));
   assert.ok(runtime.includes("لا توجد رتب FBI في Discord حاليًا."));
-  assert.ok(runtime.includes("obsoleteFbiSettingsButton"));
-  assert.ok(runtime.includes("obsoleteFbiSettingsModal"));
+  assert.ok(runtime.includes('page.querySelector("#fbiDepartmentSettingsButton")'));
+  assert.ok(runtime.includes("settingsButton.hidden=!fbi"));
+  assert.ok(runtime.includes("redlineFbiSettingsLayoutStyle"));
+  assert.ok(runtime.includes(".redline-dept-layout>.panel{display:none!important}"));
+  assert.ok(!runtime.includes("obsoleteFbiSettingsButton.remove()"));
+  assert.ok(!runtime.includes("obsoleteFbiSettingsModal.remove()"));
+  assert.ok(settingsRuntime.includes('id="fbiDepartmentSettingsModal"'));
+  assert.ok(settingsRuntime.includes('settingsButton.addEventListener("click"'));
+  assert.ok(settingsRuntime.includes("إدارة كتالوج"));
   assert.ok(api.includes('(department!=="sheriff"&&department!=="fbi"&&!requestedIds.length)'));
   assert.ok(overlay.includes("window.closeFbiAssignmentExperienceModal"));
   assert.ok(overlay.includes('+"\\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd)'));
