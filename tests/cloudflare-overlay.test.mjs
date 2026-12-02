@@ -64,7 +64,9 @@ test("live assignment overlay serves the unified SWAT UNITS banner editor inside
   const sectionStart = html.indexOf('<section class="page" id="page-assignments">');
   const sectionEnd = html.indexOf('<section class="page" id="page-warnings">', sectionStart);
   assert.ok(sectionStart >= 0 && sectionEnd > sectionStart);
-  assert.equal(page, html.slice(sectionStart, sectionEnd), "Worker overlay must exactly match the live portal assignment section");
+  const expectedPage = html.slice(sectionStart, sectionEnd)
+    .replace(/<button class="btn primary" id="openRedlineCardManagerButton"[\\s\\S]*?<\\/button>\\s*/, "");
+  assert.equal(page, expectedPage, "Worker overlay must match the live assignment section while omitting the retired add-member shortcut");
   for (const element of [
     "redlineDepartmentTabs","redlineDepartmentWorkspace",
     "unitCardOrderPanel","unitCardOrderRows",
