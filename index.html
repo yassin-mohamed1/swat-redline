@@ -8855,6 +8855,14 @@ renderAssignments();
  }
  function renderAdminRequests(){
   const root=$("resignationAdminRows");if(!root)return;
+  if(root.dataset.publishBinding!=="1"){
+   root.addEventListener("click",event=>{
+    const button=event.target?.closest?.("[data-publish-resignation-id]");
+    if(!button||!root.contains(button))return;
+    publishApprovedResignationCardPortal(button.getAttribute("data-publish-resignation-id"),button);
+   });
+   root.dataset.publishBinding="1";
+  }
   if(!adminRequests.length){root.innerHTML='<div class="resignation-empty">لا توجد طلبات استقالة في السجل.</div>';return;}
   root.innerHTML=adminRequests.map(row=>{
    const pending=row.status==="pending";
@@ -8862,7 +8870,7 @@ renderAssignments();
    const sourceLink=row.discord_message_url?'<a href="'+esc(row.discord_message_url)+'" target="_blank" rel="noopener noreferrer">فتح الطلب في Discord</a>':'<a href="'+roomUrl+'" target="_blank" rel="noopener noreferrer">فتح روم الاستقالات</a>';
    const cardLink=publishedMessageUrl(row);
    const cardAction=row.status==="approved"&&row.publish_status!=="published"
-    ?'<button class="btn primary" type="button" onclick="publishApprovedResignationCardPortal(\''+esc(row.id)+'\',this)">إرسال بطاقة الاستقالة إلى Discord</button>'
+    ?'<button class="btn primary" type="button" data-publish-resignation-id="'+esc(row.id)+'">إرسال بطاقة الاستقالة إلى Discord</button>'
     :cardLink?'<a class="btn" href="'+esc(cardLink)+'" target="_blank" rel="noopener noreferrer">فتح البطاقة المنشورة</a>':'';
    const reviewActions=pending
     ?'<button class="btn primary" type="button" onclick="reviewPortalResignation(\''+esc(row.id)+'\',\'approved\')">اعتماد الاستقالة</button><button class="btn danger" type="button" onclick="reviewPortalResignation(\''+esc(row.id)+'\',\'rejected\')">رفض الاستقالة</button>'
