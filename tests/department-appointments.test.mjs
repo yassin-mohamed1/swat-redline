@@ -166,3 +166,24 @@ test("SHERIFF member directory reads Sheriff assignment values only and suppress
   assert.ok(runtime.includes('data-sheriff-edit'));
   assert.ok(runtime.includes('page.querySelector("#legacyAssignmentMarkup")'));
 });
+
+ 
+test("SHERIFF can be saved without a department Discord role while SWAT and FBI still require one", async () => {
+  const api = await read("../api/admin/members.js");
+  const html = await read("../index.html");
+  const saveStart = api.indexOf("async function handleSaveDepartmentAssignment(");
+  const cityStart = api.indexOf("async function handleDepartmentCityRank(", saveStart);
+  assert.ok(saveStart >= 0 && cityStart > saveStart);
+  const handler = api.slice(saveStart, cityStart);
+  assert.match(handler, /department!=="sheriff"/);
+  assert.match(handler, /if\(roleChanged&&!guild\.canManageRoles\)/);
+  assert.match(handler, /rank_role_ids:action==="assign"\?requestedIds:\[\]/);
+
+  const uiStart = html.indexOf("async function sendDeptSave(action){");
+  const uiEnd = html.indexOf("function redlineSaveDepartment()", uiStart);
+  assert.ok(uiStart >= 0 && uiEnd > uiStart);
+  const ui = html.slice(uiStart, uiEnd);
+  assert.ok(ui.includes('dept!=="sheriff"&&!rankRoleIds.length'));
+  assert.ok(ui.includes('dept==="sheriff"&&!rankRoleIds.length'));
+  assert.ok(ui.includes("تم حفظ تعيين الشريف دون تغيير رتب Discord."));
+});
