@@ -236,7 +236,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   // Export at IIFE entry as well: function declarations are hoisted, so the
   // global page controller can call the data loader before the rest initializes.
   const iifeOld='(function(){\n"use strict";\nconst DEPTS={swat:"S.W.A.T",sheriff:"SHERIFF",fbi:"FBI"};';
-  const iifeNew='(function(){\n"use strict";\nconst DEPTS={swat:"S.W.A.T",sheriff:"SHERIFF",fbi:"F.B.I"};\nwindow.loadDepartmentData=loadDepartmentData;';
+  const iifeNew='(function(){\n"use strict";\nconst DEPTS={swat:"S.W.A.T",sheriff:"SHERIFF",fbi:"FBI"};\nwindow.loadDepartmentData=loadDepartmentData;';
   if(html.includes(iifeOld))html=html.replace(iifeOld,iifeNew);
   else console.warn("Department IIFE entry was not found for early loader export.");
   const startMarker='<section class="page" id="page-assignments">';
