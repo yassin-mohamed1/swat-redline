@@ -481,7 +481,7 @@ function refreshSettingsPanel(statusMessage,statusError){
  function codePreview(value,number){
   var clean=String(value||"").trim();
   if(!clean)return "—";
-  return clean+(/[\\s-]$/.test(clean)?"":" ")+String(number||1);
+  return clean+(clean.endsWith("-")?"":" ")+String(number||1);
  }
  modalContent.innerHTML=
  '<div class="swat3-settings-note"><strong>إعدادات قطاع S.W.A.T</strong><span>غيّر بادئة أكواد النداء كما تريد، وأنشئ الأكواد بالتسلسل، وأدر City Rank الخاصة بالسوات فقط. لن يتم تغيير تعيينات الأعضاء عند تغيير البادئة.</span></div>'+
