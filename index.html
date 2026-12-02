@@ -1663,131 +1663,82 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
 </section>
 <section class="page" id="page-assignments">
 <style>
-#page-assignments .assignment-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:15px}
-#page-assignments .assignment-summary .panel{padding:15px}
-#page-assignments .assignment-summary strong{font-size:27px;display:block}
-#page-assignments .assignment-toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-#page-assignments .assignment-input{display:block;box-sizing:border-box;background:#101216;color:#e8e9ec;border:1px solid #353a43;border-radius:8px;padding:11px 12px;font:inherit;min-height:42px}
-#page-assignments .assignment-input:focus{outline:2px solid rgba(217,39,53,.35);border-color:#d92735}
-#page-assignments .assignment-modal{position:fixed;inset:0;z-index:10030;background:rgba(0,0,0,.76);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
-#page-assignments .assignment-modal[hidden]{display:none!important}
-#page-assignments .assignment-modal-card{width:min(700px,100%);max-height:min(92vh,940px);overflow:auto;background:#111318;border:1px solid #3b414b;border-radius:15px;box-shadow:0 24px 80px rgba(0,0,0,.6)}
-#page-assignments .assignment-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 19px;border-bottom:1px solid #2b3038}
-#page-assignments .assignment-modal-body{padding:19px;display:grid;gap:15px}
-#page-assignments .assignment-field{display:grid;gap:7px}
-#page-assignments .assignment-actions{display:flex;gap:9px;flex-wrap:wrap}
-#page-assignments .assignment-role-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-#page-assignments .assignment-role-card{padding:11px;border:1px solid #343a44;background:#15181d;border-radius:9px}
-#page-assignments .assignment-role-card.unavailable{opacity:.55}
-#page-assignments .assignment-role-choice{display:flex;align-items:flex-start;gap:9px;padding:10px;border:1px solid #343a44;background:#15181d;border-radius:9px;cursor:pointer;min-width:0}
-#page-assignments .assignment-role-choice input{margin-top:3px;accent-color:#d92735;flex:0 0 auto}
-#page-assignments .assignment-role-choice span{display:grid;gap:4px;min-width:0}
-#page-assignments .assignment-role-choice small{color:#9ba0aa;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
-#page-assignments .assignment-role-choice.unavailable{opacity:.55;cursor:not-allowed}
-#page-assignments .unit-order-list{display:grid;gap:8px}
-#page-assignments .unit-order-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px;border:1px solid #303744;background:#11151c;border-radius:10px}
-#page-assignments .unit-order-number{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:rgba(217,39,53,.13);color:#fff;font-weight:800}
-#page-assignments .unit-order-meta{min-width:0;display:grid;gap:3px}
-#page-assignments .unit-order-meta small{color:#9ba4b2;overflow-wrap:anywhere}
-#page-assignments .unit-order-controls{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-#page-assignments .unit-order-controls .btn{min-width:72px;padding:7px 10px}
-#page-assignments .unit-order-controls .btn:disabled{opacity:.3;cursor:not-allowed}
-#page-assignments .unit-order-status{font-size:12px;color:#aab4c2}
-#page-assignments .unit-order-status.dirty{color:#ffc46b}
-@media(max-width:640px){#page-assignments .unit-order-row{grid-template-columns:34px minmax(0,1fr)}#page-assignments .unit-order-controls{grid-column:1/-1;justify-content:flex-start}}
-
-
-@media(max-width:760px){#page-assignments .assignment-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#page-assignments .assignment-role-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#page-assignments .redline-dept-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+#page-assignments .redline-dept-tab{border:1px solid #3a424f;border-radius:12px;background:linear-gradient(145deg,#1c2430,#101318);color:#e9edf4;padding:17px 12px;font:inherit;font-weight:800;cursor:pointer;display:grid;gap:7px;text-align:center;transition:.15s}
+#page-assignments .redline-dept-tab small{font-size:11px;font-weight:500;color:#aab3c0}
+#page-assignments .redline-dept-tab.active{border-color:#e42c3a;background:linear-gradient(145deg,rgba(217,39,53,.28),#161b23);box-shadow:0 0 0 1px rgba(217,39,53,.22) inset}
+#page-assignments .redline-dept-tab .symbol{font-size:23px}
+#page-assignments .redline-dept-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.9fr);gap:14px;align-items:start}
+#page-assignments .redline-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+#page-assignments .redline-field{display:grid;gap:6px;min-width:0}
+#page-assignments .redline-field label{font-size:12px;font-weight:700;color:#cbd1db}
+#page-assignments .redline-control{width:100%;box-sizing:border-box;background:#10141a;color:#f1f3f6;border:1px solid #394250;border-radius:9px;padding:10px 11px;min-height:42px;font:inherit}
+#page-assignments .redline-control:focus{outline:2px solid rgba(217,39,53,.25);border-color:#d92735}
+#page-assignments .redline-role-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#page-assignments .redline-role-option{display:flex;gap:9px;align-items:flex-start;padding:10px;border:1px solid #37404d;background:#151a22;border-radius:9px;min-width:0}
+#page-assignments .redline-role-option input{accent-color:#e42c3a;margin-top:3px}
+#page-assignments .redline-role-option span{min-width:0;overflow-wrap:anywhere;font-size:12px}
+#page-assignments .redline-role-option small{display:block;color:#9ea9b7;font-size:10px;margin-top:4px}
+#page-assignments .redline-pills{display:flex;gap:7px;flex-wrap:wrap}
+#page-assignments .redline-pill{border:1px solid #384353;background:#171e28;color:#cdd5df;border-radius:999px;padding:5px 9px;font-size:11px}
+#page-assignments .redline-pill.used{border-color:#875d24;background:rgba(174,115,37,.15);color:#f6c77b}
+#page-assignments .redline-table-wrap{overflow:auto}
+#page-assignments .redline-table{width:100%;border-collapse:collapse;min-width:650px}
+#page-assignments .redline-table th,#page-assignments .redline-table td{padding:11px;border-bottom:1px solid #303844;text-align:right;font-size:12px;vertical-align:middle}
+#page-assignments .redline-table th{color:#9faaba;font-weight:700}
+#page-assignments .redline-card-editor{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.65fr);gap:16px;align-items:start}
+#page-assignments .redline-canvas-wrap{background:#090b0f;border:1px solid #343c49;border-radius:12px;padding:8px;overflow:hidden}
+#page-assignments #redlineUnitCardCanvas{display:block;width:100%;height:auto;aspect-ratio:2/1;background:#0b0d11;border-radius:7px;touch-action:none}
+#page-assignments .redline-slider{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
+#page-assignments .redline-slider input{grid-column:1/-1;width:100%;accent-color:#df2938}
+#page-assignments .redline-slider output{color:#f4c6ca;font-variant-numeric:tabular-nums}
+#page-assignments .redline-section-title{font-size:13px;font-weight:800;margin:0 0 9px;color:#f1f3f6}
+#page-assignments .redline-muted{font-size:11px;color:#9fa8b5;line-height:1.8}
+#page-assignments .redline-actions{display:flex;gap:8px;flex-wrap:wrap}
+#page-assignments .redline-city-rank-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;background:#141a22;border:1px solid #333d49;border-radius:8px;margin-top:7px;font-size:12px}
+#page-assignments .redline-city-rank-row button{padding:5px 9px;min-height:30px}
+#page-assignments .redline-warning{padding:10px 12px;border:1px solid rgba(213,160,62,.35);border-radius:9px;background:rgba(150,103,29,.12);color:#f0cc8c;font-size:12px;line-height:1.8}
+#page-assignments .redline-status{font-size:12px;min-height:20px;color:#b6c2d1}
+#page-assignments .redline-status.error{color:#ff8a96}
+#page-assignments .redline-status.success{color:#79dca9}
+#page-assignments .redline-hidden{display:none!important}
+#page-assignments .btn:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:900px){#page-assignments .redline-dept-layout,#page-assignments .redline-card-editor{grid-template-columns:1fr}}
+@media(max-width:700px){#page-assignments .redline-dept-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#page-assignments .redline-form-grid{grid-template-columns:1fr}#page-assignments .redline-role-grid{grid-template-columns:1fr}}
 </style>
 <div class="sectionhead">
- <div><h2>التعيينات والنداءات</h2><div class="sub">إدارة الرتب الرسمية وأكواد النداء للأعضاء المسجلين في بوابة S.W.A.T. REDLINE</div></div>
- <button class="btn" type="button" onclick="renderAssignments()">↻ تحديث القائمة</button>
+ <div><h2>إدارة التعيينات والنداءات</h2><div class="sub">تعيينات مستقلة لكل قطاع، مع الحفاظ على رتب Discord الإدارية منفصلة</div></div>
+ <button class="btn" type="button" onclick="renderAssignments()">↻ تحديث البيانات</button>
 </div>
-<div class="assignment-summary">
- <div class="panel"><div class="muted">أفراد في الدليل</div><strong id="assignmentTotal">0</strong></div>
- <div class="panel"><div class="muted">تعيينات مسجلة</div><strong id="assignmentAssigned">0</strong></div>
- <div class="panel"><div class="muted">بدون تعيين</div><strong id="assignmentUnassigned">0</strong></div>
- <div class="panel"><div class="muted">متصلون بسيرفر Discord</div><strong id="assignmentInGuild">0</strong></div>
+<div class="redline-dept-tabs" id="redlineDepartmentTabs">
+ <button class="redline-dept-tab active" data-dept="swat" onclick="redlineChooseDepartment('swat')"><span class="symbol">🛡️</span> S.W.A.T <small>تعيينات ألفا ورتب السوات</small></button>
+ <button class="redline-dept-tab" data-dept="sheriff" onclick="redlineChooseDepartment('sheriff')"><span class="symbol">⭐</span> SHERIFF <small>رتب وأكواد الشريف</small></button>
+ <button class="redline-dept-tab" data-dept="fbi" onclick="redlineChooseDepartment('fbi')"><span class="symbol">🕵️</span> FBI <small>رتب وأكواد المكتب الفيدرالي</small></button>
+ <button class="redline-dept-tab" data-dept="discord" onclick="redlineChooseDepartment('discord')"><span class="symbol">⚙️</span> Discord Roles <small>تعيينات الإدارة والصلاحيات فقط</small></button>
 </div>
-<div id="assignmentBotNotice" class="notice" style="display:none;margin:0 0 14px"></div>
-<div id="assignmentSyncNotice" class="notice" style="display:none;margin:0 0 14px"></div>
-<div class="panel" id="unitCardOrderPanel" style="margin-bottom:14px">
- <div class="panelhead">
-  <div><h3>ترتيب بطاقات الوحدات</h3><span class="sub">رتّب البطاقات كما تريد، ثم امسح رسائل الروم وأعد نشرها كلها بنفس الترتيب. الترتيب محفوظ حتى بعد المسح.</span></div>
-  <span class="tag gray" id="unitCardOrderCount">0 بطاقة</span>
- </div>
+<div id="redlineDepartmentNotice" class="redline-warning redline-hidden" style="margin-bottom:12px"></div>
+<div id="redlineDepartmentWorkspace"></div>
+<div class="panel" id="redlineCardEditorPanel" style="margin-top:16px">
+ <div class="panelhead"><div><h3>تصميم بطاقة العضو الثلاثية</h3><span class="sub">قالب واحد يجمع S.W.A.T وSheriff وFBI، مع مواضع منفصلة لكل كود نداء ورتبة مدينة واسم العضو</span></div><span class="tag gray">1100 × 550</span></div>
  <div class="panelbody">
-  <div class="unit-order-status" id="unitCardOrderStatus" aria-live="polite">جارٍ تحميل ترتيب البطاقات...</div>
-  <div class="unit-order-list" id="unitCardOrderRows" style="margin-top:11px"></div>
-  <div class="assignment-actions" style="justify-content:space-between;margin-top:14px">
-   <button class="btn" type="button" onclick="resetUnitCardOrderToAlpha()">ترتيب حسب Alpha</button>
-   <button class="btn primary" id="saveUnitCardOrderButton" type="button" onclick="saveUnitCardOrder()" disabled>حفظ الترتيب</button>
-  </div>
-  <div class="assignment-actions" style="justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid #303744">
-   <button class="btn danger" id="clearUnitChannelButton" type="button" onclick="clearUnitChannelMessages()">مسح كل رسائل الروم</button>
-   <button class="btn primary" id="publishUnitCardsButton" type="button" onclick="publishUnitCardsInOrder()">نشر كل البطاقات بالترتيب</button>
-  </div>
-  <div class="muted" style="margin-top:10px;line-height:1.8">ملاحظة: زر المسح يحذف كل رسائل روم SWAT UNITS المحددة، وبعده زر النشر ينشئ بطاقات الأعضاء من جديد حسب الترتيب المحفوظ. لن تُحذف بيانات الأعضاء أو التعيينات أو أكواد النداء. استخدم المسح فقط بعد التأكد من محتويات الروم.</div>
- </div>
-</div>
-<div class="panel">
- <div class="panelhead"><div><h3>دليل الأفراد والتعيينات</h3><span class="sub">كل عضو يظهر هنا مع رتب Discord والتعيين وكود النداء ورتبته الرسمية في المدينة، مع إمكانية نشر هويته في روم الهويات.</span></div><span class="tag gray" id="assignmentMemberCount">0 عضو</span></div>
- <div class="panelbody">
-  <div class="assignment-toolbar" style="margin-bottom:12px">
-   <input id="assignmentSearch" class="assignment-input" style="flex:1;min-width:220px" placeholder="ابحث باسم العضو أو Discord ID أو كود النداء..." oninput="renderAssignmentRows()">
-   <select id="assignmentFilter" class="assignment-input" style="min-width:170px" onchange="renderAssignmentRows()">
-    <option value="all">كل الأعضاء</option><option value="assigned">لديهم تعيين</option><option value="unassigned">بدون تعيين</option><option value="outside">ليسوا في السيرفر</option><option value="inactive">حسابات موقوفة</option>
-   </select>
-  </div>
-  <div class="tablewrap"><table><thead><tr><th>الفرد</th><th>Discord ID</th><th>رتبته الحالية في Discord</th><th>التعيين المسجل بالموقع</th><th>كود النداء</th><th>City Rank</th><th>حالة الحساب</th><th>هوية Discord</th><th>إدارة</th></tr></thead><tbody id="assignmentRows"><tr><td colspan="9">جارٍ تحميل الأعضاء...</td></tr></tbody></table></div>
-  <div class="muted" style="margin-top:10px;line-height:1.8">يمكن إضافة عضو يدويًا باستخدام Discord ID دون تسجيل دخوله للموقع. يجب أن يكون العضو موجودًا بالفعل في سيرفر Discord حتى يستطيع البوت جلب اسمه وصورته وإدارة رتبته. لا يتم تعيين رتبة أو كود نداء دون اختيارك وحفظك.</div>
- </div>
-</div>
-<div class="panel" style="margin-bottom:15px">
- <div class="panelhead"><div><h3>الرتب المتاحة من سيرفر Discord</h3><span class="sub">القائمة تُقرأ مباشرةً من الرتب الموجودة في السيرفر، ولا تنشئ رتبًا جديدة</span></div><span class="tag gray" id="assignmentRoleCount">0 رتبة</span></div>
- <div class="panelbody"><div id="assignmentBotRoleInfo" class="muted" style="margin-bottom:10px"></div><div class="assignment-role-grid" id="assignmentRoleCards"><div class="muted">جارٍ تحميل رتب Discord...</div></div></div>
-</div>
-<div id="assignmentModal" class="assignment-modal" hidden>
- <div class="assignment-modal-card">
-  <div class="assignment-modal-head">
-   <div><h3 style="margin:0">إدارة تعيين الفرد</h3><div class="muted" id="assignmentModalMember"></div></div>
-   <button class="btn" type="button" onclick="closeAssignmentModal()">إغلاق</button>
-  </div>
-  <div class="assignment-modal-body">
-   <div id="assignmentLiveSummary" class="notice" style="margin:0"></div>
-   <div class="assignment-field">
-    <label>الرتب التي تريد تعيينها</label>
-    <div id="assignmentRankOptions" class="assignment-role-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
-    <div class="muted">يمكن اختيار أكثر من رتبة للشخص نفسه. الرتب غير المتاحة للبوت ستظهر مع سبب تعطيلها.</div>
+  <div class="redline-card-editor">
+   <div>
+    <div class="redline-canvas-wrap"><canvas id="redlineUnitCardCanvas" width="1100" height="550"></canvas></div>
+    <div class="redline-muted" style="margin-top:8px">اسحب النص داخل المعاينة لتحريك موضعه، أو استخدم أدوات الإحداثيات والحجم والدوران. تُعرض «لا شيء» في أي خانة لا يملك العضو تعيينًا لها.</div>
    </div>
-   <div class="assignment-field">
-    <label for="assignmentCityRank">الرتبة الرسمية في المدينة (City Rank)</label>
-    <select id="assignmentCityRank" class="assignment-input" style="width:100%">
-     <option value="">اختر رتبة المدينة</option>
-     <option value="swat_commander">S.W.A.T COMMANDER</option>
-     <option value="deputy_swat_commander">DEPUTY S.W.A.T COMMANDER</option>
-     <option value="swat_team_leader">S.W.A.T TEAM LEADER</option>
-     <option value="swat_supervisor">S.W.A.T SUPERVISOR</option>
-     <option value="swat_operator">S.W.A.T OPERATOR</option>
-    </select>
-    <div class="muted">هذه رتبة العضو الرسمية في المدينة، مستقلة عن Discord Roles والصلاحيات الإدارية.</div>
-    <button class="btn" type="button" id="saveCityRankButton" onclick="saveAssignmentCityRank()">حفظ City Rank فقط</button>
-   </div>
-   <div class="assignment-field">
-    <div class="assignment-toolbar" style="justify-content:space-between">
-     <label for="assignmentCallsignSelect">كود النداء</label>
-     <button class="btn" type="button" id="addCallsignButton" onclick="addNextCallsign()">＋ إضافة كود نداء جديد</button>
+   <div style="display:grid;gap:12px">
+    <div class="redline-field"><label for="redlineCardMember">العضو الذي تريد معاينة بطاقته</label><select id="redlineCardMember" class="redline-control"></select></div>
+    <div class="redline-field"><label for="redlineCardTemplateFile">قالب البطاقة الثلاثية (يُرفع مرة واحدة)</label><input id="redlineCardTemplateFile" class="redline-control" type="file" accept="image/png,image/webp"><button class="btn" type="button" onclick="redlineUploadCardTemplate()">رفع وحفظ القالب</button><div class="redline-muted" id="redlineCardTemplateStatus">لم يتم تحميل قالب البطاقة الثلاثية بعد. اختر ملف الصورة الذي أرسلته ثم احفظه.</div></div>
+    <div class="redline-field"><label for="redlineCardPhotoFile">صورة العضو (اختياري للمعاينة/النشر)</label><input id="redlineCardPhotoFile" class="redline-control" type="file" accept="image/*"></div>
+    <div class="redline-field"><label for="redlineCardField">العنصر الذي تريد تحريكه</label><select id="redlineCardField" class="redline-control" onchange="redlineUpdateCardControls()"></select></div>
+    <div id="redlineCardControls"></div>
+    <div class="redline-actions">
+     <button class="btn" type="button" onclick="redlineSaveCardDesign()">حفظ أماكن النصوص</button>
+     <button class="btn primary" type="button" onclick="redlinePublishOneCard()">نشر/تحديث بطاقة العضو</button>
+     <button class="btn" type="button" onclick="redlinePublishAllCards()">نشر/تحديث بطاقات الجميع</button>
     </div>
-    <select id="assignmentCallsignSelect" class="assignment-input" style="width:100%"></select>
-    <div id="assignmentCallsignAvailability" class="muted" aria-live="polite">الأكواد المحجوزة لأعضاء آخرين تظهر معطّلة.</div>
+    <div id="redlineCardStatus" class="redline-status" aria-live="polite"></div>
    </div>
-   <div id="assignmentActionStatus" class="muted" aria-live="polite"></div>
-   <div class="assignment-actions">
-    <button class="btn primary" id="assignmentSaveButton" type="button" onclick="submitStaffAssignment('assign')">حفظ التعيين ومزامنة Discord</button>
-    <button class="btn danger" id="assignmentRemoveButton" type="button" onclick="submitStaffAssignment('remove')">إنهاء التعيين وإزالة الرتبة</button>
-    <button class="btn" type="button" onclick="closeAssignmentModal()">إلغاء</button>
-   </div>
-   <div class="muted" style="line-height:1.8">عند الحفظ، سيضيف البوت رتب Discord التي اخترتها ويحفظ التعيين وكود النداء في سجل الموقع. سيحاول إرسال رسالة خاصة رسمية؛ وإذا منع Discord الرسائل الخاصة، سيظل التعيين محفوظًا ولن تُزال الرتب.</div>
   </div>
  </div>
 </div>
@@ -7845,4 +7796,395 @@ function clearSiteCodePackage(){
 
 </script>
 
-<script src="/bot-command-center-launcher.js" defer></script></body></html>
+<script src="/bot-command-center-launcher.js" defer></script><script>
+(function(){
+"use strict";
+const DEPTS={swat:"S.W.A.T",sheriff:"SHERIFF",fbi:"FBI"};
+const FIELDS={
+ name:"اسم العضو",
+ swat_callsign:"كود نداء S.W.A.T",
+ swat_rank:"City Rank S.W.A.T",
+ sheriff_callsign:"كود نداء Sheriff",
+ sheriff_rank:"City Rank Sheriff",
+ fbi_callsign:"كود نداء FBI",
+ fbi_rank:"City Rank FBI"
+};
+const DEFAULT_DESIGN={
+ name:{x:446,y:446,size:34,rotation:0},
+ swat_callsign:{x:169,y:276,size:20,rotation:0},
+ swat_rank:{x:169,y:351,size:18,rotation:0},
+ sheriff_callsign:{x:419,y:276,size:20,rotation:0},
+ sheriff_rank:{x:419,y:351,size:18,rotation:0},
+ fbi_callsign:{x:665,y:276,size:20,rotation:0},
+ fbi_rank:{x:665,y:351,size:18,rotation:0},
+ avatar:{zoom:1,cropX:0,cropY:0}
+};
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const state={data:null,department:"swat",selectedId:"",search:"",design:JSON.parse(JSON.stringify(DEFAULT_DESIGN)),templateUrl:"",templateImage:null,photoImage:null,dragging:false,dragField:"",busy:false};
+function status(message,type=""){const el=$("redlineCardStatus");if(el){el.textContent=message||"";el.className="redline-status "+type;}}
+function deptStatus(message,type=""){const el=$("redlineDeptStatus");if(el){el.textContent=message||"";el.className="redline-status "+type;}}
+async function api(action,data={}){
+ const response=await fetch("/api/admin/members"+(action==="GET"?"?departmentAssignments=1":""),{
+  method:action==="GET"?"GET":"POST",credentials:"same-origin",
+  headers:action==="GET"?{}:{"Content-Type":"application/json"},
+  body:action==="GET"?undefined:JSON.stringify(data)
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||result.ok===false)throw new Error(result.error||"تعذّر تنفيذ العملية.");
+ return result;
+}
+function memberById(id){return state.data?.members?.find(m=>String(m.discord_user_id)===String(id))||null;}
+function getAssignment(member,department){const item=member?.departments?.[department];return item?.status==="assigned"?item:null;}
+function rankLabel(department,key){return state.data?.cityRanksByDepartment?.[department]?.find(r=>r.key===key)?.label||"";}
+function activeDepartmentMembers(department){
+ return (state.data?.members||[]).filter(m=>getAssignment(m,department));
+}
+function renderTabs(){
+ document.querySelectorAll("#redlineDepartmentTabs [data-dept]").forEach(btn=>btn.classList.toggle("active",btn.dataset.dept===state.department));
+}
+async function loadDepartmentData(){
+ try{
+  const result=await api("GET");
+  state.data=result;
+  state.design={...JSON.parse(JSON.stringify(DEFAULT_DESIGN)),...(result.cardDesign||{})};
+  for(const key of Object.keys(DEFAULT_DESIGN))if(key!=="avatar")state.design[key]={...DEFAULT_DESIGN[key],...(result.cardDesign?.[key]||{})};
+  state.design.avatar={...DEFAULT_DESIGN.avatar,...(result.cardDesign?.avatar||{})};
+  state.templateUrl=result.cardTemplateUrl||"";
+  if(state.selectedId&&!memberById(state.selectedId))state.selectedId="";
+  renderTabs();renderWorkspace();renderCardMemberList();redrawCard();
+  const notice=$("redlineDepartmentNotice");
+  if(notice){notice.textContent=(result.warnings||[]).join(" ");notice.classList.toggle("redline-hidden",!(result.warnings||[]).length);}
+ }catch(error){
+  const workspace=$("redlineDepartmentWorkspace");
+  if(workspace)workspace.innerHTML='<div class="panel"><div class="redline-warning">'+esc(error.message||"تعذّر تحميل البيانات")+'</div></div>';
+ }
+}
+function renderAssignments(){return loadDepartmentData();}
+function redlineChooseDepartment(department){
+ state.department=department;renderTabs();renderWorkspace();
+}
+function chooseMember(id){
+ state.selectedId=String(id||"");
+ renderWorkspace();renderCardMemberList();redrawCard();
+}
+function selectHtml(id,items,current,placeholder){
+ return '<select id="'+id+'" class="redline-control"><option value="">'+esc(placeholder||"اختر")+'</option>'+
+ items.map(item=>'<option value="'+esc(item.value)+'" '+(String(item.value)===String(current||"")?"selected":"")+'>'+esc(item.label)+'</option>').join("")+'</select>';
+}
+function renderWorkspace(){
+ const root=$("redlineDepartmentWorkspace");if(!root||!state.data)return;
+ if(state.department==="discord"){renderDiscordRolesWorkspace(root);return;}
+ const dept=state.department,memberList=state.data.members||[];
+ const selected=memberById(state.selectedId)||memberList.find(m=>m.is_active!==false&&!m.is_banned)||memberList[0]||null;
+ if(selected)state.selectedId=String(selected.discord_user_id);
+ const assignment=selected?.departments?.[dept]||null;
+ const cityRanks=state.data.cityRanksByDepartment?.[dept]||[];
+ const callsigns=state.data.callsignsByDepartment?.[dept]||[];
+ const roles=state.data.rolesByDepartment?.[dept]||[];
+ const usedCalls=new Set(callsigns.filter(c=>c.used_by&&c.used_by!==state.selectedId).map(c=>c.callsign));
+ const options=memberList.map(m=>({value:m.discord_user_id,label:(m.display_name||m.username||m.discord_user_id)+" • "+m.discord_user_id}));
+ const callOptions=callsigns.map(c=>({value:c.callsign,label:c.callsign+(c.used_by&&c.used_by!==state.selectedId?" — محجوز لعضو آخر":"")})); 
+ const selectedPrefix=state.data.prefixes?.[dept]?.prefix||"";
+ root.innerHTML=
+ '<div class="redline-dept-layout">'+
+  '<div class="panel">'+
+   '<div class="panelhead"><div><h3>تعيينات '+esc(DEPTS[dept])+'</h3><span class="sub">القطاع مستقل؛ تعديل تعيينه لا يغيّر تعيين العضو في القطاعات الأخرى</span></div><span class="tag gray">'+activeDepartmentMembers(dept).length+' تعيين</span></div>'+
+   '<div class="panelbody" style="display:grid;gap:13px">'+
+    '<div class="redline-form-grid">'+
+     '<div class="redline-field"><label for="redlineDeptMember">اختيار العضو</label>'+selectHtml("redlineDeptMember",options,state.selectedId,"اختر عضوًا من دليل الأفراد")+'</div>'+
+     '<div class="redline-field"><label for="redlineDeptCityRank">City Rank الخاص بالقطاع</label>'+selectHtml("redlineDeptCityRank",cityRanks.map(r=>({value:r.key,label:r.label})),assignment?.city_rank_key,"اختر City Rank")+'</div>'+
+     '<div class="redline-field"><label for="redlineDeptCallsign">كود النداء الخاص بالقطاع</label>'+selectHtml("redlineDeptCallsign",callOptions,assignment?.callsign,"بدون كود نداء")+'</div>'+
+     '<div class="redline-field"><label for="redlineDeptPrefix">بادئة أكواد النداء</label><input id="redlineDeptPrefix" class="redline-control" maxlength="20" value="'+esc(selectedPrefix.trim())+'" placeholder="مثال: C أو SH أو FBI"></div>'+
+    '</div>'+
+    '<div class="redline-field"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><label>رتب Discord الخاصة بقطاع '+esc(DEPTS[dept])+'</label><span class="tag gray">'+roles.length+' رتبة متاحة</span></div>'+
+     '<div class="redline-role-grid" id="redlineDeptRoleOptions">'+roles.map(role=>{
+      const checked=(assignment?.rank_role_ids||[]).includes(String(role.id));
+      const disabled=!role.assignable;
+      return '<label class="redline-role-option"><input type="checkbox" value="'+esc(role.id)+'" '+(checked?"checked ":"")+(disabled?"disabled":"")+'><span>'+esc(role.name)+(disabled?'<small>غير متاحة: '+esc(role.unavailable_reason||"صلاحية/ترتيب")+'</small>':"")+'</span></label>';
+     }).join("")+'</div>'+
+     (!roles.length?'<div class="redline-warning">لم يتم العثور تلقائيًا على رتب هذا القطاع في Discord. تأكد أن أسماء الرتب تحتوي على SWAT أو Sheriff أو FBI حسب القطاع.</div>':"")+
+    '</div>'+
+    '<div class="redline-actions"><button class="btn primary" id="redlineSaveDept" onclick="redlineSaveDepartment()">حفظ التعيين ومزامنة Discord</button><button class="btn danger" id="redlineRemoveDept" onclick="redlineRemoveDepartment()" '+(!assignment?"disabled":"")+'>إنهاء تعيين هذا القطاع فقط</button></div>'+
+    '<div id="redlineDeptStatus" class="redline-status"></div>'+
+    '<div class="redline-muted">التعيين قد يجمع بين SWAT وSheriff وFBI في نفس الوقت. زر إنهاء التعيين يزيل رتب القطاع الحالي فقط ويترك القطاعات الأخرى والرتب الإدارية كما هي.</div>'+
+   '</div>'+
+  '</div>'+
+  '<div class="panel">'+
+   '<div class="panelhead"><div><h3>إدارة كتالوج '+esc(DEPTS[dept])+'</h3><span class="sub">إضافة أكواد النداء وإدارة City Rank لهذا القطاع فقط</span></div></div>'+
+   '<div class="panelbody" style="display:grid;gap:13px">'+
+    '<div class="redline-actions"><button class="btn" onclick="redlineSavePrefix()">حفظ البادئة</button><button class="btn primary" onclick="redlineAddCallsign()">＋ إضافة كود نداء جديد</button></div>'+
+    '<div class="redline-muted">البادئة الحالية: <b>'+esc(selectedPrefix||"غير محددة")+'</b> • التالي: '+esc(selectedPrefix+String(state.data.prefixes?.[dept]?.next_number??1))+'</div>'+
+    '<div class="redline-pills">'+callsigns.map(c=>'<span class="redline-pill '+(c.used_by?"used":"")+'">'+esc(c.callsign)+(c.used_by?" • محجوز":" • متاح")+'</span>').join("")+'</div>'+
+    '<div style="border-top:1px solid #303844;padding-top:12px"><div class="redline-section-title">City Rank الخاص بـ '+esc(DEPTS[dept])+'</div>'+
+     '<div class="redline-form-grid"><div class="redline-field"><label for="redlineNewCityRank">اسم City Rank جديد</label><input id="redlineNewCityRank" class="redline-control" maxlength="80" placeholder="اكتب اسم الرتبة"></div><div class="redline-field" style="align-content:end"><button class="btn primary" onclick="redlineAddCityRank()">＋ إضافة City Rank</button></div></div>'+
+     '<div id="redlineCityRankList">'+cityRanks.map(r=>'<div class="redline-city-rank-row"><span>'+esc(r.label)+'</span><button class="btn danger" onclick="redlineDeleteCityRank(\\''+esc(r.key)+'\\')">حذف</button></div>').join("")+'</div>'+
+    '</div>'+
+   '</div>'+
+  '</div>'+
+ '</div>'+
+ '<div class="panel" style="margin-top:14px"><div class="panelhead"><div><h3>أفراد قطاع '+esc(DEPTS[dept])+'</h3><span class="sub">عرض التعيينات الحالية مع إمكانية فتح العضو للتعديل</span></div><span class="tag gray">'+activeDepartmentMembers(dept).length+' عضو</span></div>'+
+ '<div class="panelbody"><div class="redline-field" style="max-width:420px;margin-bottom:10px"><label for="redlineDeptSearch">بحث بالاسم أو Discord ID</label><input id="redlineDeptSearch" class="redline-control" placeholder="اكتب اسم العضو أو رقمه" oninput="redlineFilterDepartmentRows()"></div><div class="redline-table-wrap"><table class="redline-table"><thead><tr><th>العضو</th><th>City Rank</th><th>Call Sign</th><th>Discord Roles</th><th>الإجراء</th></tr></thead><tbody id="redlineDeptRows">'+renderDepartmentRows(dept)+'</tbody></table></div></div></div>';
+ const select=$("redlineDeptMember");
+ if(select)select.addEventListener("change",()=>chooseMember(select.value));
+}
+function renderDepartmentRows(dept){
+ const q=state.search.toLowerCase();
+ return (state.data?.members||[]).filter(m=>{
+  const a=getAssignment(m,dept);if(!a)return false;
+  const hay=(m.display_name+" "+m.username+" "+m.discord_user_id).toLowerCase();
+  return !q||hay.includes(q);
+ }).map(m=>{
+  const a=getAssignment(m,dept);
+  return '<tr><td><b>'+esc(m.display_name||m.username||m.discord_user_id)+'</b><div class="redline-muted">'+esc(m.discord_user_id)+'</div></td>'+
+   '<td>'+esc(rankLabel(dept,a.city_rank_key)||"لا شيء")+'</td>'+
+   '<td><span class="redline-pill">'+esc(a.callsign||"لا شيء")+'</span></td>'+
+   '<td>'+esc((a.rank_role_names||[]).join("، ")||"لا شيء")+'</td>'+
+   '<td><button class="btn" onclick="redlineEditMember(\\''+esc(m.discord_user_id)+'\\')">تعديل</button></td></tr>';
+ }).join("")||'<tr><td colspan="5" class="redline-muted">لا توجد تعيينات في هذا القطاع حتى الآن.</td></tr>';
+}
+function redlineFilterDepartmentRows(){state.search=$("redlineDeptSearch")?.value||"";const rows=$("redlineDeptRows");if(rows)rows.innerHTML=renderDepartmentRows(state.department);}
+function redlineEditMember(id){state.selectedId=String(id);renderWorkspace();renderCardMemberList();redrawCard();}
+async function sendDeptSave(action){
+ const id=state.selectedId,dept=state.department;if(!id||!DEPTS[dept]){deptStatus("اختر عضوًا أولًا.","error");return;}
+ const rankRoleIds=[...document.querySelectorAll("#redlineDeptRoleOptions input:checked")].map(input=>input.value);
+ const cityRankKey=$("redlineDeptCityRank")?.value||"";
+ const callsign=$("redlineDeptCallsign")?.value||null;
+ if(action==="save_department_assignment"&&!cityRankKey){deptStatus("اختر City Rank لهذا القطاع.","error");return;}
+ if(action==="save_department_assignment"&&!rankRoleIds.length){deptStatus("اختر رتبة Discord واحدة على الأقل.","error");return;}
+ const saveButton=$("redlineSaveDept");if(saveButton)saveButton.disabled=true;
+ const removeButton=$("redlineRemoveDept");if(removeButton)removeButton.disabled=true;
+ deptStatus("جارٍ حفظ التعيين ومزامنة Discord...");
+ try{
+  const result=await api("POST",{action,department:dept,discord_user_id:id,rank_role_ids:rankRoleIds,city_rank_key:cityRankKey,callsign});
+  deptStatus(action==="remove_department_assignment"?"تم إنهاء تعيين القطاع المحدد فقط.":"تم حفظ التعيين ومزامنة رتب Discord.","success");
+  await loadDepartmentData();
+  state.selectedId=id;renderWorkspace();renderCardMemberList();redrawCard();
+  if(typeof loadAuditLog==="function")loadAuditLog();
+ }catch(error){deptStatus(error.message||"تعذّر حفظ التعيين.","error");}
+ finally{if(saveButton)saveButton.disabled=false;if(removeButton)removeButton.disabled=false;}
+}
+function redlineSaveDepartment(){return sendDeptSave("save_department_assignment");}
+function redlineRemoveDepartment(){return sendDeptSave("remove_department_assignment");}
+async function redlineSavePrefix(){
+ const prefix=$("redlineDeptPrefix")?.value||"";
+ try{await api("POST",{action:"set_department_call_prefix",department:state.department,prefix});await loadDepartmentData();deptStatus("تم حفظ بادئة أكواد النداء لهذا القطاع.","success");}
+ catch(error){deptStatus(error.message||"تعذّر حفظ البادئة.","error");}
+}
+async function redlineAddCallsign(){
+ const prefix=$("redlineDeptPrefix")?.value||"";
+ try{const result=await api("POST",{action:"add_department_callsign",department:state.department,prefix});await loadDepartmentData();const sel=$("redlineDeptCallsign");if(sel)sel.value=result.callsign;deptStatus("تمت إضافة "+result.callsign+".","success");}
+ catch(error){deptStatus(error.message||"تعذّرت إضافة كود النداء.","error");}
+}
+async function redlineAddCityRank(){
+ const label=$("redlineNewCityRank")?.value.trim()||"";
+ if(!label){deptStatus("اكتب اسم City Rank أولًا.","error");return;}
+ try{await api("POST",{action:"add_department_city_rank",department:state.department,label});await loadDepartmentData();deptStatus("تمت إضافة City Rank.","success");}
+ catch(error){deptStatus(error.message||"تعذّرت إضافة City Rank.","error");}
+}
+async function redlineDeleteCityRank(key){
+ if(!confirm("حذف City Rank؟ سيتم إفراغ هذه الرتبة من تعيينات القطاع الحالية."))return;
+ try{await api("POST",{action:"delete_department_city_rank",department:state.department,rank_key:key});await loadDepartmentData();deptStatus("تم حذف City Rank.","success");}
+ catch(error){deptStatus(error.message||"تعذّر حذف City Rank.","error");}
+}
+function renderDiscordRolesWorkspace(root){
+ const members=state.data.members||[];
+ const selected=memberById(state.selectedId)||members[0]||null;
+ if(selected)state.selectedId=String(selected.discord_user_id);
+ const assign=selected?.admin_assignment;
+ const options=members.map(m=>({value:m.discord_user_id,label:(m.display_name||m.username||m.discord_user_id)+" • "+m.discord_user_id}));
+ const roles=state.data.adminRoles||[];
+ root.innerHTML='<div class="redline-dept-layout"><div class="panel"><div class="panelhead"><div><h3>تعيينات Discord الإدارية</h3><span class="sub">هذا القسم منفصل تمامًا عن تعيينات القطاعات الثلاثة</span></div><span class="tag gray">'+(members.filter(m=>m.admin_assignment?.role_ids?.length).length)+' تعيين</span></div><div class="panelbody" style="display:grid;gap:12px">'+
+ '<div class="redline-field"><label for="redlineAdminMember">العضو</label>'+selectHtml("redlineAdminMember",options,state.selectedId,"اختر عضوًا")+'</div>'+
+ '<div class="redline-field"><label>رتب Discord التي تريد تعيينها إداريًا</label><div class="redline-role-grid" id="redlineAdminRoleOptions">'+roles.map(role=>'<label class="redline-role-option"><input type="checkbox" value="'+esc(role.id)+'" '+((assign?.role_ids||[]).includes(String(role.id))?"checked ":"")+(!role.assignable?"disabled":"")+'><span>'+esc(role.name)+(!role.assignable?'<small>غير متاحة بسبب الصلاحية أو ترتيب البوت</small>':"")+'</span></label>').join("")+'</div></div>'+
+ '<div class="redline-actions"><button class="btn primary" onclick="redlineSaveAdminRoles()">حفظ ومزامنة Discord</button><button class="btn danger" onclick="redlineRemoveAdminRoles()">إزالة تعيين Discord الإداري</button></div><div id="redlineDeptStatus" class="redline-status"></div>'+
+ '<div class="redline-muted">لن يؤثر هذا القسم على Alpha أو كود Sheriff أو FBI أو City Rank الخاصة بأي قطاع.</div></div></div>'+
+ '<div class="panel"><div class="panelhead"><h3>الرتب الإدارية المسجلة</h3></div><div class="panelbody"><div class="redline-table-wrap"><table class="redline-table"><thead><tr><th>العضو</th><th>رتب Discord الإدارية</th><th>آخر تحديث</th></tr></thead><tbody>'+
+ members.filter(m=>m.admin_assignment?.role_ids?.length).map(m=>'<tr><td>'+esc(m.display_name||m.discord_user_id)+'</td><td>'+esc((m.admin_assignment.role_names||[]).join("، "))+'</td><td>'+esc(m.admin_assignment.updated_at?new Date(m.admin_assignment.updated_at).toLocaleString("ar-SA"):"—")+'</td></tr>').join("")||'<tr><td colspan="3" class="redline-muted">لا توجد تعيينات إدارية محفوظة.</td></tr>'+
+ '</tbody></table></div></div></div></div>';
+ $("redlineAdminMember")?.addEventListener("change",e=>{state.selectedId=e.target.value;renderWorkspace();});
+}
+async function redlineSaveAdminRoles(remove=false){
+ const id=state.selectedId;if(!id){deptStatus("اختر عضوًا.","error");return;}
+ const roleIds=remove?[]:[...document.querySelectorAll("#redlineAdminRoleOptions input:checked")].map(input=>input.value);
+ try{
+  await api("POST",{action:remove?"remove_admin_roles":"save_admin_role_assignment",discord_user_id:id,role_ids:roleIds});
+  deptStatus(remove?"تمت إزالة تعيين Discord الإداري فقط.":"تم حفظ رتب Discord الإدارية ومزامنتها.","success");
+  await loadDepartmentData();state.department="discord";renderTabs();renderWorkspace();
+ }catch(error){deptStatus(error.message||"تعذّر مزامنة الرتب الإدارية.","error");}
+}
+function redlineSaveAdminRoles(){return redlineSaveAdminRolesInner(false);}
+function redlineRemoveAdminRoles(){return redlineSaveAdminRolesInner(true);}
+async function redlineSaveAdminRolesInner(remove){
+ const id=state.selectedId;if(!id){deptStatus("اختر عضوًا.","error");return;}
+ const roleIds=remove?[]:[...document.querySelectorAll("#redlineAdminRoleOptions input:checked")].map(input=>input.value);
+ try{
+  await api("POST",{action:remove?"remove_admin_roles":"save_admin_role_assignment",discord_user_id:id,role_ids:roleIds});
+  await loadDepartmentData();state.department="discord";renderTabs();renderWorkspace();deptStatus(remove?"تمت إزالة التعيين الإداري.":"تم حفظ التعيين الإداري ومزامنة Discord.","success");
+ }catch(error){deptStatus(error.message||"تعذّر حفظ التعيين الإداري.","error");}
+}
+function renderCardMemberList(){
+ const select=$("redlineCardMember");if(!select||!state.data)return;
+ const current=select.value||state.selectedId;
+ select.innerHTML=(state.data.members||[]).map(m=>'<option value="'+esc(m.discord_user_id)+'">'+esc(m.display_name||m.username||m.discord_user_id)+'</option>').join("");
+ if(current&&memberById(current))select.value=current;
+ select.onchange=()=>{state.selectedId=select.value;redrawCard();};
+ if(!select.value&&state.data.members?.length)select.value=state.data.members[0].discord_user_id;
+}
+function makeImage(src){return new Promise((resolve,reject)=>{const img=new Image();if(!String(src||"").startsWith("data:"))img.crossOrigin="anonymous";img.onload=()=>resolve(img);img.onerror=()=>reject(new Error("تعذّر تحميل الصورة."));img.src=src;});}
+function cardFieldText(member,key){
+ if(key==="name")return member?.display_name||member?.username||"NAME";
+ const dept=key.startsWith("swat_")?"swat":key.startsWith("sheriff_")?"sheriff":"fbi";
+ const assignment=getAssignment(member,dept);
+ if(!assignment)return "لا شيء";
+ if(key.endsWith("_callsign"))return assignment.callsign||"لا شيء";
+ return rankLabel(dept,assignment.city_rank_key)||"لا شيء";
+}
+async function redrawCard(){
+ const canvas=$("redlineUnitCardCanvas");if(!canvas)return;
+ const ctx=canvas.getContext("2d");const member=memberById($("redlineCardMember")?.value||state.selectedId);
+ ctx.clearRect(0,0,1100,550);ctx.fillStyle="#090b0f";ctx.fillRect(0,0,1100,550);
+ let photo=state.photoImage;
+ if(!photo&&member?.avatar_url){try{photo=await makeImage(member.avatar_url);}catch{}}
+ if(photo){
+  const area={x:794,y:156,w:248,h:227};
+  const zoom=Number(state.design.avatar.zoom||1);
+  const scale=Math.max(area.w/photo.width,area.h/photo.height)*zoom;
+  const w=photo.width*scale,h=photo.height*scale;
+  const x=area.x+(area.w-w)/2+Number(state.design.avatar.cropX||0)*2.48;
+  const y=area.y+(area.h-h)/2+Number(state.design.avatar.cropY||0)*2.27;
+  ctx.save();ctx.beginPath();ctx.rect(area.x,area.y,area.w,area.h);ctx.clip();ctx.drawImage(photo,x,y,w,h);ctx.restore();
+ }
+ if(state.templateImage)ctx.drawImage(state.templateImage,0,0,1100,550);
+ else{
+  ctx.fillStyle="#161b23";ctx.strokeStyle="#d92735";ctx.lineWidth=4;ctx.strokeRect(8,8,1084,534);
+  ctx.fillStyle="#fff";ctx.font="bold 26px Arial";ctx.fillText("ارفع قالب البطاقة الثلاثية لمعاينة التصميم",40,70);
+ }
+ if(member){
+  for(const key of Object.keys(FIELDS)){
+   const p=state.design[key];if(!p)continue;
+   const text=cardFieldText(member,key);
+   ctx.save();ctx.translate(Number(p.x),Number(p.y));ctx.rotate(Number(p.rotation||0)*Math.PI/180);
+   ctx.textAlign="center";ctx.textBaseline="middle";
+   const size=Number(p.size)||20;
+   ctx.font="900 "+size+"px Arial, sans-serif";
+   ctx.shadowColor="rgba(0,0,0,.95)";ctx.shadowBlur=3;ctx.shadowOffsetX=1;ctx.shadowOffsetY=1;
+   ctx.lineWidth=Math.max(1,size*.055);ctx.strokeStyle="rgba(0,0,0,.45)";ctx.strokeText(text,0,0,260);
+   ctx.fillStyle="#f4f5f7";ctx.fillText(text,0,0,260);ctx.restore();
+  }
+ }
+ updateCardControlOutputs();
+}
+function updateCardControlOutputs(){
+ const key=$("redlineCardField")?.value||"name";const p=state.design[key];if(!p)return;
+ for(const item of ["x","y","size","rotation"]){const input=$("redlineCard"+item);const output=$("redlineCard"+item+"Output");if(input)input.value=p[item];if(output)output.textContent=String(p[item]);}
+}
+function redlineUpdateCardControls(){
+ const key=$("redlineCardField")?.value||"name";const p=state.design[key];if(!p)return;
+ $("redlineCardControls").innerHTML=["x","y","size","rotation"].map(item=>{
+  const min=item==="x"?0:item==="y"?0:item==="size"?10:-45;
+  const max=item==="x"?1100:item==="y"?550:item==="size"?64:45;
+  const step=item==="rotation"?1:1;
+  return '<div class="redline-slider"><label>'+({x:"الموضع الأفقي",y:"الموضع الرأسي",size:"حجم الخط",rotation:"زاوية الدوران"}[item])+'</label><output id="redlineCard'+item+'Output">'+esc(p[item])+'</output><input id="redlineCard'+item+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(p[item])+'" oninput="redlineChangeCardField(\\''+item+'\\',this.value)"></div>';
+ }).join("");
+ updateCardControlOutputs();
+}
+function redlineChangeCardField(key,value){
+ const field=$("redlineCardField")?.value||"name";state.design[field][key]=Number(value);updateCardControlOutputs();redrawCard();
+}
+function redlineUpdateCardDesign(){const select=$("redlineCardField");if(select)select.innerHTML=Object.entries(FIELDS).map(([key,label])=>'<option value="'+key+'">'+esc(label)+'</option>').join("");redlineUpdateCardControls();}
+async function redlineSaveCardDesign(){
+ try{await api("POST",{action:"save_department_card_design",design:state.design});status("تم حفظ أماكن النصوص وحجمها.","success");}
+ catch(error){status(error.message||"تعذّر حفظ التصميم.","error");}
+}
+async function redlineUploadCardTemplate(){
+ const file=$("redlineCardTemplateFile")?.files?.[0];if(!file){status("اختر صورة القالب أولًا.","error");return;}
+ if(!["image/png","image/webp"].includes(file.type)||file.size>1900000){status("القالب يجب أن يكون PNG أو WEBP وأقل من 1.9MB.","error");return;}
+ try{
+  status("جارٍ رفع قالب البطاقة...");
+  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+  const result=await api("POST",{action:"save_department_card_template",image_data:data,mime_type:file.type});
+  state.templateUrl=result.url;state.templateImage=await makeImage(result.url);
+  $("redlineCardTemplateStatus").textContent="تم حفظ القالب الثلاثي في التخزين المشترك.";
+  await redrawCard();status("تم رفع القالب وحفظه بنجاح.","success");
+ }catch(error){status(error.message||"تعذّر رفع القالب.","error");}
+}
+async function cardImageData(){
+ await redrawCard();
+ return $("redlineUnitCardCanvas").toDataURL("image/png");
+}
+async function redlinePublishOneCard(){
+ const id=$("redlineCardMember")?.value||state.selectedId;if(!id){status("اختر عضوًا أولًا.","error");return;}
+ if(!state.templateImage&&!state.templateUrl){status("ارفع قالب البطاقة الثلاثية أولًا.","error");return;}
+ try{
+  status("جارٍ تجهيز البطاقة وإرسالها إلى Discord...");
+  const image_data=await cardImageData();
+  const result=await api("POST",{action:"publish_department_member_card",discord_user_id:id,image_data});
+  status(result.updated?"تم تحديث بطاقة العضو الموجودة في Discord.":"تم نشر بطاقة العضو في Discord.","success");
+  await loadDepartmentData();
+ }catch(error){status(error.message||"تعذّر نشر البطاقة. إذا كانت صورة العضو من Discord، ارفعها من اختيار الصورة لتجنب مشكلة CORS.","error");}
+}
+async function redlinePublishAllCards(){
+ if(!state.templateImage&&!state.templateUrl){status("ارفع قالب البطاقة الثلاثية أولًا.","error");return;}
+ const members=(state.data?.members||[]).filter(m=>m.is_active!==false&&!m.is_banned);
+ if(!members.length){status("لا توجد حسابات نشطة.","error");return;}
+ const previous=state.selectedId;let sent=0,failed=0;
+ for(const member of members){
+  try{
+   state.selectedId=String(member.discord_user_id);
+   const sel=$("redlineCardMember");if(sel)sel.value=state.selectedId;
+   const image_data=await cardImageData();
+   await api("POST",{action:"publish_department_member_card",discord_user_id:state.selectedId,image_data});
+   sent++;status("تم تحديث "+sent+" من "+members.length+" بطاقة...");
+  }catch(error){failed++;console.warn("Department card failed",member.discord_user_id,error.message);}
+ }
+ state.selectedId=previous;const sel=$("redlineCardMember");if(sel)sel.value=previous;
+ await redrawCard();await loadDepartmentData();
+ status("اكتمل نشر البطاقات: "+sent+" نجحت، "+failed+" تعذّرت.","success");
+}
+function renderCardMemberListAndDesign(){renderCardMemberList();redlineUpdateCardDesign();}
+function bindCardDrag(){
+ const canvas=$("redlineUnitCardCanvas");if(!canvas||canvas.dataset.bound)return;canvas.dataset.bound="1";
+ canvas.addEventListener("pointerdown",event=>{const key=$("redlineCardField")?.value||"name";state.dragging=true;state.dragField=key;canvas.setPointerCapture(event.pointerId);});
+ canvas.addEventListener("pointermove",event=>{
+  if(!state.dragging)return;const rect=canvas.getBoundingClientRect();const key=state.dragField;
+  state.design[key].x=Math.max(0,Math.min(1100,(event.clientX-rect.left)*1100/rect.width));
+  state.design[key].y=Math.max(0,Math.min(550,(event.clientY-rect.top)*550/rect.height));
+  updateCardControlOutputs();redrawCard();
+ });
+ ["pointerup","pointercancel","lostpointercapture"].forEach(name=>canvas.addEventListener(name,()=>{state.dragging=false;}));
+}
+function bindDesigner(){
+ $("redlineCardPhotoFile")?.addEventListener("change",async e=>{
+  const file=e.target.files?.[0];if(!file)return;
+  try{const url=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});state.photoImage=await makeImage(url);await redrawCard();}
+  catch(error){status("تعذّر تحميل صورة العضو.","error");}
+ });
+ bindCardDrag();
+ renderCardMemberListAndDesign();
+}
+window.renderAssignments=renderAssignments;
+window.redlineChooseDepartment=redlineChooseDepartment;
+window.redlineSaveDepartment=redlineSaveDepartment;
+window.redlineRemoveDepartment=redlineRemoveDepartment;
+window.redlineSavePrefix=redlineSavePrefix;
+window.redlineAddCallsign=redlineAddCallsign;
+window.redlineAddCityRank=redlineAddCityRank;
+window.redlineDeleteCityRank=redlineDeleteCityRank;
+window.redlineEditMember=redlineEditMember;
+window.redlineFilterDepartmentRows=redlineFilterDepartmentRows;
+window.redlineSaveAdminRoles=redlineSaveAdminRoles;
+window.redlineRemoveAdminRoles=redlineRemoveAdminRoles;
+window.redlineUpdateCardControls=redlineUpdateCardControls;
+window.redlineChangeCardField=redlineChangeCardField;
+window.redlineSaveCardDesign=redlineSaveCardDesign;
+window.redlineUploadCardTemplate=redlineUploadCardTemplate;
+window.redlinePublishOneCard=redlinePublishOneCard;
+window.redlinePublishAllCards=redlinePublishAllCards;
+const photoInput=$("redlineCardPhotoFile");
+bindDesigner();
+$("redlineCardMember")?.addEventListener("change",redrawCard);
+renderAssignments();
+})();
+</script>
+</body></html>
