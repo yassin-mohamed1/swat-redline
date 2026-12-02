@@ -2914,7 +2914,7 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
    var seen=new Set(),images=[];
    for(var rawId of discordUserIds){
     var id=String(rawId||"");
-    if(!/^\\d{15,22}$/.test(id)||seen.has(id))throw new Error("قائمة الأعضاء غير صالحة أو تحتوي على عضو مكرر.");
+    if(!/^\d{15,22}$/.test(id)||seen.has(id))throw new Error("قائمة الأعضاء غير صالحة أو تحتوي على عضو مكرر.");
     seen.add(id);
     var member=state.members.find(function(item){return String(item.discord_user_id)===id;});
     if(!member||!isActive(member)||!activeAssignments(member).length)throw new Error("العضو "+id+" ليس لديه تعيين فعال يمكن نشر بطاقته.");
