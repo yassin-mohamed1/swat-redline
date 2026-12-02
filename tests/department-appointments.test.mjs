@@ -418,6 +418,9 @@ test("triple personnel cards publish as native Discord attachments without an em
   assert.doesNotMatch(handler, /image:\{url:"attachment:\/\/redline-personnel-card\.png"\}/);
   assert.ok(handler.includes('allowed_mentions:{parse:[],users:[targetId]}'));
   assert.ok(handler.includes("if(!forceNew&&identity?.message_id"));
+  assert.ok(handler.includes('if(!/^\\d{15,22}$/.test(targetId))'));
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  assert.ok(overlay.includes('if(!/^\\d{15,22}$/.test(id)||seen.has(id))'));
   assert.ok(api.includes('body,res,true)'));
 });
 
