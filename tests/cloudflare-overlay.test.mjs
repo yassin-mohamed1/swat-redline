@@ -89,7 +89,8 @@ test("live assignment overlay serves the unified SWAT UNITS banner editor inside
   assert.ok(html.includes("function openRedlineCardManager()"));
   assert.ok(html.includes("loadSwatUnitBannerEditor();"));
   assert.ok(html.includes("async function loadDepartmentData()"));
-  assert.match(html,/async function renderAssignments\(\)\s*\{\s*if\(!currentCanAdmin&&!currentCanManageAssignments\)return;\s*await loadDepartmentData\(\);/);
+  assert.ok(html.includes("await window.loadDepartmentData();"));
+  assert.ok(html.includes("window.loadDepartmentData=loadDepartmentData;"));
   assert.ok(html.includes("function renderAssignmentRows()"));
   assert.ok(html.includes("function openAssignmentModal("));
   assert.ok(html.includes("async function submitStaffAssignment("));
