@@ -377,6 +377,7 @@ style.textContent=[
 "#page-assignments .swat3-settings-trigger[hidden]{display:none!important}",
 "#page-assignments .swat3-settings-trigger{display:inline-flex;align-items:center;gap:9px;border:1px solid rgba(223,53,68,.65);background:linear-gradient(135deg,#25202a,#111722);color:#fff;font-weight:850;min-height:40px}",
 "#page-assignments .swat3-settings-trigger span:first-child{color:#ef5965;font-size:18px}",
+"#page-assignments.redline-swat-step3 #fbiDepartmentSettingsButton{display:none!important}",
 "#page-assignments .swat3-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:0 0 14px}",
 "#page-assignments .swat3-stat{padding:15px 16px;border:1px solid #2e3a4b;border-radius:12px;background:linear-gradient(145deg,#172235,#0c121d);box-shadow:0 8px 20px #0003;display:grid;gap:8px}",
 "#page-assignments .swat3-stat span{color:#9eacbf;font-size:11px;font-weight:700}",
@@ -417,9 +418,10 @@ style.textContent=[
 ".swat3-settings-note span{color:#9eacbf;font-size:11px;line-height:1.7}",
 ".swat3-settings-content .swat3-catalog-panel{margin:0!important;width:100%;box-sizing:border-box}",
 ".swat3-settings-content .swat3-prefix-field{padding:13px;border:1px solid #303e52;border-radius:10px;background:#0e1724}",
-"body.swat3-settings-open{overflow:hidden}",
+".swat3-settings-dialog{width:min(1040px,100%);max-height:min(94vh,1100px)}",,".swat3-settings-content{padding:20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start}",".swat3-settings-note{grid-column:1/-1;display:grid;gap:6px;padding:14px 16px;border:1px solid rgba(215,55,70,.35);border-radius:11px;background:linear-gradient(110deg,rgba(160,35,48,.13),rgba(17,25,37,.85))}",".swat3-catalog-section{min-width:0;padding:16px;border:1px solid #34455d;border-radius:13px;background:linear-gradient(145deg,#141f2e,#0d1521);display:grid;gap:13px}",".swat3-catalog-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:11px;border-bottom:1px solid #2a3a50}",".swat3-catalog-kicker{display:block;margin-bottom:5px;color:#e25a67;font-size:9px;font-weight:950;letter-spacing:1.3px}",".swat3-catalog-heading h3{margin:0;color:#f5f7fb;font-size:16px;font-weight:950}",".swat3-catalog-heading p{margin:5px 0 0;color:#98a8bd;font-size:10px;line-height:1.75}",".swat3-count-chip{flex:0 0 auto;padding:6px 9px;border:1px solid #3c4e66;border-radius:8px;background:#0d1724;color:#c3d0df;font-size:10px;font-weight:850;white-space:nowrap}",".swat3-prefix-editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.65fr);gap:10px;align-items:end}",".swat3-input-wrap{display:grid;gap:7px;min-width:0}",".swat3-input-wrap label{color:#cbd6e5;font-size:11px;font-weight:850}",".swat3-input-wrap input{width:100%;min-height:44px;box-sizing:border-box;border:1px solid #40546f;border-radius:9px;background:#0a1320;color:#f7f9fc;padding:10px 12px;font:inherit;font-size:12px;direction:ltr;text-align:left}",".swat3-input-wrap input:focus{outline:2px solid rgba(220,47,63,.27);border-color:#d94b57}",".swat3-next-preview{min-height:44px;display:grid;align-content:center;gap:4px;padding:7px 10px;border:1px solid #35475f;border-radius:9px;background:#111d2b}",".swat3-next-preview span{color:#91a3ba;font-size:9px}",".swat3-next-preview strong{color:#f1c46d;font-size:14px;font-weight:950;direction:ltr;text-align:left}",".swat3-catalog-actions{display:flex;gap:9px;flex-wrap:wrap}",".swat3-catalog-actions .btn,.swat3-rank-editor .btn{min-height:41px;padding:9px 13px;border-radius:9px;font-size:11px;font-weight:900}",".swat3-catalog-actions .btn.primary,.swat3-rank-editor .btn.primary{border:1px solid #e14d5a;background:linear-gradient(135deg,#d93445,#882432);color:#fff}",".swat3-catalog-list-head{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#dce5f0;font-size:11px}",".swat3-catalog-list-head span{color:#8798ad;font-size:9px;text-align:left}",".swat3-catalog-list{display:grid;gap:7px;max-height:270px;overflow:auto;padding:2px 3px 2px 0}",".swat3-catalog-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:10px 11px;border:1px solid #2c3e54;border-radius:9px;background:#101a28}",".swat3-catalog-row-main{display:flex;align-items:center;gap:10px;min-width:0}",".swat3-catalog-row-main>div{display:grid;gap:4px;min-width:0}",".swat3-catalog-row-main strong{color:#edf2f8;font-size:11px;font-weight:850;overflow-wrap:anywhere}",".swat3-catalog-row-main small{color:#8294aa;font-size:9px}",".swat3-code-icon,.swat3-rank-icon{display:grid;place-items:center;width:31px;height:31px;flex:0 0 31px;border:1px solid #46536b;border-radius:8px;background:#18263a;color:#f0c66e;font-size:14px;font-weight:950}",".swat3-rank-icon{color:#e58a94;border-color:#66414a;background:#2a1b27}",".swat3-catalog-row-tools{display:flex;align-items:center;gap:8px;flex:0 0 auto}",".swat3-usage{padding:5px 8px;border-radius:999px;font-size:9px;font-weight:850;white-space:nowrap}",".swat3-usage.available{color:#9be2bd;background:rgba(42,164,107,.12);border:1px solid rgba(42,164,107,.33)}",".swat3-usage.used{color:#edc779;background:rgba(206,158,73,.1);border:1px solid rgba(206,158,73,.3)}",".swat3-delete-button{min-height:31px;padding:5px 9px;border:1px solid rgba(190,68,79,.55);border-radius:7px;background:rgba(153,39,52,.16);color:#ffb1b8;font-size:10px;font-weight:850;cursor:pointer}",".swat3-delete-button:hover:not(:disabled){background:rgba(180,44,58,.32)}",".swat3-delete-button:disabled{opacity:.35;cursor:not-allowed}",".swat3-empty-state{padding:17px 12px;border:1px dashed #3b506b;border-radius:9px;color:#91a3ba;text-align:center;font-size:10px;line-height:1.7}",".swat3-rank-editor{grid-template-columns:minmax(0,1fr) auto}",".swat3-settings-status{grid-column:1/-1;min-height:18px;padding:9px 11px;border:1px solid #30425a;border-radius:8px;background:#0e1927;color:#b8c9dd;font-size:10px}",".swat3-settings-status.error{border-color:rgba(213,83,83,.4);color:#ffaaaa;background:rgba(136,39,39,.12)}","body.swat3-settings-open{overflow:hidden}",
 "@media(max-width:900px){#page-assignments .swat3-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}",
-"@media(max-width:650px){#page-assignments.redline-swat-step3 .redline-form-grid{grid-template-columns:1fr}#page-assignments .swat3-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.swat3-settings-backdrop{padding:8px}.swat3-settings-dialog{max-height:96vh;border-radius:12px}.swat3-settings-head{padding:14px}.swat3-settings-content{padding:12px}}"
+"@media(max-width:800px){.swat3-settings-content{grid-template-columns:1fr}.swat3-settings-note,.swat3-settings-status{grid-column:1}.swat3-catalog-section{padding:13px}}",
+"@media(max-width:650px){#page-assignments.redline-swat-step3 .redline-form-grid{grid-template-columns:1fr}#page-assignments .swat3-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.swat3-settings-backdrop{padding:8px}.swat3-settings-dialog{max-height:96vh;border-radius:12px}.swat3-settings-head{padding:14px}.swat3-settings-content{padding:12px}.swat3-prefix-editor,.swat3-rank-editor{grid-template-columns:1fr}.swat3-catalog-list-head{align-items:flex-start;flex-direction:column}.swat3-catalog-row{align-items:flex-start}.swat3-catalog-row-tools{flex-wrap:wrap;justify-content:flex-end}}"
 ].join("\n");
 document.head.appendChild(style);
 var originalFilter=window.redlineFilterDepartmentRows;
@@ -458,22 +460,141 @@ settingsButton.addEventListener("click",openSettings);
 modal.querySelector(".swat3-settings-close").addEventListener("click",closeSettings);
 modal.addEventListener("click",function(event){if(event.target===modal)closeSettings();});
 document.addEventListener("keydown",function(event){if(event.key==="Escape"&&!modal.hidden)closeSettings();});
-function refreshSettingsPanel(){
+function refreshSettingsPanel(statusMessage,statusError){
  if(!isSwat()||!modalContent)return;
- var layout=workspace.querySelector(".redline-dept-layout");if(!layout)return;
- var panels=Array.prototype.filter.call(layout.children,function(node){return node.classList&&node.classList.contains("panel");});
- var assignmentPanel=panels[0]||null,catalogPanel=panels[1]||null;
- var prefixField=assignmentPanel?assignmentPanel.querySelector("#redlineDeptPrefix"):null;
- prefixField=prefixField&&prefixField.closest(".redline-field");
- if(!prefixField&&!catalogPanel)return;
- modalContent.innerHTML="";
- var intro=document.createElement("div");
- intro.className="swat3-settings-note";
- intro.innerHTML='<strong>إعدادات السوات مستقلة</strong><span>إدارة بادئة أكواد Alpha، وإضافة الأكواد، وإضافة أو حذف City Rank الخاصة بقطاع S.W.A.T.</span>';
- modalContent.appendChild(intro);
- if(prefixField){prefixField.classList.add("swat3-prefix-field");modalContent.appendChild(prefixField);}
- if(catalogPanel){catalogPanel.classList.add("swat3-catalog-panel");modalContent.appendChild(catalogPanel);}
+ var state=readState(),data=state&&state.data;
+ if(!data){
+  modalContent.innerHTML='<div class="swat3-settings-note"><strong>إعدادات S.W.A.T</strong><span>جارٍ تحميل بيانات القطاع...</span></div>';
+  return;
+ }
+ var cityRanks=data.cityRanksByDepartment&&Array.isArray(data.cityRanksByDepartment.swat)?data.cityRanksByDepartment.swat:[];
+ var callsigns=data.callsignsByDepartment&&Array.isArray(data.callsignsByDepartment.swat)?data.callsignsByDepartment.swat:[];
+ var settings=data.prefixes&&data.prefixes.swat?data.prefixes.swat:{prefix:"Alpha ",next_number:1};
+ var prefix=String(settings.prefix||"Alpha ").trim();
+ var nextNumber=Number(settings.next_number||1);
+ function rankUsage(key){
+  return (data.members||[]).filter(function(member){
+   var assignment=member.departments&&member.departments.swat;
+   return assignment&&assignment.status==="assigned"&&String(assignment.city_rank_key||"")===String(key);
+  }).length;
+ }
+ function codePreview(value,number){
+  var clean=String(value||"").trim();
+  if(!clean)return "—";
+  return clean+(/[\\s-]$/.test(clean)?"":" ")+String(number||1);
+ }
+ modalContent.innerHTML=
+ '<div class="swat3-settings-note"><strong>إعدادات قطاع S.W.A.T</strong><span>غيّر بادئة أكواد النداء كما تريد، وأنشئ الأكواد بالتسلسل، وأدر City Rank الخاصة بالسوات فقط. لن يتم تغيير تعيينات الأعضاء عند تغيير البادئة.</span></div>'+
+ '<section class="swat3-catalog-section swat3-callsign-section">'+
+  '<div class="swat3-catalog-heading"><div><span class="swat3-catalog-kicker">CALL SIGN MANAGEMENT</span><h3>إدارة أكواد النداء</h3><p>اكتب البادئة التي تريدها، وسيُضاف رقم التسلسل التالي تلقائيًا عند إنشاء كود جديد.</p></div><span class="swat3-count-chip">'+callsigns.length+' كود</span></div>'+
+  '<div class="swat3-prefix-editor">'+
+   '<div class="swat3-input-wrap"><label for="swatSettingsPrefix">بادئة أكواد النداء</label><input id="swatSettingsPrefix" maxlength="20" autocomplete="off" value="'+escapeHtml(prefix)+'" placeholder="مثال: Alpha أو C أو A أو Ninja"></div>'+
+   '<div class="swat3-next-preview"><span>الكود التالي عند الإضافة</span><strong id="swatSettingsNextPreview">'+escapeHtml(codePreview(prefix,nextNumber))+'</strong></div>'+
+  '</div>'+
+  '<div class="swat3-catalog-actions"><button type="button" class="btn" data-swat-setting-action="save-prefix">حفظ البادئة</button><button type="button" class="btn primary" data-swat-setting-action="add-callsign">＋ إضافة كود نداء جديد</button></div>'+
+  '<div class="swat3-catalog-list-head"><strong>الأكواد المسجلة</strong><span>الكود المستخدم لا يمكن حذفه حتى يتم إنهاء تعيينه</span></div>'+
+  '<div class="swat3-catalog-list swat3-callsign-list">'+(callsigns.length?callsigns.map(function(item){
+   var used=Boolean(item.used_by);
+   return '<div class="swat3-catalog-row"><div class="swat3-catalog-row-main"><span class="swat3-code-icon">#</span><div><strong>'+escapeHtml(item.callsign)+'</strong><small>'+(used?'محجوز لعضو في القطاع':'متاح للتعيين')+'</small></div></div><div class="swat3-catalog-row-tools"><span class="swat3-usage '+(used?'used':'available')+'">'+(used?'محجوز':'متاح')+'</span><button type="button" class="swat3-delete-button" data-swat-delete-callsign="'+escapeHtml(item.callsign)+'" '+(used?'disabled title="هذا الكود مستخدم في تعيين حالي"':'')+'>حذف</button></div></div>';
+  }).join(""):'<div class="swat3-empty-state">لا توجد أكواد نداء في الكتالوج حتى الآن.</div>')+'</div>'+
+ '</section>'+
+ '<section class="swat3-catalog-section swat3-city-section">'+
+  '<div class="swat3-catalog-heading"><div><span class="swat3-catalog-kicker">CITY RANK MANAGEMENT</span><h3>إدارة City Rank</h3><p>أضف المسميات التي تريدها أو احذف المسميات القديمة من كتالوج S.W.A.T.</p></div><span class="swat3-count-chip">'+cityRanks.length+' رتبة</span></div>'+
+  '<div class="swat3-prefix-editor swat3-rank-editor">'+
+   '<div class="swat3-input-wrap"><label for="swatSettingsNewCityRank">اسم City Rank الجديدة</label><input id="swatSettingsNewCityRank" maxlength="80" autocomplete="off" placeholder="اكتب اسم City Rank بنفسك"></div>'+
+   '<button type="button" class="btn primary" data-swat-setting-action="add-city-rank">＋ إضافة City Rank</button>'+
+  '</div>'+
+  '<div class="swat3-catalog-list swat3-city-list">'+(cityRanks.length?cityRanks.map(function(rank){
+   var uses=rankUsage(rank.key);
+   return '<div class="swat3-catalog-row"><div class="swat3-catalog-row-main"><span class="swat3-rank-icon">◆</span><div><strong>'+escapeHtml(rank.label)+'</strong><small>'+(uses?uses+' تعيين يستخدم هذه الرتبة':'غير مستخدمة في أي تعيين')+'</small></div></div><div class="swat3-catalog-row-tools"><button type="button" class="swat3-delete-button" data-swat-delete-city-rank="'+escapeHtml(rank.key)+'">حذف</button></div></div>';
+  }).join(""):'<div class="swat3-empty-state">لا توجد City Rank مضافة حاليًا. اكتب أول رتبة وأضفها.</div>')+'</div>'+
+ '</section>'+
+ '<div class="swat3-settings-status" id="swat3SettingsStatus" aria-live="polite">'+escapeHtml(statusMessage||"")+'</div>';
+ if(statusError){
+  var statusNode=modalContent.querySelector("#swat3SettingsStatus");
+  if(statusNode)statusNode.classList.add("error");
+ }
+ var prefixInput=modalContent.querySelector("#swatSettingsPrefix");
+ var preview=modalContent.querySelector("#swatSettingsNextPreview");
+ if(prefixInput&&preview&&!prefixInput.dataset.previewBound){
+  prefixInput.addEventListener("input",function(){preview.textContent=codePreview(prefixInput.value,nextNumber);});
+  prefixInput.dataset.previewBound="1";
+ }
 }
+async function swatSettingsPost(payload){
+ var response=await fetch("/api/admin/members",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+ var result=await response.json().catch(function(){return {};});
+ if(!response.ok||result.ok===false)throw new Error(result.error||"تعذّر تنفيذ العملية.");
+ return result;
+}
+async function reloadSwatSettings(message){
+ if(typeof window.loadDepartmentData==="function")await window.loadDepartmentData();
+ refreshSettingsPanel(message||"تم تحديث إعدادات S.W.A.T.");
+ renderSwatStats();
+ renderSwatMembers();
+}
+function setSwatSettingsStatus(message,isError){
+ var node=modalContent&&modalContent.querySelector("#swat3SettingsStatus");
+ if(node){node.textContent=String(message||"");node.classList.toggle("error",Boolean(isError));}
+}
+modalContent.addEventListener("click",async function(event){
+ var button=event.target&&event.target.closest?event.target.closest("[data-swat-setting-action],[data-swat-delete-callsign],[data-swat-delete-city-rank]"):null;
+ if(!button||button.disabled)return;
+ var action=button.getAttribute("data-swat-setting-action");
+ var deleteCallsign=button.getAttribute("data-swat-delete-callsign");
+ var deleteRank=button.getAttribute("data-swat-delete-city-rank");
+ try{
+  if(action==="save-prefix"||action==="add-callsign"){
+   var prefixInput=modalContent.querySelector("#swatSettingsPrefix");
+   var prefix=String(prefixInput&&prefixInput.value||"").trim();
+   if(!prefix){setSwatSettingsStatus("اكتب بادئة كود النداء أولًا.",true);return;}
+   button.disabled=true;
+   if(action==="save-prefix"){
+    setSwatSettingsStatus("جارٍ حفظ البادئة...");
+    await swatSettingsPost({action:"set_department_call_prefix",department:"swat",prefix:prefix});
+    await reloadSwatSettings("تم حفظ البادئة. الرقم التالي محفوظ دون إعادة ضبط التسلسل.");
+   }else{
+    setSwatSettingsStatus("جارٍ حفظ البادئة وإنشاء كود النداء التالي...");
+    await swatSettingsPost({action:"set_department_call_prefix",department:"swat",prefix:prefix});
+    var created=await swatSettingsPost({action:"add_department_callsign",department:"swat",prefix:prefix});
+    await reloadSwatSettings("تم إنشاء كود النداء "+String(created.callsign||"")+" بنجاح.");
+   }
+   return;
+  }
+  if(action==="add-city-rank"){
+   var rankInput=modalContent.querySelector("#swatSettingsNewCityRank");
+   var label=String(rankInput&&rankInput.value||"").trim();
+   if(!label){setSwatSettingsStatus("اكتب اسم City Rank أولًا.",true);return;}
+   button.disabled=true;setSwatSettingsStatus("جارٍ إضافة City Rank...");
+   await swatSettingsPost({action:"add_department_city_rank",department:"swat",label:label});
+   await reloadSwatSettings("تمت إضافة City Rank: "+label);
+   return;
+  }
+  if(deleteCallsign){
+   if(!window.confirm("حذف كود النداء "+deleteCallsign+" من كتالوج S.W.A.T؟ لا يمكن حذف كود مستخدم في تعيين حالي."))return;
+   button.disabled=true;setSwatSettingsStatus("جارٍ حذف كود النداء...");
+   await swatSettingsPost({action:"delete_department_callsign",department:"swat",callsign:deleteCallsign});
+   await reloadSwatSettings("تم حذف كود النداء "+deleteCallsign+".");
+   return;
+  }
+  if(deleteRank){
+   var d=readState()&&readState().data||{},ranks=d.cityRanksByDepartment&&d.cityRanksByDepartment.swat||[];
+   var rank=ranks.find(function(item){return String(item.key)===String(deleteRank);});
+   var used=(d.members||[]).filter(function(member){var assignment=member.departments&&member.departments.swat;return assignment&&assignment.status==="assigned"&&String(assignment.city_rank_key||"")===String(deleteRank);}).length;
+   var warning=used?" هذه الرتبة مستخدمة في "+used+" تعيين. حذفها سيزيل City Rank من هذه التعيينات مع الاحتفاظ بالأعضاء وتعيينات Discord وCall Sign.":"";
+   if(!window.confirm("حذف City Rank «"+String(rank&&rank.label||"")+"» من كتالوج S.W.A.T؟"+warning))return;
+   button.disabled=true;setSwatSettingsStatus("جارٍ حذف City Rank...");
+   await swatSettingsPost({action:"delete_department_city_rank",department:"swat",rank_key:deleteRank});
+   await reloadSwatSettings("تم حذف City Rank من الكتالوج.");
+   return;
+  }
+ }catch(error){
+  setSwatSettingsStatus(error&&error.message||"تعذّر تنفيذ العملية.",true);
+ }finally{
+  if(button&&button.isConnected)button.disabled=false;
+ }
+}
+);
 function renderSwatStats(){
  var data=readState(),members=data&&data.data&&Array.isArray(data.data.members)?data.data.members:[];
  var roles=data&&data.data&&data.data.rolesByDepartment&&Array.isArray(data.data.rolesByDepartment.swat)?data.data.rolesByDepartment.swat:[];
@@ -589,6 +710,7 @@ var style=document.createElement("style");
 style.id="redlineSwatAssignmentExperienceStyles";
 style.textContent=[
 "#page-assignments.redline-swat-step3 .assignment-summary{display:none!important}",
+"#page-assignments.redline-swat-experience-step4 #fbiDepartmentSettingsButton{display:none!important}",
 "#page-assignments.redline-swat-step3 #legacyAssignmentMarkup,#page-assignments.redline-swat-step3 #assignmentModal,#page-assignments.redline-swat-step3 #assignmentBotNotice,#page-assignments.redline-swat-step3 #assignmentSyncNotice,#page-assignments.redline-swat-step3 #redlineDepartmentNotice{display:none!important}",
 "#page-assignments.redline-swat-step3 .redline-dept-layout.swat4-editor-placeholder{display:none!important}",
 "#page-assignments.redline-swat-step3 .swat3-stats{margin:0 0 15px!important}",
