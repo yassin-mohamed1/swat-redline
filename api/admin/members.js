@@ -976,11 +976,11 @@ async function handleDepartmentCallsign(url,key,user,body,res) {
     let prefix=String(body.prefix||"").trim();
     if(!prefix||prefix.length>20)return send(res,400,{error:"اكتب بادئة كود نداء من 1 إلى 20 حرفًا."});
     if(prefix.toLowerCase()==="alpha")prefix="Alpha ";
-    else if(!prefix.endsWith("-"))prefix+=" ";
+    else if(department==="swat"&&!prefix.endsWith("-"))prefix+=" ";
     const old=await supabase(url,key,"staff_department_call_settings?department=eq."+department+"&select=prefix,next_number&limit=1");
     if(!old.ok)return send(res,503,{error:"تعذّرت قراءة إعدادات كود النداء."});
     const previous=(await old.json())[0];
-    const nextNumber=Number(previous?.next_number||1);
+    const nextNumber=department==="swat"?Number(previous?.next_number||1):(changed?1:Number(previous?.next_number||1));
     const saved=await supabase(url,key,"staff_department_call_settings?on_conflict=department",{
       method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=representation"},
       body:JSON.stringify({department,prefix,next_number:nextNumber,updated_by_discord_id:user.id,updated_at:new Date().toISOString()})
@@ -1041,11 +1041,11 @@ async function handleDepartmentCallsign(url,key,user,body,res) {
     let prefix=String(body.prefix||"").trim();
     if(!prefix||prefix.length>20)return send(res,400,{error:"اكتب بادئة كود النداء أولًا."});
     if(prefix.toLowerCase()==="alpha")prefix="Alpha ";
-    else if(!prefix.endsWith("-"))prefix+=" ";
+    else if(department==="swat"&&!prefix.endsWith("-"))prefix+=" ";
     const settingsRes=await supabase(url,key,"staff_department_call_settings?department=eq."+department+"&select=prefix,next_number&limit=1");
     if(!settingsRes.ok)return send(res,503,{error:"تعذّر قراءة إعدادات كود النداء."});
     const existingSettings=(await settingsRes.json())[0];
-    let nextNumber=Number(existingSettings?.next_number||1);
+    let nextNumber=department==="swat"?Number(existingSettings?.next_number||1):(String(existingSettings?.prefix||"")===prefix?Number(existingSettings?.next_number||1):1);
     for(let attempt=0;attempt<100;attempt++){
       const callsign=prefix+String(nextNumber);
       const used=await supabase(url,key,"staff_department_assignments?department=eq."+department+"&status=eq.assigned&callsign=eq."+encodeURIComponent(callsign)+"&select=discord_user_id&limit=1");
