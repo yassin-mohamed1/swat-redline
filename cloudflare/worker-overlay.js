@@ -236,8 +236,13 @@ export default {
     if(url.pathname==="/"||url.pathname==="/index.html"){
       try{return await fetchUpdatedIndex(request,env,ctx);}
       catch(error){
-        console.error("REDLINE assignment overlay failed:",error?.message||"unknown");
-        return new Response("The portal could not load the updated page.",{status:503,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
+        console.error("REDLINE assignment overlay failed; serving the original portal page:",error?.message||"unknown");
+        try {
+          return await legacy.fetch(request,env,ctx);
+        } catch(fallbackError) {
+          console.error("REDLINE original portal fallback failed:",fallbackError?.message||"unknown");
+          return new Response("The portal is temporarily unavailable. Please refresh in a moment.",{status:503,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
+        }
       }
     }
     return legacy.fetch(request,env,ctx);
