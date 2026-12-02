@@ -57,7 +57,7 @@ test("appointments overlay keeps department tabs, legacy member controls and the
   const html = await read("../index.html");
   const marker = "const ASSIGNMENT_PAGE = ";
   const pageStart = overlay.indexOf(marker) + marker.length;
-  const pageEnd = overlay.indexOf('";' + String.fromCharCode(10) + String.fromCharCode(10) + "function toNodeHeaders", pageStart);
+  const pageEnd = overlay.indexOf('"' + String.fromCharCode(10) + String.fromCharCode(10) + "function toNodeHeaders", pageStart);
   assert.ok(pageStart > marker.length && pageEnd > pageStart);
   const page = JSON.parse(overlay.slice(pageStart, pageEnd + 1));
   for (const element of [
