@@ -248,9 +248,9 @@ async function fetchUpdatedIndex(request,env,ctx) {
  }).join('')||'<div class="empty" style="grid-column:1/-1">لم يتم إرجاع أي رولات من Discord.</div>';
 }`;
   const discordRolesRendererStart=html.indexOf('function renderAssignmentRoles(){');
-  const discordRolesRendererEnd=html.indexOf('\\nfunction renderAssignmentRolePicker(',discordRolesRendererStart);
+  const discordRolesRendererEnd=html.indexOf('\nfunction renderAssignmentRolePicker(',discordRolesRendererStart);
   if(discordRolesRendererStart>=0&&discordRolesRendererEnd>discordRolesRendererStart){
-    html=html.slice(0,discordRolesRendererStart)+discordRolesRenderer+'\\n'+html.slice(discordRolesRendererEnd+1);
+    html=html.slice(0,discordRolesRendererStart)+discordRolesRenderer+'\n'+html.slice(discordRolesRendererEnd+1);
   }else console.warn("Discord Roles renderer was not found in the portal asset.");
   const renderOld='async function renderAssignments(){\n if(!currentCanAdmin&&!currentCanManageAssignments)return;\n await loadDepartmentData();\n}';
   const renderNew='async function renderAssignments(){\n if(!currentCanAdmin&&!currentCanManageAssignments)return;\n if(typeof window.loadDepartmentData!=="function"){\n  const message="محمّل بيانات التعيينات غير جاهز. حدّث الصفحة وحاول مرة أخرى.";\n  const status=document.getElementById("unitCardOrderStatus");\n  if(status)status.textContent=message;\n  return;\n }\n await window.loadDepartmentData();\n}';
