@@ -1008,6 +1008,21 @@ async function fetchUpdatedIndex(request,env,ctx) {
   const contentType=response.headers.get("content-type")||"";
   if(!response.ok||!contentType.toLowerCase().includes("text/html"))return response;
   let html=await response.text();
+  // The production portal HTML is embedded in the legacy Worker module.
+  // Keep Sheriff role selection optional in the served HTML without rebuilding
+  // or replacing that preserved legacy asset bundle.
+  const sheriffRoleValidationOld='if(action==="save_department_assignment"&&!rankRoleIds.length){deptStatus("اختر رتبة Discord واحدة على الأقل.","error");return;}';
+  const sheriffRoleValidationNew='if(action==="save_department_assignment"&&dept!=="sheriff"&&!rankRoleIds.length){deptStatus("اختر رتبة Discord واحدة على الأقل.","error");return;}';
+  const sheriffSavingStatusOld='deptStatus("جارٍ حفظ التعيين ومزامنة Discord...");';
+  const sheriffSavingStatusNew='deptStatus(dept==="sheriff"&&!rankRoleIds.length?"جارٍ حفظ تعيين الشريف دون تغيير رتب Discord...":"جارٍ حفظ التعيين ومزامنة Discord...");';
+  const sheriffSuccessStatusOld='deptStatus(action==="remove_department_assignment"?"تم إنهاء تعيين القطاع المحدد فقط.":"تم حفظ التعيين ومزامنة رتب Discord.","success");';
+  const sheriffSuccessStatusNew='deptStatus(action==="remove_department_assignment"?"تم إنهاء تعيين القطاع المحدد فقط.":dept==="sheriff"&&!rankRoleIds.length?"تم حفظ تعيين الشريف دون تغيير رتب Discord.":"تم حفظ التعيين ومزامنة رتب Discord.","success");';
+  if(html.includes(sheriffRoleValidationOld))html=html.replace(sheriffRoleValidationOld,sheriffRoleValidationNew);
+  else if(!html.includes(sheriffRoleValidationNew))console.warn("Sheriff optional Discord-role validation was not found in the embedded portal HTML.");
+  if(html.includes(sheriffSavingStatusOld))html=html.replace(sheriffSavingStatusOld,sheriffSavingStatusNew);
+  else if(!html.includes(sheriffSavingStatusNew))console.warn("Sheriff no-sync saving status was not found in the embedded portal HTML.");
+  if(html.includes(sheriffSuccessStatusOld))html=html.replace(sheriffSuccessStatusOld,sheriffSuccessStatusNew);
+  else if(!html.includes(sheriffSuccessStatusNew))console.warn("Sheriff no-sync success status was not found in the embedded portal HTML.");
   const navOld='<button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات</button>';
   if(html.includes(navOld))html=html.replace(navOld,'<button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات والاستقالات</button>');
   if(html.includes(navOld))html=html.replace(navOld,'<button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات والاستقالات</button>');
