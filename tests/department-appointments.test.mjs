@@ -114,3 +114,20 @@ test("S.W.A.T sector maps the live Deputy Commander role name and renders all di
   assert.ok(overlay.includes("data-swat-edit"));
   assert.ok(overlay.includes("observer.observe(workspace,{childList:true})"));
 });
+
+
+test("SHERIFF offers a manual Badge / Call Sign catalogue with blank defaults and safe deletion", async () => {
+  const api = await read("../api/admin/members.js");
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  assert.ok(api.includes('sheriff:{prefix:"",next_number:1}'));
+  assert.ok(api.includes('body.action==="add_department_custom_callsign"'));
+  assert.ok(api.includes('body.action==="delete_department_callsign"'));
+  assert.ok(api.includes('body.action==="add_department_custom_callsign"||body.action==="delete_department_callsign"'));
+  assert.ok(overlay.includes("const SHERIFF_DEPARTMENT_RUNTIME_PATCH = String.raw"));
+  assert.ok(overlay.includes('id="redlineSheriffDepartmentRuntime"'));
+  assert.ok(overlay.includes("إعدادات قطاع SHERIFF"));
+  assert.ok(overlay.includes("Badge / Call Sign"));
+  assert.ok(overlay.includes("جميع أفراد دليل الأفراد"));
+  assert.ok(overlay.includes("data-sheriff-edit"));
+  assert.ok(overlay.includes("syncPrefixControls"));
+});
