@@ -1067,7 +1067,7 @@ async function handlePublishDepartmentCard(url,key,token,guildId,user,body,res) 
   const bytes=Uint8Array.from(atob(match[1]),ch=>ch.charCodeAt(0));
   const reference=crypto.randomUUID();
   const embed={
-    color:0xD92735,description:"**"+String(name).replace(/[\\_*~|>]/g,"\\async function handleSaveCityRank(url,key,user,body,res){").slice(0,150)+"**",
+    color:0xD92735,description:"**"+String(name).replace(/[\\_*~|>]/g,ch=>String.fromCharCode(92)+ch).slice(0,150)+"**",
     image:{url:"attachment://redline-personnel-card.png"},
     footer:{text:"REDLINE • PERSONNEL ID"},
     timestamp:new Date().toISOString()
