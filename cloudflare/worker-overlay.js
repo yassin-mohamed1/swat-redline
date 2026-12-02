@@ -692,7 +692,7 @@ function applyMode(){
  var tabs=page.querySelector("#redlineDepartmentTabs");if(tabs)tabs.hidden=swat;
  var summary=page.querySelector(".assignment-summary");if(summary)summary.hidden=swat;
  var roleGrid=page.querySelector("#assignmentRoleCards"),rolePanel=roleGrid&&roleGrid.closest(".panel");if(rolePanel)rolePanel.hidden=swat;
- var orderPanel=page.querySelector("#unitCardOrderPanel");if(orderPanel)orderPanel.hidden=!swat;
+ var orderPanel=page.querySelector("#unitCardOrderPanel");if(orderPanel&&!orderPanel.closest("#redlineDiscordRolesEmbedded"))orderPanel.hidden=!swat;
  var cardButton=page.querySelector("#openRedlineCardManagerButton");if(cardButton)cardButton.hidden=!swat;
  settingsButton.hidden=!swat;
  if(title)title.textContent=swat?"تعيينات S.W.A.T":originalTitle;
@@ -1631,7 +1631,7 @@ css.id="redlineFbiStep5Css";
 css.textContent=[
 "#page-assignments.redline-fbi-step5 .redline-dept-layout{grid-template-columns:minmax(0,1fr)!important}",
 "#page-assignments.redline-fbi-step5 .redline-dept-layout>.panel:nth-child(2){display:none!important}",
-"#page-assignments.redline-fbi-step5 .assignment-summary,#page-assignments.redline-fbi-step5 #unitCardOrderPanel,#page-assignments.redline-fbi-step5 #legacyAssignmentMarkup,#page-assignments.redline-fbi-step5 #assignmentBotNotice,#page-assignments.redline-fbi-step5 #assignmentSyncNotice,#page-assignments.redline-fbi-step5 #openRedlineCardManagerButton,#page-assignments.redline-fbi-step5 #swatDepartmentSettingsButton,#page-assignments.redline-fbi-step5 .sheriff4-settings-trigger,#page-assignments.redline-fbi-step5 #assignmentRoleCards,#page-assignments.redline-fbi-step5 #redlineDepartmentTabs{display:none!important}",
+"#page-assignments.redline-fbi-step5 .assignment-summary,#page-assignments.redline-fbi-step5 #legacyAssignmentMarkup,#page-assignments.redline-fbi-step5 #assignmentBotNotice,#page-assignments.redline-fbi-step5 #assignmentSyncNotice,#page-assignments.redline-fbi-step5 #openRedlineCardManagerButton,#page-assignments.redline-fbi-step5 #swatDepartmentSettingsButton,#page-assignments.redline-fbi-step5 .sheriff4-settings-trigger,#page-assignments.redline-fbi-step5 #assignmentRoleCards,#page-assignments.redline-fbi-step5 #redlineDepartmentTabs{display:none!important}",
 "#page-assignments.redline-fbi-step5 .redline-dept-layout>.panel{width:100%;min-width:0}",
 "#page-assignments.redline-fbi-step5 .redline-control{border-color:#395778;background:#101a28;color:#f4f7fc}",
 "#page-assignments #redlineFbiStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}",
@@ -1795,7 +1795,7 @@ style.textContent=[
 "#page-assignments.redline-sheriff-step4 .redline-control:focus{outline:2px solid rgba(215,165,44,.32);border-color:#d7a52c}",
 "#page-assignments.redline-sheriff-step4 #redlineDeptPrefix{display:none!important}",
 "#page-assignments.redline-sheriff-step4 .redline-dept-layout>.panel:nth-child(2){display:none!important}",
-"#page-assignments.redline-sheriff-step4 .assignment-summary,#page-assignments.redline-sheriff-step4 #unitCardOrderPanel,#page-assignments.redline-sheriff-step4 #legacyAssignmentMarkup,#page-assignments.redline-sheriff-step4 #assignmentBotNotice,#page-assignments.redline-sheriff-step4 #assignmentSyncNotice{display:none!important}",
+"#page-assignments.redline-sheriff-step4 .assignment-summary,#page-assignments.redline-sheriff-step4 #legacyAssignmentMarkup,#page-assignments.redline-sheriff-step4 #assignmentBotNotice,#page-assignments.redline-sheriff-step4 #assignmentSyncNotice{display:none!important}",
 "#page-assignments.redline-sheriff-step4 #openRedlineCardManagerButton,#page-assignments.redline-sheriff-step4 #swatDepartmentSettingsButton,#page-assignments.redline-sheriff-step4 .swat3-settings-trigger{display:none!important}",
 "#page-assignments.redline-sheriff-step4 #assignmentRoleCards{display:none!important}",
 "#page-assignments.redline-sheriff-step4 #redlineDepartmentTabs{display:none!important}",
@@ -2140,7 +2140,7 @@ function applyMode(){
  if(title)title.textContent="تعيينات SHERIFF";
  if(subtitle)subtitle.textContent="إدارة تعيينات الشريف ورتب Discord وBadge / Call Sign وCity Rank الخاصة بالشريف فقط.";
  hideSheriffForeignControls();
- refreshSettingsPanel();renderMembers();
+ renderSettingsPanel();renderMembers();
 }
 function schedule(){if(queued)return;queued=true;window.requestAnimationFrame(function(){queued=false;applyMode();});}
 var originalChoose=window.redlineChooseDepartment;
