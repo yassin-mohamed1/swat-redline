@@ -129,5 +129,40 @@ test("SHERIFF offers a manual Badge / Call Sign catalogue with blank defaults an
   assert.ok(overlay.includes("Badge / Call Sign"));
   assert.ok(overlay.includes("جميع أفراد دليل الأفراد"));
   assert.ok(overlay.includes("data-sheriff-edit"));
-  assert.ok(overlay.includes("syncPrefixControls"));
+  assert.ok(overlay.includes("sheriff4ManualBadgeInput"));
+  assert.ok(overlay.includes("sheriff4NewCityRank"));
+  assert.ok(overlay.includes("Badge / Call Sign Catalog"));
+});
+
+
+test("SHERIFF settings use the live page state and render editable manual Badge and City Rank catalogs", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  assert.ok(overlay.includes('typeof state!=="undefined"&&state&&typeof state==="object"'));
+  assert.ok(overlay.includes("sheriff4ManualBadgeInput"));
+  assert.ok(overlay.includes("sheriff4NewCityRank"));
+  assert.ok(overlay.includes('action:"add_department_custom_callsign",department:"sheriff"'));
+  assert.ok(overlay.includes('action:"add_department_city_rank",department:"sheriff"'));
+  assert.ok(overlay.includes('action:"delete_department_city_rank",department:"sheriff"'));
+  assert.ok(overlay.includes('member.departments&&member.departments.sheriff'));
+  assert.ok(overlay.includes('page.querySelector("#legacyAssignmentMarkup")'));
+  assert.ok(overlay.includes('page.querySelector("#swatDepartmentSettingsButton")'));
+  assert.ok(overlay.includes('page.querySelector("#openRedlineCardManagerButton")'));
+  assert.ok(overlay.includes('if(removeAutomaticSheriffCalls()&&typeof renderWorkspace==="function")renderWorkspace()'));
+  assert.ok(overlay.includes(".swat3-settings-trigger[hidden]"));
+});
+
+test("SHERIFF API ignores saved automatic prefixes and rejects automatic callsign generation", async () => {
+  const api = await read("../api/admin/members.js");
+  assert.ok(api.includes('for(const row of callSettings) if(row.department!=="sheriff")'));
+  assert.ok(api.includes('department==="sheriff"&&(body.action==="set_department_call_prefix"||body.action==="add_department_callsign")'));
+  assert.ok(api.includes("قطاع SHERIFF يستخدم Badge / Call Sign يدويًا فقط"));
+});
+
+test("SHERIFF member directory reads Sheriff assignment values only and suppresses Alpha codes", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const runtime = overlay.match(/const SHERIFF_DEPARTMENT_RUNTIME_PATCH = String\.raw`([\s\S]*?)`;/)?.[1] || "";
+  assert.ok(runtime.includes('member.departments&&member.departments.sheriff'));
+  assert.ok(runtime.includes('/^alpha(?:\\s|$)/i'));
+  assert.ok(runtime.includes('data-sheriff-edit'));
+  assert.ok(runtime.includes('page.querySelector("#legacyAssignmentMarkup")'));
 });
