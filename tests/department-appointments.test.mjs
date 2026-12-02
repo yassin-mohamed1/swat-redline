@@ -314,3 +314,66 @@ test("FBI uses the unified blue directory, a separate settings button/modal, and
   assert.ok(overlay.includes("window.closeFbiAssignmentExperienceModal"));
   assert.ok(overlay.includes('+"\\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\\n"+html.slice(bodyEnd)'));
 });
+
+ 
+test("portal sections are preloaded during the startup splash and use a short-lived API response cache", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const marker = "const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw";
+  const start = overlay.indexOf(marker);
+  const end = overlay.indexOf(String.fromCharCode(96) + ";", start);
+  assert.ok(start >= 0 && end > start);
+  const runtime = overlay.slice(start, end);
+  assert.ok(runtime.includes("apiCache"));
+  assert.ok(runtime.includes("apiInflight"));
+  assert.ok(runtime.includes("window.preloadPortalStartupData=async function()"));
+  for (const loader of [
+    'add("public-site-images"',
+    'add("personnel-and-login-activity"',
+    'add("department-assignments"',
+    'add("warnings"',
+    'add("attention-alerts"',
+    'add("attendance-and-leaves"',
+    'add("saved-discord-messages"',
+    'add("discord-message-channels"',
+    'add("discord-message-mentions"'
+  ]) assert.ok(runtime.includes(loader), "missing startup preload task: " + loader);
+  assert.ok(runtime.includes("function imageWorker()"));
+  assert.ok(runtime.includes("portalSplashHoldElapsed=true;dismissPortalSplash()"));
+  assert.ok(overlay.includes("await window.preloadPortalStartupData()"));
+  assert.ok(overlay.includes("portalBootReady=true;"));
+  assert.ok(overlay.includes("dismissPortalSplash();"));
+});
+
+test("Discord Roles has its own navigation page and no longer appears as a department tab", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const marker = "const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw";
+  const start = overlay.indexOf(marker), end = overlay.indexOf(String.fromCharCode(96) + ";", start);
+  const runtime = overlay.slice(start, end);
+  assert.ok(runtime.includes('id="page-discord-roles"'));
+  assert.ok(runtime.includes('id="discordRolesNav"'));
+  assert.ok(runtime.includes('data-page="discord-roles"'));
+  assert.ok(runtime.includes("window.renderDedicatedDiscordRolesPage"));
+  assert.ok(runtime.includes("save_admin_role_assignment"));
+  assert.ok(runtime.includes("remove_admin_roles"));
+  assert.ok(runtime.includes("admin_assignment"));
+  assert.ok(runtime.includes("data-admin-role"));
+  assert.ok(runtime.includes('#page-assignments #redlineDepartmentTabs [data-dept="discord"]{display:none!important}'));
+  assert.ok(overlay.includes("'discord-roles':'إدارة رتب وصلاحيات Discord'"));
+  assert.ok(overlay.includes("page==='discord-roles'&&currentCanAdmin"));
+});
+
+test("Discord administrative role updates cannot grant sector roles or remove protected/unmanageable roles", async () => {
+  const api = await read("../api/admin/members.js");
+  const start = api.indexOf("async function handleSaveAdminRoles(");
+  const end = api.indexOf("async function handlePublishDepartmentCard(", start);
+  assert.ok(start >= 0 && end > start);
+  const handler = api.slice(start, end);
+  assert.match(handler, /adminRoleNamePattern/);
+  assert.match(handler, /allowedAdminRoles/);
+  assert.match(handler, /protectedAdminRoleIds/);
+  assert.match(handler, /retainedDepartmentRoleIds/);
+  assert.match(handler, /allowedAdminRoleById\.get\(id\)\?\.assignable===true/);
+  assert.match(handler, /retainedPreviousAdminRoleIds/);
+  assert.match(handler, /persistedAdminRoleIds/);
+  assert.match(handler, /roles:original/);
+});
