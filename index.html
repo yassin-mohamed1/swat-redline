@@ -1757,21 +1757,21 @@ body.redline-card-manager-open{overflow:hidden}
 <div id="assignmentSyncNotice" class="notice" style="display:none;margin:0 0 14px"></div>
 <div class="panel" id="unitCardOrderPanel" style="margin-bottom:14px">
  <div class="panelhead">
-  <div><h3>ترتيب بطاقات الوحدات</h3><span class="sub">رتّب أعضاء SWAT UNITS. سيتم تفعيل النشر الجماعي بنفس القالب بعد اعتماد معاينة بطاقة العضو الأولى.</span></div>
+  <div><h3>ترتيب بطاقات الوحدات</h3><span class="sub">رتّب الأعضاء يدويًا واحفظ الترتيب. كل عضو يظهر مرة واحدة، وتُرسل له صورة بطاقة ثلاثية واحدة تجمع بيانات القطاعات التي ينتمي إليها.</span></div>
   <span class="tag gray" id="unitCardOrderCount">0 بطاقة</span>
  </div>
  <div class="panelbody">
   <div class="unit-order-status" id="unitCardOrderStatus" aria-live="polite">جارٍ تحميل ترتيب البطاقات...</div>
   <div class="unit-order-list" id="unitCardOrderRows" style="margin-top:11px"></div>
   <div class="assignment-actions" style="justify-content:space-between;margin-top:14px">
-   <button class="btn" type="button" onclick="resetUnitCardOrderToAlpha()">ترتيب حسب Alpha</button>
+   
    <button class="btn primary" id="saveUnitCardOrderButton" type="button" onclick="saveUnitCardOrder()" disabled>حفظ الترتيب</button>
   </div>
   <div class="assignment-actions" style="justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid #303744">
    <button class="btn danger" id="clearUnitChannelButton" type="button" onclick="clearUnitChannelMessages()">مسح كل رسائل الروم</button>
-   <button class="btn primary" id="publishUnitCardsButton" type="button" disabled title="سيتم تفعيله بعد اعتماد بطاقة SWAT UNITS الموحدة">النشر الجماعي بعد اعتماد القالب</button>
+   <button class="btn primary" id="publishUnitCardsButton" type="button" disabled title="ينشر صورة البطاقة الثلاثية لكل عضو حسب الترتيب المحفوظ">نشر جميع البطاقات الموحّدة</button>
   </div>
-  <div class="muted" style="margin-top:10px;line-height:1.8">ملاحظة: مسح رسائل الروم إجراء نهائي للرسائل فقط. النشر الجماعي متوقف مؤقتًا حتى نعتمد شكل البطاقة الموحدة ونتأكد من نتيجة عضو واحد.</div>
+  <div class="muted" style="margin-top:10px;line-height:1.8">ملاحظة: مسح رسائل الروم يحذف الرسائل فقط ويحافظ على الأعضاء والتعيينات والترتيب. النشر الجماعي يرسل بطاقة صورة واحدة لكل عضو لديه تعيين فعال.</div>
  </div>
 </div>
 <div id="redlineCardManagerModal" class="redline-card-manager-backdrop" hidden aria-hidden="true">
@@ -4744,9 +4744,7 @@ function unitCardCallsignNumber(member){
  return match?Number(match[1]):Number.MAX_SAFE_INTEGER;
 }
 function memberHasDepartmentAppointment(member){
- return ["swat","sheriff","fbi"].some(department=>
-  member?.departments?.[department]?.status==="assigned"
- );
+ return Boolean(member&&member.is_active!==false&&!member.is_banned&&["swat","sheriff","fbi"].some(department=>member?.departments?.[department]?.status==="assigned"));
 }
 function memberPrimaryDepartmentCallsign(member){
  return member?.departments?.swat?.callsign||
@@ -4919,40 +4917,40 @@ async function clearUnitChannelMessages(){
 }
 async function publishUnitCardsInOrder(){
  if(!currentCanAdmin||unitCardOrderBusy)return;
- if(unitCardOrderDirty){
-  toast('احفظ الترتيب أولًا قبل نشر البطاقات.');
-  return;
- }
- const count=unitCardOrderIds.length;
+ if(unitCardOrderDirty){toast('احفظ الترتيب أولًا قبل نشر البطاقات.');return;}
+ const ids=[...unitCardOrderIds],count=ids.length;
  if(!count){toast('لا توجد بطاقات جاهزة للنشر.');return;}
- if(!window.confirm('سيتم نشر '+count+' بطاقة في روم SWAT UNITS حسب الترتيب المحفوظ، بدايةً من أول بطاقة. يجب أن تكون الروم فارغة. متابعة؟'))return;
-
+ if(typeof window.renderRedlineTripleCardImages!=="function"){toast('محرّك إنشاء البطاقة الثلاثية غير جاهز. حدّث الصفحة وحاول مرة أخرى.');return;}
+ if(!window.confirm('سيتم إنشاء ونشر '+count+' صورة بطاقة ثلاثية، صورة واحدة لكل عضو لديه تعيين فعال، داخل روم SWAT UNITS وبالترتيب المحفوظ. يجب أن تكون الروم فارغة. متابعة؟'))return;
  const button=document.getElementById('publishUnitCardsButton');
  const clear=document.getElementById('clearUnitChannelButton');
  const status=document.getElementById('unitCardOrderStatus');
- unitCardOrderBusy=true;
- renderUnitCardOrder();
- if(button)button.textContent='جارٍ نشر البطاقات...';
+ unitCardOrderBusy=true;renderUnitCardOrder();
+ if(button)button.textContent='جارٍ تجهيز الصور...';
  if(clear)clear.disabled=true;
- if(status)status.textContent='جارٍ التحقق من الأعضاء ثم نشر البطاقات بالترتيب. لا تغلق الصفحة أثناء التنفيذ.';
+ if(status)status.textContent='جارٍ تجهيز صورة بطاقة واحدة لكل عضو ثم إرسالها بالترتيب المحفوظ. لا تغلق الصفحة أثناء التنفيذ.';
  try{
+  const cards=await window.renderRedlineTripleCardImages(ids);
+  if(!Array.isArray(cards)||cards.length!==ids.length)throw new Error('لم يتم تجهيز صورة مستقلة لكل عضو. لم يبدأ النشر.');
+  if(button)button.textContent='جارٍ النشر...';
+  if(status)status.textContent='تم تجهيز '+cards.length+' صورة. جارٍ إرسال البطاقات الموحّدة إلى Discord...';
   const response=await fetch('/api/admin/members',{
    method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({action:'publish_all_unit_cards'})
+   body:JSON.stringify({action:'publish_all_unit_cards',discord_user_ids:ids,cards})
   });
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.ok||!data.complete){
    const countText=Number.isFinite(Number(data.published_count))?' تم نشر '+Number(data.published_count)+' من '+Number(data.total_count||count)+' بطاقة.':'';
    throw new Error((data.error||'تعذّر نشر كل البطاقات.')+countText);
   }
-  toast('تم نشر '+Number(data.published_count||0)+' بطاقة في روم SWAT UNITS بالترتيب المحفوظ.');
+  toast('تم نشر '+Number(data.published_count||0)+' بطاقة ثلاثية موحّدة بالترتيب المحفوظ.');
   await renderAssignments();
  }catch(error){
   toast(error.message||'تعذّر نشر البطاقات.');
   if(status)status.textContent=error.message||'تعذّر نشر البطاقات.';
  }finally{
   unitCardOrderBusy=false;
-  if(button)button.textContent='نشر كل البطاقات بالترتيب';
+  if(button)button.textContent='نشر جميع البطاقات الموحّدة';
   renderUnitCardOrder();
  }
 }
