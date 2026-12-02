@@ -69,7 +69,7 @@ test("restored assignments page keeps original counters, unit ordering and only 
 
 test("the appended assignments controller is valid JavaScript", async () => {
   const html=await read("../index.html");
-  const scripts=[...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+  const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
     .map(match=>match[1].trim()).filter(Boolean);
   assert.ok(scripts.length>0);
   for(let i=0;i<scripts.length;i++) {
