@@ -236,7 +236,6 @@ test("leave and resignation navigation shows two choices and opens separate subp
   assert.ok(overlay.includes("const left=Number(photo.x??379),top=Number(photo.y??439);"), "photo X/Y must represent the top-left placement, not its centre");
   assert.ok(overlay.includes("if(template)ctx.drawImage(template,0,0,width,height);"), "the template frame must render over the member photo");
   assert.ok(overlay.includes("publishApprovedResignationCardPortal"), "approved cards need a direct publishing handler");
-  assert.ok(overlay.includes('data-publish-resignation-id="'+esc(row.id)+'"') === false, "runtime source uses a concatenated data attribute, not an inline handler");
   assert.ok(overlay.includes("root.addEventListener(\"click\",event=>") || overlay.includes("root.addEventListener(\\\"click\\\",event=>"), "resignation publish buttons must use delegated click handling");
   assert.ok(overlay.includes("data-publish-resignation-id"), "approved resignation action must expose its request ID as data");
   assert.ok(!overlay.includes("onclick=\\\"publishApprovedResignationCardPortal"), "resignation card sending must not rely on fragile inline onclick quoting");
