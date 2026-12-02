@@ -328,6 +328,10 @@ page.appendChild(legacy);
 function showHub(){
  legacy.hidden=true;
  hub.hidden=false;
+ var shell=hub.querySelector(".rah-shell");
+ if(shell)shell.hidden=false;
+ var discordPanel=document.getElementById("redlineDiscordRolesEmbedded");
+ if(discordPanel)discordPanel.hidden=true;
  window.scrollTo(0,0);
 }
 function openSector(sector){
@@ -342,7 +346,21 @@ function openSector(sector){
  }
 }
 hub.querySelectorAll("[data-rah-sector]").forEach(function(button){
- button.addEventListener("click",function(){openSector(button.getAttribute("data-rah-sector"));});
+ button.addEventListener("click",function(){
+  var sector=String(button.getAttribute("data-rah-sector")||"");
+  if(sector==="discord"){
+   legacy.hidden=true;
+   hub.hidden=false;
+   var shell=hub.querySelector(".rah-shell");
+   if(shell)shell.hidden=true;
+   if(typeof window.renderDedicatedDiscordRolesPage==="function")window.renderDedicatedDiscordRolesPage();
+   var panel=document.getElementById("redlineDiscordRolesEmbedded");
+   if(panel)panel.hidden=false;
+   window.scrollTo(0,0);
+   return;
+  }
+  openSector(sector);
+ });
 });
 document.addEventListener("click",function(event){
  var nav=event.target&&event.target.closest?event.target.closest("#assignmentsNav"):null;
@@ -2154,65 +2172,69 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
  style.id="redlineStartupAndDiscordRolesStyles";
  style.textContent=
  '#page-assignments #redlineDepartmentTabs [data-dept="discord"]{display:none!important}'+
- '#page-discord-roles .droles-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}'+
- '#page-discord-roles .droles-hero h2{margin:0 0 6px;font-size:20px;font-weight:950;color:#f4f6fa}'+
- '#page-discord-roles .droles-hero p{margin:0;color:#9ca8b8;font-size:12px;line-height:1.8}'+
- '#page-discord-roles .droles-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin-bottom:15px}'+
- '#page-discord-roles .droles-stat{padding:15px 16px;border:1px solid #303b4c;border-radius:12px;background:linear-gradient(145deg,#1a2433,#101720);display:grid;gap:7px;box-shadow:0 8px 22px #0003}'+
- '#page-discord-roles .droles-stat span{font-size:11px;color:#aab6c7;font-weight:750}'+
- '#page-discord-roles .droles-stat strong{font-size:25px;color:#f4f6fa;font-weight:950;line-height:1.1}'+
- '#page-discord-roles .droles-layout{display:grid;grid-template-columns:minmax(260px,.82fr) minmax(430px,1.45fr);gap:14px;align-items:start}'+
- '#page-discord-roles .droles-panel{min-width:0;border:1px solid #303b4c;border-radius:13px;background:linear-gradient(145deg,#17202d,#0e141d);overflow:hidden}'+
- '#page-discord-roles .droles-panel-head{padding:15px 17px;border-bottom:1px solid #303b4c;background:linear-gradient(110deg,#202c3d,#151d29)}'+
- '#page-discord-roles .droles-panel-head h3{margin:0;color:#f1f4fa;font-size:14px;font-weight:900}'+
- '#page-discord-roles .droles-panel-head p{margin:5px 0 0;color:#98a6b9;font-size:10px;line-height:1.7}'+
- '#page-discord-roles .droles-panel-body{padding:14px;display:grid;gap:12px}'+
- '#page-discord-roles .droles-search{width:100%;min-height:41px;padding:9px 12px;border:1px solid #38475b;border-radius:9px;background:#0b121c;color:#f3f6fb;font:inherit;box-sizing:border-box}'+
- '#page-discord-roles .droles-search:focus{outline:2px solid #3a76bf55;border-color:#5595dc}'+
- '#page-discord-roles .droles-member-list{display:grid;gap:7px;max-height:610px;overflow:auto;padding:1px}'+
- '#page-discord-roles .droles-member{display:flex;align-items:center;gap:10px;width:100%;min-width:0;padding:10px;border:1px solid #2d3b4e;border-radius:10px;background:#101a28;color:#edf3fb;text-align:right;cursor:pointer;transition:border-color .14s,background .14s}'+
- '#page-discord-roles .droles-member:hover{border-color:#527ca9;background:#16243a}'+
- '#page-discord-roles .droles-member.active{border-color:#5d9bd8;background:linear-gradient(110deg,#1d3653,#162337);box-shadow:inset -3px 0 #5d9bd8}'+
- '#page-discord-roles .droles-member img{width:38px;height:38px;flex:0 0 38px;border-radius:50%;object-fit:cover;border:1px solid #3b526d;background:#0a111a}'+
- '#page-discord-roles .droles-member-info{display:grid;gap:4px;min-width:0;flex:1}'+
- '#page-discord-roles .droles-member-info strong{font-size:11px;font-weight:900;overflow-wrap:anywhere;color:#f2f6fb}'+
- '#page-discord-roles .droles-member-info small{font-size:9px;color:#92a2b7;direction:ltr;text-align:right}'+
- '#page-discord-roles .droles-member-meta{font-size:9px;color:#a6c7e8;white-space:nowrap}'+
- '#page-discord-roles .droles-empty{padding:20px 12px;border:1px dashed #3c4b60;border-radius:9px;text-align:center;color:#9cabbf;font-size:11px;line-height:1.8}'+
- '#page-discord-roles .droles-selected{display:flex;align-items:center;gap:13px;padding:13px;border:1px solid #3d5068;border-radius:11px;background:linear-gradient(110deg,#1b2b40,#101925)}'+
- '#page-discord-roles .droles-selected img{width:54px;height:54px;flex:0 0 54px;object-fit:cover;border-radius:50%;border:1px solid #628ab6;background:#0b1420}'+
- '#page-discord-roles .droles-selected div{display:grid;gap:5px;min-width:0}'+
- '#page-discord-roles .droles-selected strong{font-size:14px;color:#f4f6fa;overflow-wrap:anywhere}'+
- '#page-discord-roles .droles-selected small{font-size:10px;color:#9fb0c5;direction:ltr;text-align:right}'+
- '#page-discord-roles .droles-status{padding:10px 12px;border:1px solid #34455a;border-radius:9px;background:#0c1521;color:#b8c9dc;font-size:11px;line-height:1.7;min-height:18px}'+
- '#page-discord-roles .droles-status.success{border-color:#27634a;color:#9be2bd;background:#10251f}'+
- '#page-discord-roles .droles-status.error{border-color:#743e45;color:#ffb3b3;background:#2a171c}'+
- '#page-discord-roles .droles-role-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:430px;overflow:auto}'+
- '#page-discord-roles .droles-role{display:flex;align-items:flex-start;gap:9px;min-width:0;padding:11px;border:1px solid #304158;border-radius:9px;background:#111c2a;color:#eef3fa;cursor:pointer}'+
- '#page-discord-roles .droles-role:has(input:checked){border-color:#4e8ecb;background:#162c45}'+
- '#page-discord-roles .droles-role.unavailable{opacity:.68;cursor:not-allowed}'+
- '#page-discord-roles .droles-role input{margin-top:2px;flex:0 0 15px;accent-color:#5394d4}'+
- '#page-discord-roles .droles-role span{display:grid;gap:4px;min-width:0}'+
- '#page-discord-roles .droles-role b{font-size:11px;font-weight:850;overflow-wrap:anywhere}'+
- '#page-discord-roles .droles-role small{font-size:9px;color:#98acc4;line-height:1.55;overflow-wrap:anywhere}'+
- '#page-discord-roles .droles-actions{display:flex;gap:9px;flex-wrap:wrap}'+
- '#page-discord-roles .droles-actions .btn{min-height:42px;font-weight:850}'+
- '#page-discord-roles .droles-actions .btn:disabled{opacity:.45;cursor:not-allowed}'+
- '#page-discord-roles .droles-assignment-table{width:100%;border-collapse:separate;border-spacing:0;min-width:610px}'+
- '#page-discord-roles .droles-assignment-table th{padding:12px 11px;background:#1b293a;color:#bfd2e8;font-size:10px;text-align:right;border-bottom:1px solid #354a62;white-space:nowrap}'+
- '#page-discord-roles .droles-assignment-table td{padding:11px;border-bottom:1px solid #28384c;color:#e4ebf4;font-size:11px;vertical-align:middle}'+
- '#page-discord-roles .droles-table-wrap{overflow-x:auto;border:1px solid #334257;border-radius:10px}'+
- '#page-discord-roles .droles-inline-btn{padding:6px 10px;border:1px solid #496786;border-radius:7px;background:#16283c;color:#deedfc;font-size:10px;cursor:pointer}'+
- '@media(max-width:980px){#page-discord-roles .droles-layout{grid-template-columns:1fr}#page-discord-roles .droles-member-list{max-height:300px}}'+
- '@media(max-width:640px){#page-discord-roles .droles-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#page-discord-roles .droles-role-list{grid-template-columns:1fr}#page-discord-roles .droles-hero h2{font-size:17px}}';
+ '#redlineDiscordRolesEmbedded .droles-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}'+
+ '#redlineDiscordRolesEmbedded .droles-hero h2{margin:0 0 6px;font-size:20px;font-weight:950;color:#f4f6fa}'+
+ '#redlineDiscordRolesEmbedded .droles-hero p{margin:0;color:#9ca8b8;font-size:12px;line-height:1.8}'+
+ '#redlineDiscordRolesEmbedded .droles-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin-bottom:15px}'+
+ '#redlineDiscordRolesEmbedded .droles-stat{padding:15px 16px;border:1px solid #303b4c;border-radius:12px;background:linear-gradient(145deg,#1a2433,#101720);display:grid;gap:7px;box-shadow:0 8px 22px #0003}'+
+ '#redlineDiscordRolesEmbedded .droles-stat span{font-size:11px;color:#aab6c7;font-weight:750}'+
+ '#redlineDiscordRolesEmbedded .droles-stat strong{font-size:25px;color:#f4f6fa;font-weight:950;line-height:1.1}'+
+ '#redlineDiscordRolesEmbedded .droles-layout{display:grid;grid-template-columns:minmax(260px,.82fr) minmax(430px,1.45fr);gap:14px;align-items:start}'+
+ '#redlineDiscordRolesEmbedded .droles-panel{min-width:0;border:1px solid #303b4c;border-radius:13px;background:linear-gradient(145deg,#17202d,#0e141d);overflow:hidden}'+
+ '#redlineDiscordRolesEmbedded .droles-panel-head{padding:15px 17px;border-bottom:1px solid #303b4c;background:linear-gradient(110deg,#202c3d,#151d29)}'+
+ '#redlineDiscordRolesEmbedded .droles-panel-head h3{margin:0;color:#f1f4fa;font-size:14px;font-weight:900}'+
+ '#redlineDiscordRolesEmbedded .droles-panel-head p{margin:5px 0 0;color:#98a6b9;font-size:10px;line-height:1.7}'+
+ '#redlineDiscordRolesEmbedded .droles-panel-body{padding:14px;display:grid;gap:12px}'+
+ '#redlineDiscordRolesEmbedded .droles-search{width:100%;min-height:41px;padding:9px 12px;border:1px solid #38475b;border-radius:9px;background:#0b121c;color:#f3f6fb;font:inherit;box-sizing:border-box}'+
+ '#redlineDiscordRolesEmbedded .droles-search:focus{outline:2px solid #3a76bf55;border-color:#5595dc}'+
+ '#redlineDiscordRolesEmbedded .droles-member-list{display:grid;gap:7px;max-height:610px;overflow:auto;padding:1px}'+
+ '#redlineDiscordRolesEmbedded .droles-member{display:flex;align-items:center;gap:10px;width:100%;min-width:0;padding:10px;border:1px solid #2d3b4e;border-radius:10px;background:#101a28;color:#edf3fb;text-align:right;cursor:pointer;transition:border-color .14s,background .14s}'+
+ '#redlineDiscordRolesEmbedded .droles-member:hover{border-color:#527ca9;background:#16243a}'+
+ '#redlineDiscordRolesEmbedded .droles-member.active{border-color:#5d9bd8;background:linear-gradient(110deg,#1d3653,#162337);box-shadow:inset -3px 0 #5d9bd8}'+
+ '#redlineDiscordRolesEmbedded .droles-member img{width:38px;height:38px;flex:0 0 38px;border-radius:50%;object-fit:cover;border:1px solid #3b526d;background:#0a111a}'+
+ '#redlineDiscordRolesEmbedded .droles-member-info{display:grid;gap:4px;min-width:0;flex:1}'+
+ '#redlineDiscordRolesEmbedded .droles-member-info strong{font-size:11px;font-weight:900;overflow-wrap:anywhere;color:#f2f6fb}'+
+ '#redlineDiscordRolesEmbedded .droles-member-info small{font-size:9px;color:#92a2b7;direction:ltr;text-align:right}'+
+ '#redlineDiscordRolesEmbedded .droles-member-meta{font-size:9px;color:#a6c7e8;white-space:nowrap}'+
+ '#redlineDiscordRolesEmbedded .droles-empty{padding:20px 12px;border:1px dashed #3c4b60;border-radius:9px;text-align:center;color:#9cabbf;font-size:11px;line-height:1.8}'+
+ '#redlineDiscordRolesEmbedded .droles-selected{display:flex;align-items:center;gap:13px;padding:13px;border:1px solid #3d5068;border-radius:11px;background:linear-gradient(110deg,#1b2b40,#101925)}'+
+ '#redlineDiscordRolesEmbedded .droles-selected img{width:54px;height:54px;flex:0 0 54px;object-fit:cover;border-radius:50%;border:1px solid #628ab6;background:#0b1420}'+
+ '#redlineDiscordRolesEmbedded .droles-selected div{display:grid;gap:5px;min-width:0}'+
+ '#redlineDiscordRolesEmbedded .droles-selected strong{font-size:14px;color:#f4f6fa;overflow-wrap:anywhere}'+
+ '#redlineDiscordRolesEmbedded .droles-selected small{font-size:10px;color:#9fb0c5;direction:ltr;text-align:right}'+
+ '#redlineDiscordRolesEmbedded .droles-status{padding:10px 12px;border:1px solid #34455a;border-radius:9px;background:#0c1521;color:#b8c9dc;font-size:11px;line-height:1.7;min-height:18px}'+
+ '#redlineDiscordRolesEmbedded .droles-status.success{border-color:#27634a;color:#9be2bd;background:#10251f}'+
+ '#redlineDiscordRolesEmbedded .droles-status.error{border-color:#743e45;color:#ffb3b3;background:#2a171c}'+
+ '#redlineDiscordRolesEmbedded .droles-role-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:430px;overflow:auto}'+
+ '#redlineDiscordRolesEmbedded .droles-role{display:flex;align-items:flex-start;gap:9px;min-width:0;padding:11px;border:1px solid #304158;border-radius:9px;background:#111c2a;color:#eef3fa;cursor:pointer}'+
+ '#redlineDiscordRolesEmbedded .droles-role:has(input:checked){border-color:#4e8ecb;background:#162c45}'+
+ '#redlineDiscordRolesEmbedded .droles-role.unavailable{opacity:.68;cursor:not-allowed}'+
+ '#redlineDiscordRolesEmbedded .droles-role input{margin-top:2px;flex:0 0 15px;accent-color:#5394d4}'+
+ '#redlineDiscordRolesEmbedded .droles-role span{display:grid;gap:4px;min-width:0}'+
+ '#redlineDiscordRolesEmbedded .droles-role b{font-size:11px;font-weight:850;overflow-wrap:anywhere}'+
+ '#redlineDiscordRolesEmbedded .droles-role small{font-size:9px;color:#98acc4;line-height:1.55;overflow-wrap:anywhere}'+
+ '#redlineDiscordRolesEmbedded .droles-actions{display:flex;gap:9px;flex-wrap:wrap}'+
+ '#redlineDiscordRolesEmbedded .droles-actions .btn{min-height:42px;font-weight:850}'+
+ '#redlineDiscordRolesEmbedded .droles-actions .btn:disabled{opacity:.45;cursor:not-allowed}'+
+ '#redlineDiscordRolesEmbedded .droles-assignment-table{width:100%;border-collapse:separate;border-spacing:0;min-width:610px}'+
+ '#redlineDiscordRolesEmbedded .droles-assignment-table th{padding:12px 11px;background:#1b293a;color:#bfd2e8;font-size:10px;text-align:right;border-bottom:1px solid #354a62;white-space:nowrap}'+
+ '#redlineDiscordRolesEmbedded .droles-assignment-table td{padding:11px;border-bottom:1px solid #28384c;color:#e4ebf4;font-size:11px;vertical-align:middle}'+
+ '#redlineDiscordRolesEmbedded .droles-table-wrap{overflow-x:auto;border:1px solid #334257;border-radius:10px}'+
+ '#redlineDiscordRolesEmbedded .droles-inline-btn{padding:6px 10px;border:1px solid #496786;border-radius:7px;background:#16283c;color:#deedfc;font-size:10px;cursor:pointer}'+
+ '@media(max-width:980px){#redlineDiscordRolesEmbedded .droles-layout{grid-template-columns:1fr}#redlineDiscordRolesEmbedded .droles-member-list{max-height:300px}}'+
+ '@media(max-width:640px){#redlineDiscordRolesEmbedded .droles-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#redlineDiscordRolesEmbedded .droles-role-list{grid-template-columns:1fr}#redlineDiscordRolesEmbedded .droles-hero h2{font-size:17px}}';
  document.head.appendChild(style);
  const adminPageState={selectedId:"",memberQuery:"",roleQuery:"",status:"",statusType:"",busy:false};let dedicatedPage=null;
  function ensureDiscordRolesPage(){
-  const nav=document.getElementById("nav"),assignmentsNav=document.getElementById("assignmentsNav");let navButton=document.getElementById("discordRolesNav");
-  if(!navButton&&nav&&assignmentsNav){navButton=document.createElement("button");navButton.id="discordRolesNav";navButton.type="button";navButton.dataset.page="discord-roles";navButton.style.display="none";navButton.innerHTML='<span class="ico">⚙</span> إدارة رتب وصلاحيات Discord';assignmentsNav.insertAdjacentElement("afterend",navButton);}
-  if(!dedicatedPage)dedicatedPage=document.getElementById("page-discord-roles");
-  if(!dedicatedPage){const host=document.querySelector(".content");if(host){dedicatedPage=document.createElement("section");dedicatedPage.className="page";dedicatedPage.id="page-discord-roles";dedicatedPage.innerHTML='<div class="sectionhead"><div><h2>إدارة رتب وصلاحيات Discord</h2><div class="sub">إدارة الرتب الإدارية للأعضاء بصورة مستقلة عن تعيينات S.W.A.T وSHERIFF وFBI.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-droles-action="refresh">↻ تحديث البيانات</button></div></div><div class="droles-root"><div class="droles-empty">جارٍ تجهيز إدارة رتب Discord...</div></div>';const assignmentPage=document.getElementById("page-assignments");if(assignmentPage)assignmentPage.insertAdjacentElement("afterend",dedicatedPage);else host.appendChild(dedicatedPage);}}
-  if(navButton){try{navButton.style.display=(typeof currentCanAdmin!=="undefined"&&currentCanAdmin)?"flex":"none";}catch{}}
+  const hub=document.getElementById("redlineAssignmentsHub");
+  if(!dedicatedPage)dedicatedPage=document.getElementById("redlineDiscordRolesEmbedded");
+  if(!dedicatedPage&&hub){
+   dedicatedPage=document.createElement("section");
+   dedicatedPage.id="redlineDiscordRolesEmbedded";
+   dedicatedPage.hidden=true;
+   dedicatedPage.innerHTML='<div class="rah-backbar"><button type="button" class="rah-back-button" data-droles-action="back"><span class="rah-back-arrow">←</span><span>العودة إلى التعيينات والنداءات</span></button></div><div class="sectionhead"><div><h2>إدارة رتب وصلاحيات Discord</h2><div class="sub">إدارة الرتب الإدارية العامة للأعضاء، بمعزل عن رتب S.W.A.T وSHERIFF وFBI.</div></div><button class="btn" type="button" data-droles-action="refresh">↻ تحديث البيانات</button></div><div class="droles-root"><div class="droles-empty">جارٍ تجهيز إدارة رتب Discord...</div></div>';
+   hub.appendChild(dedicatedPage);
+  }
   return dedicatedPage;
  }
  function roleEscape(value){return String(value===undefined||value===null?"":value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
@@ -2273,6 +2295,13 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
     const actionButton=event.target&&event.target.closest?event.target.closest("[data-droles-action]"):null;
     if(actionButton&&page.contains(actionButton)){
      const action=actionButton.getAttribute("data-droles-action");
+     if(action==="back"){
+      page.hidden=true;
+      const shell=document.querySelector("#redlineAssignmentsHub .rah-shell");
+      if(shell)shell.hidden=false;
+      window.scrollTo(0,0);
+      return;
+     }
      if(action==="refresh"){if(typeof window.loadDepartmentData==="function"){actionButton.disabled=true;setDiscordRoleStatus("جارٍ تحديث الأعضاء والرتب الإدارية...");await window.loadDepartmentData();adminPageState.status="تم تحديث البيانات.";adminPageState.statusType="success";window.renderDedicatedDiscordRolesPage();}return;}
      await saveDiscordAdminRoles(action==="remove");
     }
@@ -2307,46 +2336,87 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
   if(window.__redlinePortalPreloadPromise)return window.__redlinePortalPreloadPromise;
   window.__redlinePortalPreloadPromise=(async function(){
    const started=Date.now(),tasks=[],errors=[];
-   function add(name,fn){if(typeof fn!=="function")return;tasks.push(Promise.resolve().then(fn).catch(error=>{errors.push({name:name,error:String(error?.message||error||"unknown")});}));}
-   add("public-site-images",typeof loadPublicSiteImages==="function"?loadPublicSiteImages:null);
-   add("site-gallery",typeof renderSiteGallery==="function"?renderSiteGallery:null);
-   add("site-notice-status",typeof renderSiteNotices==="function"?()=>renderSiteNotices(false):null);
+   function add(name,fn){
+    if(typeof fn!=="function")return;
+    tasks.push(Promise.resolve().then(fn).catch(error=>{errors.push({name:name,error:String(error?.message||error||"unknown")});}));
+   }
+   add("public-site-images-and-gallery",async function(){
+    if(typeof loadPublicSiteImages==="function")await loadPublicSiteImages();
+    if(typeof renderSiteGallery==="function")renderSiteGallery();
+   });
+   add("site-notice-rows-and-status",async function(){
+    if(typeof renderSiteNotices==="function")renderSiteNotices(true);
+    if(typeof refreshSiteNoticeStatuses==="function")await refreshSiteNoticeStatuses(true);
+   });
    add("discord-notification-preference",typeof loadDiscordNotificationPreference==="function"?loadDiscordNotificationPreference:null);
    add("personnel-and-login-activity",typeof renderPersonnel==="function"?renderPersonnel:null);
    add("department-assignments",typeof window.loadDepartmentData==="function"?window.loadDepartmentData:null);
    add("warnings",typeof renderWarnings==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?renderWarnings:null);
-   add("attention-alerts",typeof refreshAttentionAlerts==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?()=>refreshAttentionAlerts(true):null);
-   add("attendance-and-leaves",typeof renderAttendance==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?renderAttendance:null);
+   add("attention-alerts",async function(){
+    if(typeof currentCanManageWarnings==="undefined"||!currentCanManageWarnings)return;
+    if(typeof attentionAlertsBusy!=="undefined"&&attentionAlertsBusy){
+     while(attentionAlertsBusy)await new Promise(resolve=>setTimeout(resolve,40));
+     return;
+    }
+    if(typeof refreshAttentionAlerts==="function")await refreshAttentionAlerts(true);
+   });
+   add("attendance-and-administrative-leave-requests",typeof renderAttendance==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?renderAttendance:null);
    add("my-leave-requests",typeof loadMyAttendanceLeaveRequests==="function"?loadMyAttendanceLeaveRequests:null);
-   add("saved-discord-messages",typeof loadDiscordSavedMessages==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?loadDiscordSavedMessages:null);
+   add("resignation-requests",typeof window.loadPortalResignations==="function"?window.loadPortalResignations:null);
+   add("saved-discord-messages-and-recipients",typeof loadDiscordSavedMessages==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?loadDiscordSavedMessages:null);
    add("discord-message-channels",typeof loadDiscordMessageChannels==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?()=>loadDiscordMessageChannels(true):null);
    add("discord-message-mentions",typeof loadDiscordMentionOptions==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?()=>loadDiscordMentionOptions(true):null);
-   add("resignation-admin-requests",typeof window.loadResignationAdminRequests==="function"&&typeof currentCanAdmin!=="undefined"&&currentCanAdmin?window.loadResignationAdminRequests:null);
    add("github-code-center",typeof loadSiteCodeCenterStatus==="function"&&typeof currentIsOwner!=="undefined"&&currentIsOwner?loadSiteCodeCenterStatus:null);
-   add("personal-resignation-requests",()=>window.fetch("/api/warnings?my_resignation_requests=1",{credentials:"same-origin",cache:"no-store"}));
-   if(typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings)add("resignation-review-requests",()=>window.fetch("/api/warnings?resignation_requests=1",{credentials:"same-origin",cache:"no-store"}));
    await Promise.allSettled(tasks);
    const urls=new Set();
-   function addUrl(value){if(typeof value!=="string"||!value.trim())return;try{const url=new URL(value,location.href);if(["http:","https:"].includes(url.protocol))urls.add(url.href);}catch{}}
+   function addUrl(value){
+    if(typeof value!=="string"||!value.trim())return;
+    try{const url=new URL(value,location.href);if(["http:","https:"].includes(url.protocol))urls.add(url.href);}catch{}
+   }
    function collectImages(value,depth){
     if(!value||depth>4)return;
-    if(Array.isArray(value)){value.slice(0,160).forEach(item=>collectImages(item,depth+1));return;}
+    if(Array.isArray(value)){value.slice(0,200).forEach(item=>collectImages(item,depth+1));return;}
     if(typeof value!=="object")return;
     for(const key of ["avatar_url","image","image_url","url","src","banner","background","logo","logoSidebar","logoLoading","logoLogin"])if(typeof value[key]==="string")addUrl(value[key]);
     if(value.siteImages)collectImages(value.siteImages,depth+1);
-    if(Array.isArray(value.images))value.images.slice(0,30).forEach(addUrl);
-    if(Array.isArray(value.gallery))value.gallery.slice(0,40).forEach(item=>{if(typeof item==="string")addUrl(item);else addUrl(item?.url);});
+    if(Array.isArray(value.images))value.images.slice(0,40).forEach(addUrl);
+    if(Array.isArray(value.gallery))value.gallery.slice(0,50).forEach(item=>{if(typeof item==="string")addUrl(item);else addUrl(item?.url);});
     if(depth<3)for(const key of ["people","cases","investigations","members","announcements","siteNotices"])if(value[key])collectImages(value[key],depth+1);
    }
-   try{if(typeof siteSettings!=="undefined")collectImages(siteSettings,0);if(typeof people!=="undefined")collectImages(people,0);if(typeof cases!=="undefined")collectImages(cases,0);if(typeof investigations!=="undefined")collectImages(investigations,0);}catch{}
-   const departmentData=currentDepartmentData();if(departmentData)collectImages(departmentData,0);
-   if(window.redlineDepartmentState){addUrl(window.redlineDepartmentState.templateUrl);addUrl(window.redlineDepartmentState.data?.swatUnitBanner?.templateUrl);}
-   const list=Array.from(urls).slice(0,140);let cursor=0;
-   async function imageWorker(){while(true){const n=cursor++;if(n>=list.length)return;await new Promise(resolve=>{const img=new Image(),timer=setTimeout(()=>{img.onload=null;img.onerror=null;resolve();},5500);img.onload=()=>{clearTimeout(timer);resolve();};img.onerror=()=>{clearTimeout(timer);resolve();};img.src=list[n];});}}
-   await Promise.all(Array.from({length:Math.min(5,list.length)},imageWorker));
-   try{if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,2500))]);}catch{}
+   try{
+    if(typeof siteSettings!=="undefined")collectImages(siteSettings,0);
+    if(typeof people!=="undefined")collectImages(people,0);
+    if(typeof cases!=="undefined")collectImages(cases,0);
+    if(typeof investigations!=="undefined")collectImages(investigations,0);
+   }catch{}
+   const departmentData=currentDepartmentData();
+   if(departmentData)collectImages(departmentData,0);
+   if(window.redlineDepartmentState){
+    addUrl(window.redlineDepartmentState.templateUrl);
+    addUrl(window.redlineDepartmentState.data?.swatUnitBanner?.templateUrl);
+   }
+   const list=Array.from(urls).slice(0,96);
+   let cursor=0;
+   async function imageWorker(){
+    while(true){
+     const n=cursor++;
+     if(n>=list.length)return;
+     await new Promise(resolve=>{
+      const img=new Image();
+      const timer=setTimeout(()=>{img.onload=null;img.onerror=null;resolve();},2600);
+      img.onload=()=>{clearTimeout(timer);resolve();};
+      img.onerror=()=>{clearTimeout(timer);resolve();};
+      img.decoding="async";
+      img.src=list[n];
+     });
+    }
+   }
+   await Promise.all(Array.from({length:Math.min(24,list.length)},imageWorker));
+   try{if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,1800))]);}catch{}
    window.__redlinePreloadSummary={completed:tasks.length,errors:errors,imagesWarmed:list.length,durationMs:Date.now()-started};
-   ensureDiscordRolesPage();window.renderDedicatedDiscordRolesPage();return window.__redlinePreloadSummary;
+   ensureDiscordRolesPage();
+   window.renderDedicatedDiscordRolesPage();
+   return window.__redlinePreloadSummary;
   })();
   return window.__redlinePortalPreloadPromise;
  };
@@ -2364,15 +2434,11 @@ async function fetchUpdatedIndex(request,env,ctx) {
   // Keep Sheriff role selection optional in the served HTML without rebuilding
   // or replacing that preserved legacy asset bundle.
 
-  const discordRolesNavOld='<button data-page="assignments" id="assignmentsNav" style="display:none"><span class="ico">🎖</span> التعيينات والنداءات</button>';
-  const discordRolesNavNew=discordRolesNavOld+'<button data-page="discord-roles" id="discordRolesNav" style="display:none"><span class="ico">⚙</span> إدارة رتب وصلاحيات Discord</button>';
-  if(html.includes(discordRolesNavOld))html=html.replace(discordRolesNavOld,discordRolesNavNew);
-  else if(!html.includes('id="discordRolesNav"'))console.warn("Dedicated Discord Roles navigation anchor was not found.");
-  html=html.replace("['personnelNav','assignmentsNav','auditNav']","['personnelNav','assignmentsNav','discordRolesNav','auditNav']");
-  html=html.replace("['personnel','assignments','warnings','messages','attendance','audit','attention-alerts']","['personnel','assignments','discord-roles','warnings','messages','attendance','audit','attention-alerts']");
-  html=html.replace("assignments:'التعيينات',warnings:'التحذيرات'","assignments:'التعيينات','discord-roles':'إدارة رتب وصلاحيات Discord',warnings:'التحذيرات'");
-  const discordRolesPageRoute="if(page==='personnel'&&currentCanAdmin)renderPersonnel();if(page==='assignments'&&currentCanAdmin)renderAssignments();";
-  if(html.includes(discordRolesPageRoute))html=html.replace(discordRolesPageRoute,discordRolesPageRoute+"if(page==='discord-roles'&&currentCanAdmin)window.renderDedicatedDiscordRolesPage?.();");
+  // Discord administration lives inside the assignments hub card, never in the sidebar.
+  const personnelActivityOld='if(currentCanAdmin)renderLoginActivity();';
+  if(html.includes(personnelActivityOld))html=html.replace(personnelActivityOld,'if(currentCanAdmin)await renderLoginActivity();');
+  const attendanceLeaveOld='  loadAttendanceLeaveRequests();\n }catch(error){';
+  if(html.includes(attendanceLeaveOld))html=html.replace(attendanceLeaveOld,'  await loadAttendanceLeaveRequests();\n }catch(error){');
   const startupLoadOld='    loadSiteSettings();\n    renderAll();';
   const startupLoadNew='    await loadSiteSettings();\n    renderAll();\n    if(typeof window.preloadPortalStartupData!=="function")await new Promise(resolve=>{const timer=setTimeout(resolve,12000);document.addEventListener("redline-startup-runtime-ready",()=>{clearTimeout(timer);resolve();},{once:true});});\n    if(typeof window.preloadPortalStartupData==="function")await window.preloadPortalStartupData();';
   if(html.includes(startupLoadOld))html=html.replace(startupLoadOld,startupLoadNew);
