@@ -831,11 +831,14 @@ async function handleSaveDepartmentAssignment(url,key,token,guildId,user,body,re
   if(!profile)return send(res,404,{error:"هذا العضو غير موجود في دليل الأفراد."});
   if(profile.is_active===false||profile.is_banned)return send(res,409,{error:"لا يمكن تعيين حساب موقوف أو محظور."});
   const guild=await assignmentGuildContext(token,guildId);
-  if(!guild.canManageRoles)return send(res,409,{error:"البوت لا يمتلك صلاحية Manage Roles."});
   const permittedRoles=departmentRoles(guild,department,user,guildId);
   const requestedIds=action==="assign"?(Array.isArray(body.rank_role_ids)?body.rank_role_ids.map(String):[]):[];
-  if(action==="assign"&&(!requestedIds.length||requestedIds.length>20||new Set(requestedIds).size!==requestedIds.length))
-    return send(res,400,{error:"اختر رتبة واحدة على الأقل، وبحد أقصى 20 رتبة مختلفة لهذا القطاع."});
+  if(action==="assign"&&(
+    (department!=="sheriff"&&!requestedIds.length)||
+    requestedIds.length>20||
+    new Set(requestedIds).size!==requestedIds.length
+  ))
+    return send(res,400,{error:"اختر رتبة Discord واحدة على الأقل لهذا القطاع، وبحد أقصى 20 رتبة مختلفة."});
   const targetRoles=requestedIds.map(id=>permittedRoles.find(role=>String(role.id)===id));
   if(action==="assign"&&targetRoles.some(role=>!role||!role.assignable))
     return send(res,409,{error:"إحدى الرتب المختارة غير متاحة للقطاع أو أعلى من رتبة البوت."});
@@ -882,6 +885,8 @@ async function handleSaveDepartmentAssignment(url,key,token,guildId,user,body,re
   for(const role of targetRoles)nextRoles.add(String(role.id));
   const desiredRoles=[...nextRoles];
   const roleChanged=originalRoles.join(",")!==desiredRoles.join(",");
+  if(roleChanged&&!guild.canManageRoles)
+    return send(res,409,{error:"البوت لا يمتلك صلاحية Manage Roles اللازمة لتحديث رتب Discord."});
   if(roleChanged){
     try{await assignmentDiscord(token,"/guilds/"+guildId+"/members/"+targetId,{method:"PATCH",body:JSON.stringify({roles:desiredRoles})});}
     catch(error){return send(res,error.status||502,{error:"تعذّرت مزامنة رتب Discord لهذا القطاع: "+(error.message||"unknown")});}
