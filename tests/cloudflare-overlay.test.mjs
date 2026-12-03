@@ -5,14 +5,17 @@ import { readFile } from "node:fs/promises";
 
 const read = async path => (await readFile(new URL(path, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 
-test("Cloudflare overlay replaces only the assignments API and root assignment interface", async () => {
+test("Cloudflare overlay routes tracked admin and notification APIs while preserving portal routes", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
   assert.match(overlay, /import legacy from "\.\/legacy\.js"/);
   assert.match(overlay, /import adminMembers from "\.\.\/api\/admin\/members\.js"/);
   assert.match(overlay, /import auditLog from "\.\.\/api\/audit\/log\.js"/);
+  assert.match(overlay, /import notificationsSend from "\.\.\/api\/notifications\/send\.js"/);
   assert.match(overlay, /url\.pathname==="\/api\/admin\/members"/);
   assert.match(overlay, /url\.pathname==="\/api\/audit\/log"/);
+  assert.match(overlay, /url\.pathname==="\/api\/notifications\/send"/);
   assert.match(overlay, /await auditLog\(req,nodeResponse\.response\)/);
+  assert.match(overlay, /await notificationsSend\(req,nodeResponse\.response\)/);
   assert.match(overlay, /legacy\.fetch\(request,env,ctx\)/);
   assert.match(overlay, /ASSIGNMENT_PAGE/);
   assert.match(overlay, /Keep the original portal assignment controller from the ASSETS page/);
