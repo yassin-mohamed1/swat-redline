@@ -44,7 +44,7 @@ test("manual disciplinary actions allow Warning 2 or dismissal without earlier w
   assert.match(source, /const WARNING_LEVELS = \[1, 2\]/);
   assert.match(source, /actionType === "dismissal" && level === 3/);
 
-  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const html = (await readFile(new URL("../index.html", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.match(html, /<option value="3">الفصل<\/option>/);
   assert.doesNotMatch(html, /<option value="3">Warning 3<\/option>/);
   assert.match(html, /الأعضاء المفصولون/);

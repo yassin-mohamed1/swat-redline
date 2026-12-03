@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const read = path => readFile(new URL(path, import.meta.url), "utf8");
+const read = async path => (await readFile(new URL(path, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 
 test("SWAT, Sheriff and FBI assignments have independent server-side scopes", async () => {
   const api = await read("../api/admin/members.js");

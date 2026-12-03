@@ -3122,11 +3122,63 @@ const REDLINE_BOOT_FETCH_GUARD_SCRIPT = String.raw`<script id="redlineBootFetchG
 })();
 </script>`;
 
+function patchSavedMessagePickerHtml(html) {
+  const replacements=[
+    {
+      label:"mention picker signature",
+      old:"function renderDiscordMentionPicker(messageId,restoreFocus=false){",
+      next:"function renderDiscordMentionPicker(messageId,restoreFocus=false,renderOptions=true){",
+      expected:1
+    },
+    {
+      label:"mention picker deferred options",
+      old:" if(toggle)toggle.textContent=selected.length?'المنشنات المختارة ('+selected.length+')':'اختيار المنشنات';\n const query=String(discordMentionSearchQuery[messageId]||'').trim().toLowerCase();",
+      next:" if(toggle)toggle.textContent=selected.length?'المنشنات المختارة ('+selected.length+')':'اختيار المنشنات';\n if(!renderOptions){dropdown.innerHTML='';dropdown.hidden=true;return;}\n const query=String(discordMentionSearchQuery[messageId]||'').trim().toLowerCase();",
+      expected:1
+    },
+    {
+      label:"channel picker signature",
+      old:"function renderDiscordChannelPicker(messageId,restoreFocus=false){",
+      next:"function renderDiscordChannelPicker(messageId,restoreFocus=false,renderOptions=true){",
+      expected:1
+    },
+    {
+      label:"channel picker deferred options",
+      old:" if(toggle)toggle.textContent=selected.length?'القنوات المحددة ('+selected.length+')':'اختيار قنوات الإرسال';\n const query=String(discordChannelSearchQuery[messageId]||'').trim().toLowerCase();",
+      next:" if(toggle)toggle.textContent=selected.length?'القنوات المحددة ('+selected.length+')':'اختيار قنوات الإرسال';\n if(!renderOptions){dropdown.innerHTML='';dropdown.hidden=true;return;}\n const query=String(discordChannelSearchQuery[messageId]||'').trim().toLowerCase();",
+      expected:1
+    },
+    {
+      label:"initial mention picker renders",
+      old:"renderDiscordMentionPicker(item.id);",
+      next:"renderDiscordMentionPicker(item.id,false,false);",
+      expected:2
+    },
+    {
+      label:"initial channel picker renders",
+      old:"renderDiscordChannelPicker(item.id);",
+      next:"renderDiscordChannelPicker(item.id,false,false);",
+      expected:1
+    }
+  ];
+  const count=(source,value)=>source.split(value).length-1;
+  const alreadyPatched=replacements.every(item=>count(html,item.next)===item.expected);
+  if(alreadyPatched)return html;
+  const matchesExpectedSource=replacements.every(item=>count(html,item.old)===item.expected);
+  if(!matchesExpectedSource){
+    console.warn("Skipping saved-message picker performance patch because the portal source differs.");
+    return html;
+  }
+  for(const item of replacements)html=html.replaceAll(item.old,item.next);
+  return html;
+}
+
 async function fetchUpdatedIndex(request,env,ctx) {
   const response=await legacy.fetch(request,env,ctx);
   const contentType=response.headers.get("content-type")||"";
   if(!response.ok||!contentType.toLowerCase().includes("text/html"))return response;
   let html=await response.text();
+  html=patchSavedMessagePickerHtml(html);
   const headEnd=html.toLowerCase().indexOf("</head>");
   if(headEnd>=0&&!html.includes('id="redlineBootFetchGuard"')){
     html=html.slice(0,headEnd)+REDLINE_BOOT_FETCH_GUARD_SCRIPT+html.slice(headEnd);

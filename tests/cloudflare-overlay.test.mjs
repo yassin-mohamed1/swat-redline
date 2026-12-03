@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 
-const read = path => readFile(new URL(path, import.meta.url), "utf8");
+const read = async path => (await readFile(new URL(path, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 
 test("Cloudflare overlay replaces only the assignments API and root assignment interface", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
@@ -17,6 +17,33 @@ test("Cloudflare overlay replaces only the assignments API and root assignment i
   assert.match(overlay, /page-assignments/);
   assert.match(overlay, /page-warnings/);
   assert.doesNotMatch(overlay, /vercel\.app|VERCEL_PROJECT_PRODUCTION_URL/i);
+});
+
+test("saved-message picker overlay defers hidden channel and mention options", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const start = overlay.indexOf("function patchSavedMessagePickerHtml(html) {");
+  const end = overlay.indexOf("\nasync function fetchUpdatedIndex", start);
+  assert.ok(start >= 0 && end > start, "missing saved-message picker source transform");
+  const patchHtml = vm.runInNewContext("(" + overlay.slice(start, end) + ")", { console: { warn() {} } });
+  const source = [
+    "function renderDiscordMentionPicker(messageId,restoreFocus=false){",
+    " if(toggle)toggle.textContent=selected.length?'المنشنات المختارة ('+selected.length+')':'اختيار المنشنات';",
+    " const query=String(discordMentionSearchQuery[messageId]||'').trim().toLowerCase();",
+    "for(const item of discordSavedMessages)renderDiscordMentionPicker(item.id);",
+    "renderDiscordMentionPicker(item.id);",
+    "function renderDiscordChannelPicker(messageId,restoreFocus=false){",
+    " if(toggle)toggle.textContent=selected.length?'القنوات المحددة ('+selected.length+')':'اختيار قنوات الإرسال';",
+    " const query=String(discordChannelSearchQuery[messageId]||'').trim().toLowerCase();",
+    "renderDiscordChannelPicker(item.id);"
+  ].join("\n");
+
+  const patched = patchHtml(source);
+  assert.ok(patched.includes("function renderDiscordMentionPicker(messageId,restoreFocus=false,renderOptions=true){"));
+  assert.ok(patched.includes("function renderDiscordChannelPicker(messageId,restoreFocus=false,renderOptions=true){"));
+  assert.ok(patched.includes("if(!renderOptions){dropdown.innerHTML='';dropdown.hidden=true;return;}"));
+  assert.equal(patched.split("renderDiscordMentionPicker(item.id,false,false);").length - 1, 2);
+  assert.equal(patched.split("renderDiscordChannelPicker(item.id,false,false);").length - 1, 1);
+  assert.equal(patchHtml(patched), patched, "transform must be idempotent");
 });
 
 test("appointment notification button opens the Cloudflare production portal", async () => {
