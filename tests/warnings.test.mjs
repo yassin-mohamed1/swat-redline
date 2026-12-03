@@ -442,7 +442,7 @@ test("attendance roster checks live SWAT roles and keeps dismissed members in hi
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(api, /const swatRoleId = process\.env\.DISCORD_ROLE_ID/);
   assert.match(api, /member\.roles\.includes\(cfg\.swatRoleId\)/);
-  assert.match(api, /subject\?\.status === "dismissed"/);
+  assert.match(api, /profile\.is_active === true \|\| subjectById\.get\(String\(profile\.discord_user_id\)\)\?\.status === "dismissed"/);\n  assert.match(api, /const visible = membership;/);
   assert.match(api, /is_swat_member/);
   assert.match(api, /absence_started_at/);
   assert.match(html, /const activeRows=attendanceData\.members\.filter\(member=>member\.is_swat_member\)/);
