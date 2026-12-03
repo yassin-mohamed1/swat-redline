@@ -401,8 +401,9 @@ async function listAttendanceDashboard(cfg) {
     const subject = subjectById.get(id) || null;
     const member = liveMembersById.get(id) || null;
     const isSwatMember = Boolean(member && Array.isArray(member.roles) && member.roles.includes(cfg.swatRoleId));
-    return { profile, subject, is_swat_member: isSwatMember,
-      discord_membership_status: !member ? "not_in_guild" : isSwatMember ? "active_swat" : "missing_swat_role" };
+    const isOwner = Boolean(process.env.DISCORD_OWNER_ID && id === String(process.env.DISCORD_OWNER_ID));
+    return { profile, subject, is_swat_member: isSwatMember, is_owner: isOwner,
+      discord_membership_status: isOwner ? "owner_exempt" : !member ? "not_in_guild" : isSwatMember ? "active_swat" : "missing_swat_role" };
   });
   const visible = membership;
   const visibleIds = visible.map(item => String(item.profile.discord_user_id));
@@ -535,7 +536,7 @@ async function listAttendanceDashboard(cfg) {
     channel_id:process.env.ATTENDANCE_CHANNEL_ID||"1569735227146768434",total_members:activeSwat.length,
     visible_members:members.length,dismissed_members:members.filter(member=>member.is_dismissed).length,
     exempt_members:activeSwat.filter(member=>member.is_attendance_exempt).length,
-    unmatched_members:members.filter(member=>!member.is_swat_member&&!member.is_dismissed).length,members};
+    unmatched_members:members.filter(member=>!member.is_swat_member&&!member.is_dismissed&&!member.is_owner).length,members};
 }
 
 async function isAttendanceExempt(cfg, discordUserId) {
