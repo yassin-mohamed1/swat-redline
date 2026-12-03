@@ -5742,7 +5742,7 @@ async function loadDiscordMentionOptions(force=false){
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||'تعذّر تحميل رتب السيرفر.');
   discordSavedMentionData=data;
-  for(const item of discordSavedMessages)renderDiscordMentionPicker(item.id);
+  for(const item of discordSavedMessages)renderDiscordMentionPicker(item.id,false,false);
  }catch(error){
   discordSavedMentionData={roles:[],members_search_available:false,members_search_error:error.message||'تعذّر تحميل الرتب.'};
   setDiscordMessagesStatus(error.message||'تعذّر تحميل خيارات المنشن.',true);
@@ -5864,7 +5864,7 @@ function mentionOptionCheckbox(messageId,kind,value,label,detail='',special=fals
  const selected=mentionSelectedFor(messageId).some(item=>item.kind===kind&&item.id===String(value));
  return '<label class="mention-check-option'+(special?' special':'')+'"><span class="mention-check-main"><input type="checkbox" '+(selected?'checked':'')+' onchange="toggleDiscordMessageMention('+jsArg(messageId)+','+jsArg(kind)+','+jsArg(value)+','+jsArg(label)+')"><span>'+esc(label)+'</span></span><small>'+esc(detail)+'</small></label>';
 }
-function renderDiscordMentionPicker(messageId,restoreFocus=false){
+function renderDiscordMentionPicker(messageId,restoreFocus=false,renderOptions=true){
  const selectedNode=document.getElementById('discordMentionSelected_'+messageId);
  const dropdown=document.getElementById('discordMentionDropdown_'+messageId);
  const toggle=document.getElementById('discordMentionToggle_'+messageId);
@@ -5872,6 +5872,7 @@ function renderDiscordMentionPicker(messageId,restoreFocus=false){
  const selected=mentionSelectedFor(messageId);
  selectedNode.innerHTML=selected.map(item=>'<span class="mention-chip"><span>'+esc(item.label)+'</span><button type="button" aria-label="إزالة '+esc(item.label)+'" onclick="toggleDiscordMessageMention('+jsArg(messageId)+','+jsArg(item.kind)+','+jsArg(item.id)+','+jsArg(item.label)+')">×</button></span>').join('');
  if(toggle)toggle.textContent=selected.length?'المنشنات المختارة ('+selected.length+')':'اختيار المنشنات';
+ if(!renderOptions){dropdown.innerHTML='';dropdown.hidden=true;return;}
  const query=String(discordMentionSearchQuery[messageId]||'').trim().toLowerCase();
  const active=document.activeElement?.id==='discordMentionSearch_'+messageId;
  const cursor=active?document.getElementById('discordMentionSearch_'+messageId)?.selectionStart:null;
@@ -5968,7 +5969,7 @@ function discordChannelCheck(messageId,channel){
  const selected=selectedDiscordChannelsFor(messageId).includes(String(channel.id));
  return '<label class="mention-check-option"><span class="mention-check-main"><input type="checkbox" '+(selected?'checked':'')+' onchange="toggleDiscordMessageChannel('+jsArg(messageId)+','+jsArg(channel.id)+')"><span>#'+esc(channel.name)+'</span></span><small>'+esc(channel.type_label||'قناة')+'</small></label>';
 }
-function renderDiscordChannelPicker(messageId,restoreFocus=false){
+function renderDiscordChannelPicker(messageId,restoreFocus=false,renderOptions=true){
  const selectedNode=document.getElementById('discordChannelSelected_'+messageId);
  const dropdown=document.getElementById('discordChannelDropdown_'+messageId);
  const toggle=document.getElementById('discordChannelToggle_'+messageId);
@@ -5981,6 +5982,7 @@ function renderDiscordChannelPicker(messageId,restoreFocus=false){
   return '<span class="mention-chip"><span>#'+esc(name)+'</span><button type="button" aria-label="إزالة '+esc(name)+'" onclick="toggleDiscordMessageChannel('+jsArg(messageId)+','+jsArg(id)+')">×</button></span>';
  }).join('');
  if(toggle)toggle.textContent=selected.length?'القنوات المحددة ('+selected.length+')':'اختيار قنوات الإرسال';
+ if(!renderOptions){dropdown.innerHTML='';dropdown.hidden=true;return;}
  const query=String(discordChannelSearchQuery[messageId]||'').trim().toLowerCase();
  const active=document.activeElement?.id==='discordChannelSearch_'+messageId;
  const cursor=active?document.getElementById('discordChannelSearch_'+messageId)?.selectionStart:null;
@@ -6103,8 +6105,8 @@ function renderDiscordSavedMessages(){
  discordSavedMessages.forEach(item=>{
   const delivery=savedMessageDeliveryFor(item.id);
   if(discordDeliveryModeUsesChannels(delivery.mode)){
-   renderDiscordChannelPicker(item.id);
-   renderDiscordMentionPicker(item.id);
+   renderDiscordChannelPicker(item.id,false,false);
+   renderDiscordMentionPicker(item.id,false,false);
   }
   const button=document.getElementById('discordSend_'+item.id);
   if(button)button.hidden=!savedMessageDeliveryReady(item.id);
