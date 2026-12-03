@@ -1871,7 +1871,7 @@ body.redline-card-manager-open{overflow:hidden}
 #page-warnings .warning-summary strong{font-size:27px}
 @media(max-width:760px){#page-warnings .warning-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-#page-attendance .attendance-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:15px}
+#page-attendance .attendance-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:15px}
 #page-attendance .attendance-summary .panel{padding:14px}
 #page-attendance .attendance-summary strong{font-size:27px}
 #page-attendance .attendance-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
@@ -2301,7 +2301,7 @@ body.redline-card-manager-open{overflow:hidden}
 </section>
 <section class="page" id="page-attendance">
 <div class="sectionhead">
- <div><h2>البصمة اليومية</h2><div class="sub">متابعة حاملي رتبة SWAT الحالية مع سجل المفصولين من روم البصمة في Discord</div></div>
+ <div><h2>البصمة اليومية</h2><div class="sub">عرض جميع ملفات الموظفين النشطة مع توضيح حالة عضوية Discord ورتبة SWAT مباشرة</div></div>
  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
   <button class="btn" type="button" onclick="openAttendanceSettingsModal()">⚙ إعدادات البصمة</button>
   <button class="btn primary" type="button" onclick="openAttendanceMessageModal()">✉ إرسال رسالة للروم</button>
@@ -2310,11 +2310,12 @@ body.redline-card-manager-open{overflow:hidden}
 </div>
 <div id="attendanceContainer">
  <div class="attendance-summary">
-  <div class="panel"><div class="muted">الأعضاء النشطون</div><strong id="attendanceMemberCount">0</strong></div>
+  <div class="panel"><div class="muted">أعضاء يحملون رتبة SWAT</div><strong id="attendanceMemberCount">0</strong></div>
   <div class="panel"><div class="muted">سجلوا اليوم</div><strong id="attendanceTodayCount">0</strong></div>
   <div class="panel"><div class="muted">لم يسجلوا اليوم</div><strong id="attendanceMissingCount">0</strong></div>
   <div class="panel"><div class="muted">غياب أسبوع أو أكثر</div><strong id="attendanceWeekAbsentCount">0</strong></div>
   <div class="panel"><div class="muted">معفون من البصمة</div><strong id="attendanceExemptCount">0</strong></div>
+  <div class="panel"><div class="muted">ملفات لا تحمل رتبة SWAT حاليًا</div><strong id="attendanceUnmatchedCount">0</strong></div>
  </div>
  <div class="panel">
   <div class="panelhead">
@@ -2341,7 +2342,7 @@ body.redline-card-manager-open{overflow:hidden}
      <tbody id="attendanceRows"><tr><td colspan="9">افتح تبويب البصمة لتحميل البيانات.</td></tr></tbody>
     </table>
    </div>
-   <div class="muted" style="margin-top:10px;line-height:1.8">يعرض السجل حاملي رتبة SWAT الحالية بعد التحقق من Discord مباشرة، ويُبقي المفصولين ظاهرين لسجلهم التأديبي. الإعفاء والإجازة المعتمدة يوقفان حساب الغياب خلال فترة سريانهما، مع استمرار تسجيل أي بصمة يرسلها العضو. تُحتسب بصمة واحدة يوميًا. زر «تقديم المرحلة» يطبق الإجراء التالي على هذا العضو فقط من دون تغيير سجل البصمات أو تاريخ آخر بصمة.</div>
+   <div class="muted" style="margin-top:10px;line-height:1.8">يعرض السجل جميع ملفات الموظفين النشطة، ويُظهر بوضوح ما إذا كان العضو موجودًا في Discord ويحمل رتبة SWAT. لا يمكن تنفيذ إجراء تأديبي إلا بعد التحقق من رتبة SWAT الحالية. ويظل المفصولون ظاهرين لسجلهم التأديبي. الإعفاء والإجازة المعتمدة يوقفان حساب الغياب خلال فترة سريانهما، مع استمرار تسجيل أي بصمة يرسلها العضو. تُحتسب بصمة واحدة يوميًا. زر «تقديم المرحلة» يطبق الإجراء التالي على هذا العضو فقط من دون تغيير سجل البصمات أو تاريخ آخر بصمة.</div>
   </div>
  </div>
 </div>
@@ -3639,12 +3640,18 @@ function attendanceDuration(days){
  return currentPortalLanguage()==='en'?value+(value===1?' day':' days'):value+' أيام';
 }
 function attendanceWarningBadge(member){
- if(member.warning_status==='dismissed')return '<span class="attendance-badge dismissed">فصل</span>';
- if(member.is_attendance_exempt)return '<span class="attendance-badge exempt">معفى</span>';
- if(member.is_on_approved_leave)return '<span class="attendance-badge leave">إجازة</span>';
- if(Number(member.warning_level)===2)return '<span class="attendance-badge warn">الإنذار الثاني</span>';
- if(Number(member.warning_level)===1)return '<span class="attendance-badge warn">الإنذار الأول</span>';
- return '<span class="attendance-badge present">بدون إنذار</span>';
+ let warningBadge='';
+ if(member.warning_status==='dismissed')warningBadge='<span class="attendance-badge dismissed">فصل</span>';
+ else if(member.is_attendance_exempt)warningBadge='<span class="attendance-badge exempt">معفى</span>';
+ else if(member.is_on_approved_leave)warningBadge='<span class="attendance-badge leave">إجازة</span>';
+ else if(Number(member.warning_level)===2)warningBadge='<span class="attendance-badge warn">الإنذار الثاني</span>';
+ else if(Number(member.warning_level)===1)warningBadge='<span class="attendance-badge warn">الإنذار الأول</span>';
+ else warningBadge='<span class="attendance-badge present">بدون إنذار</span>';
+ if(member.is_swat_member)return warningBadge;
+ const roleBadge=member.discord_membership_status==='missing_swat_role'
+  ?'<span class="attendance-badge warn">رتبة SWAT غير موجودة</span>'
+  :'<span class="attendance-badge absent">العضو غير موجود في السيرفر</span>';
+ return roleBadge+' '+warningBadge;
 }
 function setAttendanceFilter(value){
  attendanceRecordFilter=['all','present','missing','warning1','warning2','dismissed','exempt','leave'].includes(value)?value:'all';
@@ -3672,6 +3679,7 @@ async function renderAttendance(){
   set('attendanceMissingCount',missing);
   set('attendanceWeekAbsentCount',absentWeek);
   set('attendanceExemptCount',exempt);
+  set('attendanceUnmatchedCount',attendanceData.members.filter(member=>!member.is_swat_member&&member.warning_status!=='dismissed').length);
   const updated=document.getElementById('attendanceUpdatedAt');
   if(updated)updated.textContent='آخر تحديث: '+fmtWarningDate(data.generated_at)+' • بداية النظام: '+fmtWarningDate(data.attendance_started_at);
   renderAttendanceRows();
