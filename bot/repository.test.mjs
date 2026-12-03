@@ -112,3 +112,26 @@ test("deduplicates five-minute voice-presence snapshots while preserving the obs
   assert.equal(bodies[0].p_joined_at, "2026-12-03T00:01:00.000Z");
   assert.match(bodies[0].p_event_key, /presence:/);
 });
+
+test("loads sent voice-missing alerts and recent verification records for reconciliation", async () => {
+  const calls = [];
+  const repository = new AttentionAlertRepository({
+    baseUrl: "https://database.test",
+    serviceRoleKey: "test-only-service-key",
+    fetchImpl: async (url, init) => {
+      calls.push({url:String(url),init});
+      if (String(url).includes("attendance_admin_alerts?")) {
+        return new Response(JSON.stringify([{alert_key:"voice-missing:22345678901234567:2026-11-28",discord_message_id:"42345678901234567"}]),{status:200});
+      }
+      return new Response(JSON.stringify([{discord_user_id:"22345678901234567",attendance_date:"2026-11-28",voice_verification_status:"verified",voice_check_status:"confirmed"}]),{status:200});
+    }
+  });
+
+  const alerts = await repository.listSentVoiceMissingAlerts();
+  const records = await repository.listRecentVoiceAttendanceRecords();
+  assert.equal(alerts[0].discord_message_id,"42345678901234567");
+  assert.equal(records[0].voice_verification_status,"verified");
+  assert.match(calls[0].url,/alert_type=eq\.voice_missing/);
+  assert.match(calls[0].url,/status=eq\.sent/);
+  assert.match(calls[1].url,/attendance_date=gte\./);
+});
