@@ -38,6 +38,7 @@ let leaseHealthy = false;
 let manager;
 let swatRoleIds = new Set();
 let stopPollTimer = null;
+let voicePresenceTimer = null;
 let welcomeSettingsTimer = null;
 let welcomeSettingsRefreshBusy = false;
 let welcomeSettings = null;
@@ -344,6 +345,34 @@ async function clearAdminAlertsChannelHistoryOnce(guild, channel) {
   return { deleted, failed };
 }
 
+async function captureVoiceAttendancePresence(guild) {
+  if (!leaseHealthy || stopping || !guild || !swatRoleIds.size) return;
+  try {
+    const pendingRows = await repository.listPendingVoiceAttendance(new Date());
+    const pendingIds = new Set((pendingRows || []).map(row => String(row.discord_user_id || "")).filter(id => /^\d{15,22}$/.test(id)));
+    if (!pendingIds.size) return;
+
+    const observedAt = new Date();
+    let recorded = 0;
+    let failed = 0;
+    for (const state of guild.voiceStates.cache.values()) {
+      const userId = String(state.id || state.member?.id || "");
+      if (!pendingIds.has(userId) || !state.channelId || state.channelId === guild.afkChannelId) continue;
+      const member = state.member || guild.members.cache.get(userId);
+      if (!member || member.user?.bot || ![...swatRoleIds].some(roleId => member.roles.cache.has(roleId))) continue;
+      try {
+        const result = await repository.recordAttendanceVoicePresenceSnapshot(userId, state.channelId, observedAt);
+        if (result?.recorded) recorded++;
+      } catch {
+        failed++;
+      }
+    }
+    if (recorded || failed) safeLog(failed ? "warn" : "info", "attendance_voice_presence_snapshot", { recorded, failed, pendingMembers: pendingIds.size });
+  } catch (error) {
+    safeLog("warn", "attendance_voice_presence_snapshot_failed", { status: error?.status || null, operation: error?.operation || null });
+  }
+}
+
 async function handleVoiceStateUpdate(oldState, newState) {
   if (!leaseHealthy || stopping || newState.guild?.id !== config.guildId) return;
   if (!newState.channelId || newState.channelId === oldState.channelId) return;
@@ -565,6 +594,12 @@ client.once(Events.ClientReady, async readyClient => {
     try {
       swatRoleIds = await loadSwatRoleIds(guild);
       await ensureLeaveRequestPanel(guild);
+      await captureVoiceAttendancePresence(guild);
+      voicePresenceTimer = setInterval(() => {
+        const currentGuild = client.guilds.cache.get(config.guildId);
+        if (currentGuild) void captureVoiceAttendancePresence(currentGuild);
+      }, 60_000);
+      voicePresenceTimer.unref?.();
     } catch (leavePanelError) {
       safeLog("warn", "leave_request_panel_startup_failed", {
         guildId: guild.id,
@@ -652,6 +687,7 @@ async function shutdown(reason = "bot_shutdown") {
   if (stopping) return;
   stopping = true;
   clearInterval(stopPollTimer);
+  clearInterval(voicePresenceTimer);
   clearInterval(welcomeSettingsTimer);
   leaseSupervisor?.stop();
   if (manager) await manager.stopAll(reason);
