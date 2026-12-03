@@ -774,14 +774,13 @@ async function processAttendanceAdminNotifications(cfg, dashboard) {
     if (result.queued) warningRemindersQueued++;
   }
 
-  const today = riyadhDateKey(new Date());
   const voiceQuery = new URLSearchParams({
-    attendance_date: "lt." + today,
     voice_verification_status: "eq.pending",
     voice_check_status: "eq.pending",
     voice_joined_at: "is.null",
-    select: "id,discord_user_id,display_name,attendance_date,first_seen_at",
-    order: "attendance_date.asc,first_seen_at.asc",
+    voice_check_deadline_at: "lte." + new Date().toISOString(),
+    select: "id,discord_user_id,display_name,attendance_date,first_seen_at,voice_check_deadline_at",
+    order: "voice_check_deadline_at.asc",
     limit: "200"
   });
   const voiceResponse = await db(cfg, "attendance_records?" + voiceQuery.toString());
@@ -808,13 +807,13 @@ async function processAttendanceAdminNotifications(cfg, dashboard) {
       discordUserId: row.discord_user_id,
       payload: {
         title: "⚠️ تنبيه حضور — لم يتم رصد دخول صوتي",
-        description: "سجّل العضو بصمته اليومية، لكن لم يُرصد دخوله إلى أي روم صوتية مؤهلة بعد البصمة وحتى نهاية يوم الحضور. لم يتم تسجيل أو حفظ أي صوت.",
+        description: "سجّل العضو بصمته اليومية، لكن لم يُرصد دخوله إلى أي روم صوتية مؤهلة خلال 24 ساعة كاملة من وقت البصمة. لم يتم تسجيل أو حفظ أي صوت.",
         color: 0xC94C4C,
         fields: [
           { name: "العضو", value: String(row.display_name || "عضو"), inline: true },
           { name: "تاريخ البصمة", value: String(row.attendance_date), inline: true },
           { name: "وقت البصمة", value: row.first_seen_at ? formatRiyadhDate(row.first_seen_at) : "غير متاح", inline: true },
-          { name: "حالة التحقق", value: "لم يدخل رومًا صوتيًا بعد البصمة قبل منتصف الليل", inline: false }
+          { name: "حالة التحقق", value: "لم يتم رصد دخول صوتي خلال 24 ساعة من وقت البصمة", inline: false }
         ],
         url: process.env.SITE_URL || "https://swat-redline.swat-redline.workers.dev",
         buttonLabel: "مراجعة سجل الحضور"
