@@ -16,6 +16,7 @@ test("Cloudflare overlay routes tracked admin and notification APIs while preser
   assert.match(overlay, /url\.pathname==="\/api\/notifications\/send"/);
   assert.match(overlay, /await auditLog\(req,nodeResponse\.response\)/);
   assert.match(overlay, /await notificationsSend\(req,nodeResponse\.response\)/);
+  assert.match(overlay, /body:\["GET","HEAD"\]\.includes\(request\.method\.toUpperCase\(\)\)\?undefined:await request\.text\(\)/);
   assert.match(overlay, /legacy\.fetch\(request,env,ctx\)/);
   assert.match(overlay, /ASSIGNMENT_PAGE/);
   assert.match(overlay, /Keep the original portal assignment controller from the ASSETS page/);

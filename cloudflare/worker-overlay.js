@@ -123,7 +123,7 @@ async function fetchNotificationsSendApi(request,url) {
     url:url.pathname+url.search,
     headers:toNodeHeaders(request.headers,url),
     query:toNodeQuery(url.searchParams),
-    body:await readBody(request),
+    body:["GET","HEAD"].includes(request.method.toUpperCase())?undefined:await request.text(),
     readableEnded:true,
     destroyed:true,
     socket:{encrypted:url.protocol==="https:"}
