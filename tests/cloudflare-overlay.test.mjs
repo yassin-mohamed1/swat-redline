@@ -9,7 +9,10 @@ test("Cloudflare overlay replaces only the assignments API and root assignment i
   const overlay = await read("../cloudflare/worker-overlay.js");
   assert.match(overlay, /import legacy from "\.\/legacy\.js"/);
   assert.match(overlay, /import adminMembers from "\.\.\/api\/admin\/members\.js"/);
+  assert.match(overlay, /import auditLog from "\.\.\/api\/audit\/log\.js"/);
   assert.match(overlay, /url\.pathname==="\/api\/admin\/members"/);
+  assert.match(overlay, /url\.pathname==="\/api\/audit\/log"/);
+  assert.match(overlay, /await auditLog\(req,nodeResponse\.response\)/);
   assert.match(overlay, /legacy\.fetch\(request,env,ctx\)/);
   assert.match(overlay, /ASSIGNMENT_PAGE/);
   assert.match(overlay, /Keep the original portal assignment controller from the ASSETS page/);
@@ -49,7 +52,7 @@ test("saved-message picker overlay defers hidden channel and mention options", a
 test("live portal overlay syncs bindings and avoids hidden audit and message-list work", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
   const start = overlay.indexOf("function patchPortalRuntimePerformanceHtml(html) {");
-  const end = overlay.indexOf("\nasync function fetchUpdatedIndex", start);
+  const end = overlay.indexOf("\nfunction patchAuditRefreshHtml", start);
   assert.ok(start >= 0 && end > start, "missing live portal refresh transform");
   assert.match(overlay, /function syncProcessEnvironment\(bindings\)/);
   assert.match(overlay, /syncProcessEnvironment\(env\);/);
@@ -89,6 +92,28 @@ test("live portal overlay syncs bindings and avoids hidden audit and message-lis
   assert.match(patched, /discordSavedMessagesReloadQueued=true/);
   assert.match(patched, /\}while\(discordSavedMessagesReloadQueued\)/);
   assert.equal(patchHtml(patched), patched, "the live portal patch must be idempotent");
+});
+
+test("live portal overlay serializes audit refreshes and retries one queued refresh", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const start = overlay.indexOf("function patchAuditRefreshHtml(html) {");
+  const end = overlay.indexOf("\nasync function fetchUpdatedIndex", start);
+  assert.ok(start >= 0 && end > start, "missing audit refresh transform");
+  const patchHtml = vm.runInNewContext("(" + overlay.slice(start, end) + ")", { console: { warn() {} } });
+  const source = [
+    "let discordSavedMessagesLoadPromise=null;",
+    "let discordSavedMessagesReloadQueued=false;",
+    "async function loadAuditLog(){",
+    "  try{await fetch('/api/audit/log');}catch(error){console.warn(error)}",
+    "}function fmtTime(t){return t;}"
+  ].join("\n");
+
+  const patched = patchHtml(source);
+  assert.match(patched, /let auditLoadPromise=null;/);
+  assert.match(patched, /if\(auditLoadPromise\)\{auditReloadQueued=true;return auditLoadPromise;\}/);
+  assert.match(patched, /auditLoadPromise=\(async\(\)=>\{/);
+  assert.match(patched, /void loadAuditLog\(\);/);
+  assert.equal(patchHtml(patched), patched, "audit refresh transform must be idempotent");
 });
 
 test("appointment notification button opens the Cloudflare production portal", async () => {

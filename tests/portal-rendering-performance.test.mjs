@@ -5,8 +5,8 @@ import test from "node:test";
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 
 test("audit rows only render while the audit page is visible", () => {
-  const logging = html.slice(html.indexOf("function log("), html.indexOf("async function loadAuditLog()"));
-  const auditLoader = html.slice(html.indexOf("async function loadAuditLog()"), html.indexOf("function fmtTime("));
+  const logging = html.slice(html.indexOf("function log("), html.indexOf("function loadAuditLog()"));
+  const auditLoader = html.slice(html.indexOf("function loadAuditLog()"), html.indexOf("function fmtTime("));
 
   assert.match(logging, /if\(isPortalPageActive\('audit'\)\)renderAudit\(\);/);
   assert.match(auditLoader, /if\(isPortalPageActive\('audit'\)\)renderAudit\(\);/);

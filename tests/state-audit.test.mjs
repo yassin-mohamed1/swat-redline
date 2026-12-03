@@ -54,3 +54,11 @@ test("shared audit forwarder redacts risky content and targets the LUX audit roo
   assert.match(helper, /SENSITIVE_VALUE/);
   assert.match(audit, /forwardAuditToDiscord/);
 });
+
+test("audit log refreshes serialize concurrent page and dashboard requests", async () => {
+  const html = (await readFile(new URL("../index.html", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  assert.match(html, /let auditLoadPromise=null;/);
+  assert.match(html, /let auditReloadQueued=false;/);
+  assert.match(html, /if\(auditLoadPromise\)\{auditReloadQueued=true;return auditLoadPromise;\}/);
+  assert.match(html, /if\(auditReloadQueued\)\{[\s\S]*?void loadAuditLog\(\);/);
+});

@@ -36,29 +36,6 @@ function getSession(req) {
   return { ...user, isOwner: owner };
 }
 
-async function isActiveStaff(user) {
-  if (user.isOwner) return true;
-  const base = process.env.SUPABASE_URL?.replace(/\/+$/, "");
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!base || !key) return true; // Legacy installations without staff profiles remain compatible.
-  const query = new URLSearchParams({
-    discord_user_id: `eq.${user.id}`,
-    select: "is_active,is_banned",
-    limit: "1"
-  });
-  try {
-    const response = await fetch(`${base}/rest/v1/staff_profiles?${query}`, {
-      headers: { apikey: key, Authorization: `Bearer ${key}` }
-    });
-    if (!response.ok) return false;
-    const rows = await response.json();
-    return Boolean(rows[0]) && rows[0].is_active !== false && !rows[0].is_banned;
-  } catch {
-    return false;
-  }
-}
-
-
 function send(res, status, body) {
   return res.status(status).json(body);
 }
@@ -69,7 +46,14 @@ export default async function handler(req, res) {
 
   const user = getSession(req);
   if (!user) return send(res, 401, { error: "Authentication required" });
-  if (!await isActiveStaff(user)) return send(res, 403, { error: "Account inactive or could not be verified" });
+  try {
+    await requireActivePortalStaff(user);
+  } catch (error) {
+    const status = error.status || 503;
+    return send(res, status, {
+      error: status === 403 ? "Account inactive or could not be verified" : "Could not verify active staff access"
+    });
+  }
 
   const url = process.env.SUPABASE_URL?.replace(/\/+$/, "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -80,7 +64,6 @@ export default async function handler(req, res) {
     try {
       if (!canReadAudit) {
         canReadAudit = await isWebsiteAdmin(user);
-        if (canReadAudit) await requireActivePortalStaff(user);
       }
     } catch (error) {
       return send(res, error.status || 503, { error: error.message || "Could not verify Website Admin access." });
@@ -92,9 +75,15 @@ export default async function handler(req, res) {
         order: "created_at.desc",
         limit: "500"
       });
-      const response = await fetch(`${url}/rest/v1/audit_logs?${query}`, {
-        headers: { apikey: key, Authorization: `Bearer ${key}` }
-      });
+      const stateQuery = new URLSearchParams({ id: "eq.main", select: "data", limit: "1" });
+      const [response, stateResponse] = await Promise.all([
+        fetch(`${url}/rest/v1/audit_logs?${query}`, {
+          headers: { apikey: key, Authorization: `Bearer ${key}` }
+        }),
+        fetch(`${url}/rest/v1/app_state?${stateQuery}`, {
+          headers: { apikey: key, Authorization: `Bearer ${key}` }
+        })
+      ]);
       if (!response.ok) {
         console.error("Audit history read failed:", response.status, (await response.text()).slice(0, 400));
         return send(res, 502, { error: "Could not load audit history" });
@@ -103,10 +92,6 @@ export default async function handler(req, res) {
 
       // Keep pre-migration browser audit entries visible, but clearly distinguish
       // them from server-written records that cannot be replaced by clients.
-      const stateQuery = new URLSearchParams({ id: "eq.main", select: "data", limit: "1" });
-      const stateResponse = await fetch(`${url}/rest/v1/app_state?${stateQuery}`, {
-        headers: { apikey: key, Authorization: `Bearer ${key}` }
-      });
       if (stateResponse.ok) {
         const stateRows = await stateResponse.json();
         const legacy = Array.isArray(stateRows[0]?.data?.audit) ? stateRows[0].data.audit : [];

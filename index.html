@@ -2865,6 +2865,8 @@ function jsArg(value){return esc(JSON.stringify(String(value??'')))}
 function isPortalPageActive(page){return document.getElementById('page-'+page)?.classList.contains('active')===true}
 let discordSavedMessagesLoadPromise=null;
 let discordSavedMessagesReloadQueued=false;
+let auditLoadPromise=null;
+let auditReloadQueued=false;
 function log(type,detail,ref='—'){
   const event={time:new Date().toISOString(),user:currentUser,type,detail,ref};
   audit.unshift(event);audit=audit.slice(0,500);
@@ -2876,27 +2878,37 @@ function log(type,detail,ref='—'){
     .then(async response=>{if(!response.ok)console.warn('Persistent audit event was not saved:',response.status);})
     .catch(error=>console.warn('Persistent audit service unavailable:',error?.message||'unknown'));
 }
-async function loadAuditLog(){
-  try{
-    const response=await fetch('/api/audit/log',{credentials:'same-origin',cache:'no-store'});
-    if(!response.ok)return;
-    const result=await response.json();
-    if(!Array.isArray(result.events))return;
-    const labels={create:'إضافة',update:'تعديل',delete:'حذف',download:'تصدير',upload:'رفع',permission_change:'تعديل',login:'دخول',logout:'خروج',view:'عرض'};
-    audit=result.events.map(item=>({
-      time:item.created_at,
-      user:item.actor_name||'Discord user',
-      type:item.details?.type||labels[item.action]||item.action||'حدث',
-      detail:typeof item.details?.detail==='string'?item.details.detail:(item.entity_type||'نشاط إداري'),
-      ref:item.entity_id||item.details?.ref||'—'
-    }));
-    audit=audit.slice(0,500);
-    localStorage.setItem('redline_audit',JSON.stringify(audit));
-    const repaired=repairLegacyReportAuthors();
-    if(repaired)save();
-    if(isPortalPageActive('audit'))renderAudit();
-    if(isPortalPageActive('dashboard'))renderActivity();
-  }catch(error){console.warn('Could not load persistent audit history:',error?.message||'unknown');}
+function loadAuditLog(){
+  if(auditLoadPromise){auditReloadQueued=true;return auditLoadPromise;}
+  auditLoadPromise=(async()=>{
+    try{
+      const response=await fetch('/api/audit/log',{credentials:'same-origin',cache:'no-store'});
+      if(!response.ok)return;
+      const result=await response.json();
+      if(!Array.isArray(result.events))return;
+      const labels={create:'إضافة',update:'تعديل',delete:'حذف',download:'تصدير',upload:'رفع',permission_change:'تعديل',login:'دخول',logout:'خروج',view:'عرض'};
+      audit=result.events.map(item=>({
+        time:item.created_at,
+        user:item.actor_name||'Discord user',
+        type:item.details?.type||labels[item.action]||item.action||'حدث',
+        detail:typeof item.details?.detail==='string'?item.details.detail:(item.entity_type||'نشاط إداري'),
+        ref:item.entity_id||item.details?.ref||'—'
+      }));
+      audit=audit.slice(0,500);
+      localStorage.setItem('redline_audit',JSON.stringify(audit));
+      const repaired=repairLegacyReportAuthors();
+      if(repaired)save();
+      if(isPortalPageActive('audit'))renderAudit();
+      if(isPortalPageActive('dashboard'))renderActivity();
+    }catch(error){console.warn('Could not load persistent audit history:',error?.message||'unknown');}
+  })().finally(()=>{
+    auditLoadPromise=null;
+    if(auditReloadQueued){
+      auditReloadQueued=false;
+      if((isPortalPageActive('audit')||isPortalPageActive('dashboard'))&&document.visibilityState!=='hidden')void loadAuditLog();
+    }
+  });
+  return auditLoadPromise;
 }function fmtTime(t){const locale=typeof currentPortalLanguage==='function'&&currentPortalLanguage()==='en'?'en-US':'ar-SA';return new Date(t).toLocaleString(locale,{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'})}function statusTag(p){return p.status==='arrested'?'<span class="tag green">✓ تم القبض عليه</span>':p.status==='archived'?'<span class="tag gray">مؤرشف</span>':'<span class="tag red">مطلوب</span>'}function priorityTag(p){return p.priority==='عالي'?'red':p.priority==='متوسط'?'orange':'gray'}function personCard(p){
   const src=esc(p.images&&p.images[0]||''),idArg=jsArg(p.id);
   const arrestButton=p.status==='wanted'
