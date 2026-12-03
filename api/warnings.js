@@ -400,9 +400,11 @@ async function listAttendanceDashboard(cfg) {
     const id = String(profile.discord_user_id);
     const subject = subjectById.get(id) || null;
     const member = liveMembersById.get(id) || null;
-    return { profile, subject, is_swat_member: Boolean(member && Array.isArray(member.roles) && member.roles.includes(cfg.swatRoleId)) };
+    const isSwatMember = Boolean(member && Array.isArray(member.roles) && member.roles.includes(cfg.swatRoleId));
+    return { profile, subject, is_swat_member: isSwatMember,
+      discord_membership_status: !member ? "not_in_guild" : isSwatMember ? "active_swat" : "missing_swat_role" };
   });
-  const visible = membership.filter(item => item.is_swat_member || item.subject?.status === "dismissed");
+  const visible = membership;
   const visibleIds = visible.map(item => String(item.profile.discord_user_id));
   const recordsByMember = new Map();
   for (let offset = 0, page = 0; visibleIds.length && page < 50; page++, offset += 1000) {
@@ -418,7 +420,7 @@ async function listAttendanceDashboard(cfg) {
   }
   const now = new Date(), nowMs = now.getTime();
   const today = riyadhDateKey(now), todayOrdinal = dateOrdinal(today), weekStartOrdinal = todayOrdinal - 6;
-  const members = visible.map(({profile,subject,is_swat_member}) => {
+  const members = visible.map(({profile,subject,is_swat_member,discord_membership_status}) => {
     const id = String(profile.discord_user_id);
     const stamps = recordsByMember.get(id) || [];
     const unique = new Map();
@@ -515,7 +517,7 @@ async function listAttendanceDashboard(cfg) {
     for(const [date] of daily){const ordinal=dateOrdinal(date);if(ordinal===null)continue;if(previousOrdinal===null)streak=1;else if(previousOrdinal-ordinal===1)streak++;else break;previousOrdinal=ordinal;}
     return {
       discord_user_id:id,display_name:profile.display_name||profile.username||"Discord member",username:profile.username||"",
-      avatar_url:profile.avatar_url||null,registered_at:profile.created_at||null,is_swat_member,is_dismissed:subject?.status==="dismissed",
+      avatar_url:profile.avatar_url||null,registered_at:profile.created_at||null,is_swat_member,discord_membership_status,is_dismissed:subject?.status==="dismissed",
       is_attendance_exempt:isAttendanceExempt,attendance_exemption_reason:exemption?.reason||null,
       is_on_approved_leave:isOnApprovedLeave,approved_leave_end_date:currentLeaveEnd,
       today_present:lastDate===today,has_ever_attended:Boolean(last),last_attendance_at:last?.first_seen_at||null,
@@ -532,7 +534,8 @@ async function listAttendanceDashboard(cfg) {
   return {generated_at:now.toISOString(),attendance_started_at:attendanceStartedAt,timezone:"Asia/Riyadh",
     channel_id:process.env.ATTENDANCE_CHANNEL_ID||"1569735227146768434",total_members:activeSwat.length,
     visible_members:members.length,dismissed_members:members.filter(member=>member.is_dismissed).length,
-    exempt_members:activeSwat.filter(member=>member.is_attendance_exempt).length,members};
+    exempt_members:activeSwat.filter(member=>member.is_attendance_exempt).length,
+    unmatched_members:members.filter(member=>!member.is_swat_member&&!member.is_dismissed).length,members};
 }
 
 async function isAttendanceExempt(cfg, discordUserId) {
