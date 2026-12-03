@@ -135,7 +135,7 @@ export class AttentionAlertRepository {
     return rows[0];
   }
 
-  async recordAttendanceVoiceJoinEvent(userId, channelId, joinedAt = new Date()) {
+  async recordAttendanceVoiceJoinEvent(userId, channelId, joinedAt = new Date(), dedupeBucketMs = 0) {
     const stamp = joinedAt instanceof Date ? joinedAt : new Date(joinedAt);
     if (!/^\d{15,22}$/.test(String(userId || "")) ||
         !/^\d{15,22}$/.test(String(channelId || "")) ||
@@ -145,7 +145,12 @@ export class AttentionAlertRepository {
     }).formatToParts(stamp);
     const get = type => parts.find(part => part.type === type)?.value || "";
     const attendanceDate = get("year") + "-" + get("month") + "-" + get("day");
-    const eventKey = String(userId) + ":" + String(channelId) + ":" + stamp.getTime();
+    const bucket = Number.isFinite(Number(dedupeBucketMs)) && Number(dedupeBucketMs) > 0
+      ? Math.floor(stamp.getTime() / Number(dedupeBucketMs))
+      : null;
+    const eventKey = bucket === null
+      ? String(userId) + ":" + String(channelId) + ":" + stamp.getTime()
+      : String(userId) + ":" + String(channelId) + ":presence:" + bucket;
     const rows = await this.request("rpc/record_swat_attendance_voice_join", {
       method: "POST",
       body: JSON.stringify({
@@ -155,8 +160,31 @@ export class AttentionAlertRepository {
         p_voice_channel_id: String(channelId),
         p_joined_at: stamp.toISOString()
       })
-    }, "Record post-stamp voice join event");
+    }, bucket === null ? "Record voice join event" : "Record voice presence snapshot");
     return rows && typeof rows === "object" ? rows : null;
+  }
+
+  async listPendingVoiceAttendance(now = new Date()) {
+    const timestamp = now instanceof Date ? now : new Date(now);
+    if (!Number.isFinite(timestamp.getTime())) throw new Error("Pending voice attendance timestamp is invalid.");
+    const query = new URLSearchParams({
+      voice_check_deadline_at: "gt." + timestamp.toISOString(),
+      voice_verification_status: "eq.pending",
+      voice_check_status: "eq.pending",
+      voice_joined_at: "is.null",
+      select: "discord_user_id",
+      limit: "1000"
+    });
+    return this.request(
+      "attendance_records?" + query.toString(),
+      {},
+      "List pending voice attendance checks"
+    );
+  }
+
+  async recordAttendanceVoicePresenceSnapshot(userId, channelId, observedAt = new Date()) {
+    // Five-minute buckets prevent a connected member from creating a row every poll.
+    return this.recordAttendanceVoiceJoinEvent(userId, channelId, observedAt, 5 * 60 * 1000);
   }
 
 
