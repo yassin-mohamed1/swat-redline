@@ -6917,7 +6917,7 @@ async function initAuth(){
     gate.style.display='none';
     await pullSharedState(true);
     sharedSyncReady=true;
-    if(currentCanAdmin)await loadAuditLog();
+    if(currentCanAdmin)void loadAuditLog();
     loadSiteSettings();
     renderAll();
     window.__redlineAuditPage='dashboard';

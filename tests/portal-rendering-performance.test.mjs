@@ -13,6 +13,11 @@ test("audit rows only render while the audit page is visible", () => {
   assert.match(html, /if\(page==='audit'&&currentCanAdmin\)\{renderAudit\(\);loadAuditLog\(\);\}/);
 });
 
+test("initial dashboard render does not wait for the audit-history request", () => {
+  assert.match(html, /if\(currentCanAdmin\)void loadAuditLog\(\);/);
+  assert.doesNotMatch(html, /if\(currentCanAdmin\)await loadAuditLog\(\);/);
+});
+
 test("background audit refresh is limited to visible dashboard and audit pages", () => {
   assert.match(html, /setInterval\(\(\)=>\{pullSharedState\(false\);if\(currentCanAdmin&&\(isPortalPageActive\('dashboard'\)\|\|isPortalPageActive\('audit'\)\)&&document\.visibilityState!=='hidden'\)loadAuditLog\(\);\},15000\);/);
 });

@@ -316,7 +316,7 @@ test("FBI uses the unified blue directory, a separate settings button/modal, and
 });
 
  
-test("portal sections are preloaded during the startup splash and use a short-lived API response cache", async () => {
+test("portal preloads are deferred, concurrency-limited, and use a short-lived API response cache", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
   const marker = "const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw";
   const start = overlay.indexOf(marker);
@@ -326,6 +326,8 @@ test("portal sections are preloaded during the startup splash and use a short-li
   assert.ok(runtime.includes("apiCache"));
   assert.ok(runtime.includes("apiInflight"));
   assert.ok(runtime.includes("window.preloadPortalStartupData=async function()"));
+  assert.ok(runtime.includes("tasks.push({name:name,fn:fn});"));
+  assert.ok(runtime.includes("Math.min(4,tasks.length)"), "startup preloads must stay below five concurrent tasks");
   for (const loader of [
     'add("public-site-images-and-gallery"',
     'add("personnel-and-login-activity"',
@@ -339,7 +341,9 @@ test("portal sections are preloaded during the startup splash and use a short-li
   ]) assert.ok(runtime.includes(loader), "missing startup preload task: " + loader);
   assert.ok(runtime.includes("function imageWorker()"));
   assert.ok(runtime.includes("portalSplashHoldElapsed=true;dismissPortalSplash()"));
-  assert.ok(overlay.includes("await window.preloadPortalStartupData()"));
+  assert.ok(overlay.includes("scheduleRedlineStartupPreload()"));
+  assert.ok(!overlay.includes("await window.preloadPortalStartupData()"));
+  assert.ok(!overlay.includes("await waitForRedlineBoot(loadSiteSettings())"));
   assert.ok(overlay.includes("portalBootReady=true;"));
   assert.ok(overlay.includes("dismissPortalSplash();"));
 });

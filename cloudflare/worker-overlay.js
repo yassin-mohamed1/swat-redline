@@ -2412,18 +2412,7 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
    const started=Date.now(),tasks=[],errors=[];
    function add(name,fn){
     if(typeof fn!=="function")return;
-    tasks.push(new Promise(resolve=>{
-     let settled=false;
-     const finish=function(error){
-      if(settled)return;
-      settled=true;
-      clearTimeout(timer);
-      if(error)errors.push({name:name,error:String(error?.message||error||"unknown")});
-      resolve();
-     };
-     const timer=setTimeout(()=>finish(new Error("preload timeout after 4500ms")),4500);
-     Promise.resolve().then(fn).then(()=>finish(),finish);
-    }));
+    tasks.push({name:name,fn:fn});
    }
    add("public-site-images-and-gallery",async function(){
     if(typeof loadPublicSiteImages==="function")await loadPublicSiteImages();
@@ -2452,7 +2441,26 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
    add("discord-message-channels",typeof loadDiscordMessageChannels==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?()=>loadDiscordMessageChannels(true):null);
    add("discord-message-mentions",typeof loadDiscordMentionOptions==="function"&&typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings?()=>loadDiscordMentionOptions(true):null);
    add("github-code-center",typeof loadSiteCodeCenterStatus==="function"&&typeof currentIsOwner!=="undefined"&&currentIsOwner?loadSiteCodeCenterStatus:null);
-   await Promise.allSettled(tasks);
+   let taskCursor=0;
+   async function preloadWorker(){
+    while(true){
+     const task=tasks[taskCursor++];
+     if(!task)return;
+     await new Promise(resolve=>{
+      let settled=false;
+      const finish=function(error){
+       if(settled)return;
+       settled=true;
+       clearTimeout(timer);
+       if(error)errors.push({name:task.name,error:String(error?.message||error||"unknown")});
+       resolve();
+      };
+      const timer=setTimeout(()=>finish(new Error("preload timeout after 4500ms")),4500);
+      Promise.resolve().then(task.fn).then(()=>finish(),finish);
+     });
+    }
+   }
+   await Promise.allSettled(Array.from({length:Math.min(4,tasks.length)},preloadWorker));
    const urls=new Set();
    function addUrl(value){
     if(typeof value!=="string"||!value.trim())return;
@@ -3279,6 +3287,17 @@ function patchAuditRefreshHtml(html) {
   return html.replace(stateOld,stateNew).replace(loaderStartOld,loaderStartNew).replace(loaderEndOld,loaderEndNew);
 }
 
+function patchPortalStartupHtml(html) {
+  const auditOld="    if(currentCanAdmin)await loadAuditLog();";
+  const auditNew="    if(currentCanAdmin)void loadAuditLog();";
+  if(html.includes(auditOld))html=html.replace(auditOld,auditNew);
+  const startupLoadOld="    loadSiteSettings();\n    renderAll();";
+  const startupLoadNew='    void loadSiteSettings();\n    try{renderAll();}catch(error){console.warn("REDLINE initial render:",error?.message||"unknown");}\n    const scheduleRedlineStartupPreload=()=>{\n      if(typeof window.preloadPortalStartupData!=="function"){document.addEventListener("redline-startup-runtime-ready",scheduleRedlineStartupPreload,{once:true});return;}\n      const run=()=>{Promise.resolve().then(()=>window.preloadPortalStartupData()).catch(error=>console.warn("REDLINE background preload:",error?.message||"unknown"));};\n      if(typeof window.requestIdleCallback==="function")window.requestIdleCallback(run,{timeout:2000});else window.setTimeout(run,250);\n    };\n    scheduleRedlineStartupPreload();';
+  if(html.includes(startupLoadOld))html=html.replace(startupLoadOld,startupLoadNew);
+  else if(!html.includes("scheduleRedlineStartupPreload"))console.warn("Startup preload insertion point was not found.");
+  return html;
+}
+
 async function fetchUpdatedIndex(request,env,ctx) {
   const response=await legacy.fetch(request,env,ctx);
   const contentType=response.headers.get("content-type")||"";
@@ -3287,6 +3306,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   html=patchSavedMessagePickerHtml(html);
   html=patchPortalRuntimePerformanceHtml(html);
   html=patchAuditRefreshHtml(html);
+  html=patchPortalStartupHtml(html);
   const headEnd=html.toLowerCase().indexOf("</head>");
   if(headEnd>=0&&!html.includes('id="redlineBootFetchGuard"')){
     html=html.slice(0,headEnd)+REDLINE_BOOT_FETCH_GUARD_SCRIPT+html.slice(headEnd);
@@ -3300,10 +3320,6 @@ async function fetchUpdatedIndex(request,env,ctx) {
   if(html.includes(personnelActivityOld))html=html.replace(personnelActivityOld,'if(currentCanAdmin)await renderLoginActivity();');
   const attendanceLeaveOld='  loadAttendanceLeaveRequests();\n }catch(error){';
   if(html.includes(attendanceLeaveOld))html=html.replace(attendanceLeaveOld,'  await loadAttendanceLeaveRequests();\n }catch(error){');
-  const startupLoadOld='    loadSiteSettings();\n    renderAll();';
-  const startupLoadNew='    const redlineBootDeadline=Date.now()+14000;\n    const waitForRedlineBoot=promise=>Promise.race([Promise.resolve(promise),new Promise(resolve=>setTimeout(resolve,Math.max(0,redlineBootDeadline-Date.now())))]);\n    try{await waitForRedlineBoot(loadSiteSettings());}catch(error){console.warn("REDLINE site settings preload:",error?.message||"timeout");}\n    try{renderAll();}catch(error){console.warn("REDLINE initial render:",error?.message||"unknown");}\n    if(typeof window.preloadPortalStartupData!=="function")await waitForRedlineBoot(new Promise(resolve=>document.addEventListener("redline-startup-runtime-ready",resolve,{once:true})));\n    if(typeof window.preloadPortalStartupData==="function")try{await waitForRedlineBoot(window.preloadPortalStartupData());}catch(error){console.warn("REDLINE startup preload:",error?.message||"timeout");}';
-  if(html.includes(startupLoadOld))html=html.replace(startupLoadOld,startupLoadNew);
-  else if(!html.includes('await window.preloadPortalStartupData()'))console.warn("Startup preload insertion point was not found.");
   const splashFinishOld='  }finally{\n    portalBootReady=true;\n    document.getElementById(\'portalSplash\')?.classList.add(\'is-ready\');\n    setTimeout(()=>{portalSplashHoldElapsed=true;dismissPortalSplash();},10000);\n  }';
   const splashFinishNew='  }finally{\n    window.__redlineBootCompleted=true;\n    portalBootReady=true;\n    dismissPortalSplash();\n  }';
   if(html.includes(splashFinishOld))html=html.replace(splashFinishOld,splashFinishNew);

@@ -97,7 +97,7 @@ test("live portal overlay syncs bindings and avoids hidden audit and message-lis
 test("live portal overlay serializes audit refreshes and retries one queued refresh", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
   const start = overlay.indexOf("function patchAuditRefreshHtml(html) {");
-  const end = overlay.indexOf("\nasync function fetchUpdatedIndex", start);
+  const end = overlay.indexOf("\nfunction patchPortalStartupHtml", start);
   assert.ok(start >= 0 && end > start, "missing audit refresh transform");
   const patchHtml = vm.runInNewContext("(" + overlay.slice(start, end) + ")", { console: { warn() {} } });
   const source = [
@@ -114,6 +114,27 @@ test("live portal overlay serializes audit refreshes and retries one queued refr
   assert.match(patched, /auditLoadPromise=\(async\(\)=>\{/);
   assert.match(patched, /void loadAuditLog\(\);/);
   assert.equal(patchHtml(patched), patched, "audit refresh transform must be idempotent");
+});
+
+test("live portal renders before settings and defers startup preloads", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const start = overlay.indexOf("function patchPortalStartupHtml(html) {");
+  const end = overlay.indexOf("\nasync function fetchUpdatedIndex", start);
+  assert.ok(start >= 0 && end > start, "missing startup HTML transform");
+  const patchHtml = vm.runInNewContext("(" + overlay.slice(start, end) + ")", { console: { warn() {} } });
+  const source = [
+    "    if(currentCanAdmin)await loadAuditLog();",
+    "    loadSiteSettings();",
+    "    renderAll();"
+  ].join("\n");
+
+  const patched = patchHtml(source);
+  assert.match(patched, /if\(currentCanAdmin\)void loadAuditLog\(\);/);
+  assert.match(patched, /void loadSiteSettings\(\);[\s\S]*?try\{renderAll\(\);/);
+  assert.match(patched, /requestIdleCallback\(run,\{timeout:2000\}\)/);
+  assert.match(patched, /redline-startup-runtime-ready/);
+  assert.doesNotMatch(patched, /await (?:loadAuditLog|loadSiteSettings|window\.preloadPortalStartupData)/);
+  assert.equal(patchHtml(patched), patched, "startup transform must be idempotent");
 });
 
 test("appointment notification button opens the Cloudflare production portal", async () => {
