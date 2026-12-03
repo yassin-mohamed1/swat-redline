@@ -387,7 +387,7 @@ async function listAttendanceDashboard(cfg) {
     }
     memberCursor = String(batch[batch.length - 1]?.user?.id || "");
     if (batch.length < 1000) { membersExhausted = true; break; }
-    if (!/^\\d{15,22}$/.test(memberCursor)) throw new Error("Discord returned an invalid attendance member cursor.");
+    if (!/^\d{15,22}$/.test(memberCursor)) throw new Error("Discord returned an invalid attendance member cursor.");
     const pendingAboveCursor = [...targetIds].some(id => BigInt(id) > BigInt(memberCursor));
     if (!pendingAboveCursor) break;
     memberPage++;
