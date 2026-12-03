@@ -345,6 +345,71 @@ async function clearAdminAlertsChannelHistoryOnce(guild, channel) {
   return { deleted, failed };
 }
 
+async function reconcileResolvedVoiceMissingAlerts(channel) {
+  if (!leaseHealthy || stopping || !channel?.messages) return;
+  try {
+    const [alerts, records] = await Promise.all([
+      repository.listSentVoiceMissingAlerts(),
+      repository.listRecentVoiceAttendanceRecords()
+    ]);
+    const recordByKey = new Map((records || []).map(record => [
+      String(record.discord_user_id) + ":" + String(record.attendance_date),
+      record
+    ]));
+    let edited = 0;
+    let failed = 0;
+
+    for (const alert of alerts || []) {
+      const match = String(alert.alert_key || "").match(/^voice-missing:(\d{15,22}):(\d{4}-\d{2}-\d{2})$/);
+      if (!match || !/^\d{15,22}$/.test(String(alert.discord_message_id || ""))) continue;
+      const record = recordByKey.get(match[1] + ":" + match[2]);
+      if (!record || !record.voice_joined_at ||
+          !["verified"].includes(String(record.voice_verification_status || "")) ||
+          String(record.voice_check_status || "") !== "confirmed") continue;
+
+      const firstSeenMs = Date.parse(record.first_seen_at || "");
+      const joinedMs = Date.parse(record.voice_joined_at || "");
+      if (!Number.isFinite(firstSeenMs) || !Number.isFinite(joinedMs) ||
+          joinedMs < firstSeenMs || joinedMs > firstSeenMs + 24 * 60 * 60 * 1000) continue;
+
+      try {
+        const message = await channel.messages.fetch(String(alert.discord_message_id)).catch(() => null);
+        if (!message || !message.embeds?.[0]) continue;
+        const embed = message.embeds[0].toJSON();
+        if (String(embed.title || "").includes("تم التحقق من الدخول الصوتي")) continue;
+        embed.title = "✅ تم التحقق من الدخول الصوتي";
+        embed.description = "تم رصد دخول العضو إلى روم صوتية خلال 24 ساعة كاملة من وقت البصمة. التنبيه السابق صدر قبل اكتمال التحقق، ولا يتطلب أي إجراء.";
+        embed.color = 0x2EAD72;
+        const fields = Array.isArray(embed.fields) ? embed.fields.slice() : [];
+        const stateIndex = fields.findIndex(field => String(field.name || "").includes("حالة التحقق"));
+        const resolvedField = {
+          name: "حالة التحقق",
+          value: "تم رصد الدخول الصوتي خلال 24 ساعة من وقت البصمة",
+          inline: false
+        };
+        if (stateIndex >= 0) fields[stateIndex] = resolvedField;
+        else fields.push(resolvedField);
+        embed.fields = fields;
+        embed.footer = { ...(embed.footer || {}), text: "تم تصحيح التنبيه تلقائيًا بعد تأكيد سجل الدخول الصوتي." };
+        await message.edit({ embeds: [embed] });
+        edited++;
+      } catch (error) {
+        failed++;
+        safeLog("warn", "voice_missing_alert_reconciliation_failed", {
+          messageId: alert.discord_message_id,
+          status: error?.status || null
+        });
+      }
+    }
+    if (edited || failed) safeLog(failed ? "warn" : "info", "voice_missing_alerts_reconciled", { edited, failed });
+  } catch (error) {
+    safeLog("warn", "voice_missing_alert_reconciliation_scan_failed", {
+      status: error?.status || null,
+      operation: error?.operation || null
+    });
+  }
+}
+
 async function captureVoiceAttendancePresence(guild) {
   if (!leaseHealthy || stopping || !guild || !swatRoleIds.size) return;
   try {
@@ -587,6 +652,7 @@ client.once(Events.ClientReady, async readyClient => {
           safeLog("error", "admin_alerts_history_cleanup_failed", { status: cleanupError?.status || null, message: cleanupError?.message || "unknown" });
         }
       }
+      await reconcileResolvedVoiceMissingAlerts(adminAlertsChannel);
     } catch (adminChannelError) {
       safeLog("warn", "admin_alerts_channel_startup_failed", { status: adminChannelError?.status || null, message: adminChannelError?.message || "unknown" });
     }
