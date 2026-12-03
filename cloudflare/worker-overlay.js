@@ -3270,7 +3270,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
 }`;
   if(html.includes(attendanceBadgeOld))html=html.replace(attendanceBadgeOld,attendanceBadgeNew);
   const attendanceOwnerGuardOld=" if(!member.is_swat_member)return english?'Only active SWAT members can use this action.':'الإجراء متاح لأعضاء SWAT النشطين فقط.';";
-  const attendanceOwnerGuardNew=" if(member.is_owner)return english?'Server owner is exempt from SWAT attendance discipline.':'مالك السيرفر مستثنى من إجراءات بصمة SWAT.';\\n"+attendanceOwnerGuardOld;
+  const attendanceOwnerGuardNew=" if(member.is_owner)return english?'Server owner is exempt from SWAT attendance discipline.':'مالك السيرفر مستثنى من إجراءات بصمة SWAT.';"+String.fromCharCode(10)+attendanceOwnerGuardOld;
   if(html.includes(attendanceOwnerGuardOld))html=html.replace(attendanceOwnerGuardOld,attendanceOwnerGuardNew);
   const attendanceNoteOld='يعرض السجل حاملي رتبة SWAT الحالية بعد التحقق من Discord مباشرة، ويُبقي المفصولين ظاهرين لسجلهم التأديبي.';
   const attendanceNoteNew='يعرض السجل جميع ملفات الموظفين النشطة، ويُظهر بوضوح ما إذا كان العضو موجودًا في Discord ويحمل رتبة SWAT. لا يمكن تنفيذ إجراء تأديبي إلا بعد التحقق من رتبة SWAT الحالية. ويظل المفصولون ظاهرين لسجلهم التأديبي.';
