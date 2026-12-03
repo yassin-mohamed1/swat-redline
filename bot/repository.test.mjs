@@ -67,3 +67,48 @@ test("finds one existing pending leave request before allowing another submissio
   const pending = await repository.findPendingLeaveRequest("22345678901234567");
   assert.equal(pending.id, "leave-pending");
 });
+test("lists only pending voice checks whose 24-hour window is still open", async () => {
+  const calls = [];
+  const repository = new AttentionAlertRepository({
+    baseUrl: "https://database.test",
+    serviceRoleKey: "test-only-service-key",
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return new Response(JSON.stringify([{ discord_user_id: "22345678901234567" }]), { status: 200 });
+    }
+  });
+
+  const rows = await repository.listPendingVoiceAttendance(new Date("2026-12-03T00:00:00.000Z"));
+  assert.equal(rows.length, 1);
+  assert.match(calls[0].url, /voice_check_deadline_at=gt\.2026-12-03T00%3A00%3A00\.000Z/);
+  assert.match(calls[0].url, /voice_verification_status=eq\.pending/);
+  assert.match(calls[0].url, /voice_check_status=eq\.pending/);
+  assert.match(calls[0].url, /voice_joined_at=is\.null/);
+});
+
+test("deduplicates five-minute voice-presence snapshots while preserving the observed time", async () => {
+  const bodies = [];
+  const repository = new AttentionAlertRepository({
+    baseUrl: "https://database.test",
+    serviceRoleKey: "test-only-service-key",
+    fetchImpl: async (url, init) => {
+      bodies.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ recorded: true }), { status: 200 });
+    }
+  });
+
+  await repository.recordAttendanceVoicePresenceSnapshot(
+    "22345678901234567",
+    "32345678901234567",
+    new Date("2026-12-03T00:01:00.000Z")
+  );
+  await repository.recordAttendanceVoicePresenceSnapshot(
+    "22345678901234567",
+    "32345678901234567",
+    new Date("2026-12-03T00:04:59.000Z")
+  );
+
+  assert.equal(bodies[0].p_event_key, bodies[1].p_event_key);
+  assert.equal(bodies[0].p_joined_at, "2026-12-03T00:01:00.000Z");
+  assert.match(bodies[0].p_event_key, /presence:/);
+});
