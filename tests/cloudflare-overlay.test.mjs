@@ -22,7 +22,7 @@ test("Cloudflare overlay replaces only the assignments API and root assignment i
 test("saved-message picker overlay defers hidden channel and mention options", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
   const start = overlay.indexOf("function patchSavedMessagePickerHtml(html) {");
-  const end = overlay.indexOf("\nasync function fetchUpdatedIndex", start);
+  const end = overlay.indexOf("\nfunction patchPortalRuntimePerformanceHtml", start);
   assert.ok(start >= 0 && end > start, "missing saved-message picker source transform");
   const patchHtml = vm.runInNewContext("(" + overlay.slice(start, end) + ")", { console: { warn() {} } });
   const source = [
@@ -44,6 +44,51 @@ test("saved-message picker overlay defers hidden channel and mention options", a
   assert.equal(patched.split("renderDiscordMentionPicker(item.id,false,false);").length - 1, 2);
   assert.equal(patched.split("renderDiscordChannelPicker(item.id,false,false);").length - 1, 1);
   assert.equal(patchHtml(patched), patched, "transform must be idempotent");
+});
+
+test("live portal overlay syncs bindings and avoids hidden audit and message-list work", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const start = overlay.indexOf("function patchPortalRuntimePerformanceHtml(html) {");
+  const end = overlay.indexOf("\nasync function fetchUpdatedIndex", start);
+  assert.ok(start >= 0 && end > start, "missing live portal refresh transform");
+  assert.match(overlay, /function syncProcessEnvironment\(bindings\)/);
+  assert.match(overlay, /syncProcessEnvironment\(env\);/);
+
+  const patchHtml = vm.runInNewContext("(" + overlay.slice(start, end) + ")", { console: { warn() {} } });
+  const source = [
+    "function jsArg(value){return esc(JSON.stringify(String(value??'')))}",
+    "function log(type,detail,ref='—'){",
+    "  renderAudit();renderActivity();",
+    "async function loadAuditLog(){",
+    "  renderAudit();renderActivity();",
+    "if(page==='audit'&&currentCanAdmin)renderAudit();",
+    "setInterval(()=>{pullSharedState(false);if(currentCanAdmin)loadAuditLog();},15000);",
+    "async function loadDiscordSavedMessages(){",
+    " if(!currentCanManageWarnings||discordSavedMessagesBusy)return;",
+    " discordSavedMessagesBusy=true;",
+    " setDiscordMessagesStatus('جارٍ تحميل الرسائل المحفوظة...');",
+    " try{",
+    "  const response=await fetch(discordMessagesApiUrl('list'),{credentials:'same-origin',cache:'no-store'});",
+    "  const data=await response.json().catch(()=>({}));",
+    "  if(!response.ok)throw new Error(data.error||'تعذّر تحميل الرسائل.');",
+    "  discordSavedMessages=Array.isArray(data.messages)?data.messages:[];",
+    "  renderDiscordSavedMessages();",
+    "  if(!discordDmRecipientsState.loaded)await loadDiscordDmRecipients();",
+    "  setDiscordMessagesStatus('');",
+    " }catch(error){",
+    "  setDiscordMessagesStatus(error.message||'تعذّر تحميل الرسائل.',true);",
+    "  const list=document.getElementById('discordSavedMessageList');",
+    "  if(list)list.innerHTML='<div class=\"empty\">تعذّر تحميل الرسائل المحفوظة.</div>';",
+    " }finally{discordSavedMessagesBusy=false;}",
+    "}"
+  ].join("\n");
+
+  const patched = patchHtml(source);
+  assert.match(patched, /if\(isPortalPageActive\('audit'\)\)renderAudit\(\);/);
+  assert.match(patched, /if\(isPortalPageActive\('dashboard'\)\)renderActivity\(\);/);
+  assert.match(patched, /discordSavedMessagesReloadQueued=true/);
+  assert.match(patched, /\}while\(discordSavedMessagesReloadQueued\)/);
+  assert.equal(patchHtml(patched), patched, "the live portal patch must be idempotent");
 });
 
 test("appointment notification button opens the Cloudflare production portal", async () => {
