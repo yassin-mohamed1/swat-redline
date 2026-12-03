@@ -438,7 +438,10 @@ test("triple personnel cards publish as native Discord attachments without an em
 
 test("SWAT assignment toolbar no longer renders the legacy add-member card-manager button", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
-  const assignmentMarkup = overlay.split("\n")[3] || "";
+  const assignmentMarkupStart = overlay.indexOf("const ASSIGNMENT_PAGE = ");
+  assert.ok(assignmentMarkupStart >= 0);
+  const assignmentMarkupEnd = overlay.indexOf("\n", assignmentMarkupStart);
+  const assignmentMarkup = overlay.slice(assignmentMarkupStart, assignmentMarkupEnd < 0 ? undefined : assignmentMarkupEnd);
   assert.doesNotMatch(assignmentMarkup, /id=\\\\?"openRedlineCardManagerButton/);
   assert.match(assignmentMarkup, /renderAssignments/);
   assert.match(overlay, /id=\\"unitCardOrderPanel\\"/);
