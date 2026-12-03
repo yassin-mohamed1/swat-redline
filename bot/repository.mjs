@@ -182,6 +182,37 @@ export class AttentionAlertRepository {
     );
   }
 
+  async listSentVoiceMissingAlerts() {
+    const query = new URLSearchParams({
+      alert_type: "eq.voice_missing",
+      status: "eq.sent",
+      select: "alert_key,discord_user_id,discord_message_id",
+      order: "sent_at.desc",
+      limit: "500"
+    });
+    return this.request(
+      "attendance_admin_alerts?" + query.toString(),
+      {},
+      "List sent voice-missing alerts for reconciliation"
+    );
+  }
+
+  async listRecentVoiceAttendanceRecords() {
+    const query = new URLSearchParams({
+      attendance_date: "gte." + new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit"
+      }).format(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
+      select: "discord_user_id,attendance_date,first_seen_at,voice_joined_at,voice_verification_status,voice_check_status",
+      order: "attendance_date.desc",
+      limit: "1000"
+    });
+    return this.request(
+      "attendance_records?" + query.toString(),
+      {},
+      "List recent voice attendance records for reconciliation"
+    );
+  }
+
   async recordAttendanceVoicePresenceSnapshot(userId, channelId, observedAt = new Date()) {
     // Five-minute buckets prevent a connected member from creating a row every poll.
     return this.recordAttendanceVoiceJoinEvent(userId, channelId, observedAt, 5 * 60 * 1000);
