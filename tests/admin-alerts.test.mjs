@@ -42,7 +42,7 @@ test("admin alert routing, voice verification, and one-time channel cleanup are 
   assert.match(warnings, /admin_notifications: adminNotifications/);
   assert.match(warnings, /stage \* 7 \* 86400000/);
   assert.match(warnings, /voice_verification_status: "eq.pending"/);
-  assert.match(warnings, /attendance_date: "lt\." \+ today/);
+  assert.match(warnings, /voice_check_deadline_at: "lte\." \+ new Date\(\)\.toISOString\(\)/);\n  assert.match(warnings, /خلال 24 ساعة كاملة من وقت البصمة/);\n  assert.match(bot, /captureVoiceAttendancePresence/);\n  assert.match(bot, /reconcileResolvedVoiceMissingAlerts/);\n  assert.match(repository, /recordAttendanceVoicePresenceSnapshot/);
   assert.match(warnings, /voice_check_status: "eq.pending"/);
   assert.match(warnings, /voice_check_status: "alerted"/);
   assert.match(statusMigration, /voice_check_status = 'confirmed'/);
