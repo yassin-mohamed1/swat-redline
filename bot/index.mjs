@@ -588,7 +588,7 @@ function startLeaseRenewal() {
   leaseSupervisor = new WorkerLeaseSupervisor({
     repository,
     instanceId,
-    intervalMs: 5_000,
+    intervalMs: 10_000,
     retryGraceMs: 45_000,
     onRetry(error, elapsedMs) {
       safeLog("warn", "attention_alert_worker_lease_renewal_retry", {

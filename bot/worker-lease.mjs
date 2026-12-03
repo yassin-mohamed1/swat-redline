@@ -34,7 +34,7 @@ export class WorkerLeaseSupervisor {
     onLost,
     onRetry,
     now = () => Date.now(),
-    intervalMs = 5_000,
+    intervalMs = 10_000,
     retryGraceMs = 45_000
   }) {
     if (!repository || typeof repository.renewWorker !== "function") {
@@ -47,7 +47,7 @@ export class WorkerLeaseSupervisor {
     this.onLost = onLost;
     this.onRetry = typeof onRetry === "function" ? onRetry : () => {};
     this.now = now;
-    this.intervalMs = Math.max(1_000, Number(intervalMs) || 5_000);
+    this.intervalMs = Math.max(1_000, Number(intervalMs) || 10_000);
     this.retryGraceMs = Math.max(this.intervalMs, Number(retryGraceMs) || 45_000);
     this.lastConfirmedAt = this.now();
     this.timer = null;

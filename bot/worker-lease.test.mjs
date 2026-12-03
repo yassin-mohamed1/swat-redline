@@ -2,6 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { claimWorkerWithRetry, WorkerLeaseSupervisor } from "./worker-lease.mjs";
 
+test("defaults to a ten-second lease renewal under the 60-second database lease", () => {
+  const supervisor = new WorkerLeaseSupervisor({
+    repository: { async renewWorker() { return true; } },
+    instanceId: "worker-1",
+    onLost: () => assert.fail("the lease should remain active")
+  });
+
+  assert.equal(supervisor.intervalMs, 10_000);
+  assert.equal(supervisor.retryGraceMs, 45_000);
+  supervisor.stop();
+});
+
 test("claimWorkerWithRetry waits for an old instance to release its lease", async () => {
   let calls = 0;
   const retries = [];

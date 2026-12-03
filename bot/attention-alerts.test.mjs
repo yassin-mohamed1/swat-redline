@@ -296,3 +296,16 @@ test("stop requests are idempotent and stale rows are marked interrupted after r
   assert.equal(stale.status, "interrupted");
   assert.equal(stale.end_reason, "bot_restarted");
 });
+
+test("skips stop-request database reads while no alerts are active", async () => {
+  const setup = makeSetup();
+  let reads = 0;
+  setup.repository.listStopRequests = async () => {
+    reads++;
+    return [];
+  };
+
+  await setup.manager.pollStopRequests();
+
+  assert.equal(reads, 0);
+});
