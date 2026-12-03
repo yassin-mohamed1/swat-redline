@@ -111,7 +111,7 @@ function readSession(req) {
 
 function getConfig() {
   const base = process.env.SUPABASE_URL?.replace(/\/+$/, "");
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   const botToken = process.env.DISCORD_BOT_TOKEN;
   const notificationChannelId = process.env.DISCORD_NOTIFICATION_CHANNEL_ID;
   // Manual site notifications use one Discord channel per record family.
@@ -119,7 +119,7 @@ function getConfig() {
   const announcementPostChannelId = "1561485863492259840"; // Fixed owner-selected #𝐀𝐍𝐍𝐎𝐔𝐍𝐂𝐄𝐌𝐍𝐄𝐓 room.
   const evidenceChannelId = process.env.DISCORD_EVIDENCE_CHANNEL_ID || "1562393479953518612";
   const notificationRoleId = process.env.DISCORD_NOTIFICATION_ROLE_ID;
-  if (!base || !serviceKey) return { error: "storage_not_configured" };
+  if (!base || !serviceKey || /^(?:undefined|null)$/i.test(serviceKey)) return { error: "storage_not_configured" };
   if (!botToken) return { error: "bot_token_missing" };
   return { base, serviceKey, botToken, notificationChannelId, announcementPostChannelId, evidenceChannelId, notificationRoleId };
 }

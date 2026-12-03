@@ -11,6 +11,7 @@ import siteImages from "../api/site-images.js";
 import sharedState from "../api/state.js";
 import userNotifications from "../api/user/notifications.js";
 import warnings from "../api/warnings.js";
+import { syncProcessEnvironment } from "./worker-env.js";
 
 const API_ROUTES = new Map([
   ["/api/admin/media", adminMedia],
@@ -211,6 +212,7 @@ function createNodeResponse() {
 
 export default {
   async fetch(request, env) {
+    syncProcessEnvironment(env);
     const url = new URL(request.url);
     const handler = API_ROUTES.get(url.pathname);
 

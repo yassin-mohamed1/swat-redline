@@ -1,0 +1,25 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+
+test("audit rows only render while the audit page is visible", () => {
+  const logging = html.slice(html.indexOf("function log("), html.indexOf("async function loadAuditLog()"));
+  const auditLoader = html.slice(html.indexOf("async function loadAuditLog()"), html.indexOf("function fmtTime("));
+
+  assert.match(logging, /if\(isPortalPageActive\('audit'\)\)renderAudit\(\);/);
+  assert.match(auditLoader, /if\(isPortalPageActive\('audit'\)\)renderAudit\(\);/);
+  assert.match(html, /if\(page==='audit'&&currentCanAdmin\)\{renderAudit\(\);loadAuditLog\(\);\}/);
+});
+
+test("background audit refresh is limited to visible dashboard and audit pages", () => {
+  assert.match(html, /setInterval\(\(\)=>\{pullSharedState\(false\);if\(currentCanAdmin&&\(isPortalPageActive\('dashboard'\)\|\|isPortalPageActive\('audit'\)\)&&document\.visibilityState!=='hidden'\)loadAuditLog\(\);\},15000\);/);
+});
+
+test("saved-message refreshes queue behind an in-flight list request", () => {
+  const loader = html.slice(html.indexOf("async function loadDiscordSavedMessages()"), html.indexOf("async function loadDiscordMessageChannels("));
+
+  assert.match(loader, /if\(discordSavedMessagesLoadPromise\)\{\s*discordSavedMessagesReloadQueued=true;\s*return discordSavedMessagesLoadPromise;/);
+  assert.match(loader, /do\{[\s\S]*\}while\(discordSavedMessagesReloadQueued\);/);
+});

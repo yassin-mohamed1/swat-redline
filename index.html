@@ -2862,11 +2862,15 @@ async function pullSharedState(initial=false){
 }
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function jsArg(value){return esc(JSON.stringify(String(value??'')))}
+function isPortalPageActive(page){return document.getElementById('page-'+page)?.classList.contains('active')===true}
+let discordSavedMessagesLoadPromise=null;
+let discordSavedMessagesReloadQueued=false;
 function log(type,detail,ref='—'){
   const event={time:new Date().toISOString(),user:currentUser,type,detail,ref};
   audit.unshift(event);audit=audit.slice(0,500);
   localStorage.setItem('redline_audit',JSON.stringify(audit));
-  renderAudit();renderActivity();
+  if(isPortalPageActive('audit'))renderAudit();
+  if(isPortalPageActive('dashboard'))renderActivity();
   const action=type==='عرض'?'view':type==='إضافة'?'create':type==='حذف'?'delete':type==='تصدير'?'download':type==='رفع'?'upload':type==='دخول'?'login':type==='خروج'?'logout':type==='صلاحية'?'permission_change':'update';
   fetch('/api/audit/log',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,entity_type:'portal_action',entity_id:ref&&ref!=='—'?String(ref):null,details:{type,detail:String(detail||'').slice(0,3000),ref:String(ref||'—')}})})
     .then(async response=>{if(!response.ok)console.warn('Persistent audit event was not saved:',response.status);})
@@ -2890,7 +2894,8 @@ async function loadAuditLog(){
     localStorage.setItem('redline_audit',JSON.stringify(audit));
     const repaired=repairLegacyReportAuthors();
     if(repaired)save();
-    renderAudit();renderActivity();
+    if(isPortalPageActive('audit'))renderAudit();
+    if(isPortalPageActive('dashboard'))renderActivity();
   }catch(error){console.warn('Could not load persistent audit history:',error?.message||'unknown');}
 }function fmtTime(t){const locale=typeof currentPortalLanguage==='function'&&currentPortalLanguage()==='en'?'en-US':'ar-SA';return new Date(t).toLocaleString(locale,{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'})}function statusTag(p){return p.status==='arrested'?'<span class="tag green">✓ تم القبض عليه</span>':p.status==='archived'?'<span class="tag gray">مؤرشف</span>':'<span class="tag red">مطلوب</span>'}function priorityTag(p){return p.priority==='عالي'?'red':p.priority==='متوسط'?'orange':'gray'}function personCard(p){
   const src=esc(p.images&&p.images[0]||''),idArg=jsArg(p.id);
@@ -5684,22 +5689,33 @@ function savedMessageDeliveryReady(messageId){
  return usesChannels||usesDm;
 }
 async function loadDiscordSavedMessages(){
- if(!currentCanManageWarnings||discordSavedMessagesBusy)return;
+ if(!currentCanManageWarnings)return;
+ if(discordSavedMessagesLoadPromise){
+  discordSavedMessagesReloadQueued=true;
+  return discordSavedMessagesLoadPromise;
+ }
  discordSavedMessagesBusy=true;
- setDiscordMessagesStatus('جارٍ تحميل الرسائل المحفوظة...');
- try{
-  const response=await fetch(discordMessagesApiUrl('list'),{credentials:'same-origin',cache:'no-store'});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(data.error||'تعذّر تحميل الرسائل.');
-  discordSavedMessages=Array.isArray(data.messages)?data.messages:[];
-  renderDiscordSavedMessages();
-  if(!discordDmRecipientsState.loaded)await loadDiscordDmRecipients();
-  setDiscordMessagesStatus('');
- }catch(error){
-  setDiscordMessagesStatus(error.message||'تعذّر تحميل الرسائل.',true);
-  const list=document.getElementById('discordSavedMessageList');
-  if(list)list.innerHTML='<div class="empty">تعذّر تحميل الرسائل المحفوظة.</div>';
- }finally{discordSavedMessagesBusy=false;}
+ discordSavedMessagesLoadPromise=(async function(){
+  do{
+   discordSavedMessagesReloadQueued=false;
+   setDiscordMessagesStatus('جارٍ تحميل الرسائل المحفوظة...');
+   try{
+    const response=await fetch(discordMessagesApiUrl('list'),{credentials:'same-origin',cache:'no-store'});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||'تعذّر تحميل الرسائل.');
+    discordSavedMessages=Array.isArray(data.messages)?data.messages:[];
+    renderDiscordSavedMessages();
+    if(!discordDmRecipientsState.loaded)await loadDiscordDmRecipients();
+    setDiscordMessagesStatus('');
+   }catch(error){
+    setDiscordMessagesStatus(error.message||'تعذّر تحميل الرسائل.',true);
+    const list=document.getElementById('discordSavedMessageList');
+    if(list)list.innerHTML='<div class="empty">تعذّر تحميل الرسائل المحفوظة.</div>';
+   }
+  }while(discordSavedMessagesReloadQueued);
+ })();
+ try{await discordSavedMessagesLoadPromise;}
+ finally{discordSavedMessagesBusy=false;discordSavedMessagesLoadPromise=null;}
 }
 async function loadDiscordMessageChannels(force=false){
  if(!currentCanManageWarnings||discordSavedChannelsBusy||(!force&&discordSavedChannels))return;
@@ -6607,7 +6623,7 @@ function go(page){
  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.getElementById('page-'+page)?.classList.add('active');
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
  if(page==='records')showRecordTab(tab||activeRecordTab||'people');if(page==='leaves'){const adminButton=document.getElementById('attendanceLeaveAdminButton');if(adminButton)adminButton.style.display=currentCanAdmin&&currentCanManageWarnings?'inline-flex':'none';updateMyAttendanceLeaveDateBounds();loadMyAttendanceLeaveRequests();}
- if(page==='announcements')renderAnnouncements();if(page==='reports')renderReports();if(page==='audit'&&currentCanAdmin)renderAudit();
+ if(page==='announcements')renderAnnouncements();if(page==='reports')renderReports();if(page==='audit'&&currentCanAdmin){renderAudit();loadAuditLog();}
  if(page==='personnel'&&currentCanAdmin)renderPersonnel();if(page==='assignments'&&currentCanAdmin)renderAssignments();if(page==='warnings'&&currentCanManageWarnings){renderWarnings();renderSiteNotices();}if(page==='messages'&&currentCanManageWarnings){loadDiscordSavedMessages();loadDiscordMessageChannels();loadDiscordMentionOptions();}if(page==='attendance'&&currentCanManageWarnings)renderAttendance();if(page==='attention-alerts'&&currentCanManageWarnings)refreshAttentionAlerts();if(page==='settings'){loadDiscordNotificationPreference();if(currentCanAdmin)loadSiteSettings();if(currentIsOwner)loadSiteCodeCenterStatus();}
  if(page==='gallery')renderSiteGallery();applySiteSettings();window.scrollTo({top:0,behavior:'smooth'})
 }document.getElementById('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b)go(b.dataset.page)});
@@ -6894,7 +6910,7 @@ async function initAuth(){
     renderAll();
     window.__redlineAuditPage='dashboard';
     log('عرض','فتح صفحة لوحة القيادة','PAGE-dashboard');
-    setInterval(()=>{pullSharedState(false);if(currentCanAdmin)loadAuditLog();},15000);
+    setInterval(()=>{pullSharedState(false);if(currentCanAdmin&&(isPortalPageActive('dashboard')||isPortalPageActive('audit'))&&document.visibilityState!=='hidden')loadAuditLog();},15000);
   }catch(e){
     app.classList.add('auth-locked');
     gate.style.display='grid';
