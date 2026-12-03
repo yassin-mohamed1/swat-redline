@@ -3242,7 +3242,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
   const attendanceGridOld='#page-attendance .attendance-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:15px}';
   if(html.includes(attendanceGridOld))html=html.replace(attendanceGridOld,'#page-attendance .attendance-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:15px}');
   const attendanceExemptSetOld="  set('attendanceExemptCount',exempt);";
-  const attendanceExemptSetNew=attendanceExemptSetOld+"\n  set('attendanceUnmatchedCount',attendanceData.members.filter(member=>!member.is_swat_member&&member.warning_status!=='dismissed').length);";
+  const attendanceExemptSetNew=attendanceExemptSetOld+"\n  set('attendanceUnmatchedCount',attendanceData.members.filter(member=>!member.is_swat_member&&!member.is_owner&&member.warning_status!=='dismissed').length);";
   if(html.includes(attendanceExemptSetOld)&&!html.includes("set('attendanceUnmatchedCount'"))html=html.replace(attendanceExemptSetOld,attendanceExemptSetNew);
   const attendanceBadgeOld=`function attendanceWarningBadge(member){
  if(member.warning_status==='dismissed')return '<span class="attendance-badge dismissed">فصل</span>';
@@ -3260,6 +3260,7 @@ async function fetchUpdatedIndex(request,env,ctx) {
  else if(Number(member.warning_level)===2)warningBadge='<span class="attendance-badge warn">الإنذار الثاني</span>';
  else if(Number(member.warning_level)===1)warningBadge='<span class="attendance-badge warn">الإنذار الأول</span>';
  else warningBadge='<span class="attendance-badge present">بدون إنذار</span>';
+ if(member.is_owner)return '<span class="attendance-badge exempt">مالك السيرفر • مستثنى من رتبة SWAT</span>';
  if(member.is_swat_member)return warningBadge;
  const roleBadge=member.discord_membership_status==='missing_swat_role'
   ?'<span class="attendance-badge warn">رتبة SWAT غير موجودة</span>'
@@ -3267,6 +3268,9 @@ async function fetchUpdatedIndex(request,env,ctx) {
  return roleBadge+' '+warningBadge;
 }`;
   if(html.includes(attendanceBadgeOld))html=html.replace(attendanceBadgeOld,attendanceBadgeNew);
+  const attendanceOwnerGuardOld=" if(!member.is_swat_member)return english?'Only active SWAT members can use this action.':'الإجراء متاح لأعضاء SWAT النشطين فقط.';";
+  const attendanceOwnerGuardNew=" if(member.is_owner)return english?'Server owner is exempt from SWAT attendance discipline.':'مالك السيرفر مستثنى من إجراءات بصمة SWAT.';\\n"+attendanceOwnerGuardOld;
+  if(html.includes(attendanceOwnerGuardOld))html=html.replace(attendanceOwnerGuardOld,attendanceOwnerGuardNew);
   const attendanceNoteOld='يعرض السجل حاملي رتبة SWAT الحالية بعد التحقق من Discord مباشرة، ويُبقي المفصولين ظاهرين لسجلهم التأديبي.';
   const attendanceNoteNew='يعرض السجل جميع ملفات الموظفين النشطة، ويُظهر بوضوح ما إذا كان العضو موجودًا في Discord ويحمل رتبة SWAT. لا يمكن تنفيذ إجراء تأديبي إلا بعد التحقق من رتبة SWAT الحالية. ويظل المفصولون ظاهرين لسجلهم التأديبي.';
   if(html.includes(attendanceNoteOld))html=html.replace(attendanceNoteOld,attendanceNoteNew);
