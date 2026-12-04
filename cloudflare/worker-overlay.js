@@ -185,12 +185,6 @@ const CITY_RANK_RUNTIME_PATCH = `<script id="redlineCityRankRuntimePatch">
    window.setTimeout(ensureCityRankOptions,0);
   }
  },true);
- const observer=new MutationObserver(function(){
-  const select=document.getElementById("assignmentCityRank");
-  if(select&&select.options.length!==ranks.length+1)ensureCityRankOptions();
-  patchOpenHandler();
- });
- observer.observe(document.documentElement,{subtree:true,childList:true});
 })();
 </script>`;
 const REDLINE_CARD_MANAGER_RUNTIME_PATCH = `<script id="redlineCardManagerRuntimePatch">
@@ -764,8 +758,6 @@ if(typeof originalFilter==="function"&&!originalFilter.__swatStep3Wrapped){
  var wrappedFilter=function(){if(isSwat())return renderSwatMembers();return originalFilter.apply(this,arguments);};
  wrappedFilter.__swatStep3Wrapped=true;window.redlineFilterDepartmentRows=wrappedFilter;
 }
-var observer=new MutationObserver(schedule);
-observer.observe(workspace,{childList:true});
 schedule();
 })();
 </script>`;
@@ -1063,8 +1055,6 @@ function selectedRoleIds(){return Array.prototype.map.call(document.querySelecto
 function memberBySelectedId(id){
  var d=getData();return d&&Array.isArray(d.members)?d.members.find(function(m){return String(m.discord_user_id)===String(id);})||null:null;
 }
-var observer=new MutationObserver(schedule);
-observer.observe(workspace,{childList:true});
 schedule();
 })();
 </script>`;
@@ -1328,8 +1318,6 @@ function selectedRoleIds(){return Array.prototype.map.call(document.querySelecto
 function memberBySelectedId(id){
  var d=getData();return d&&Array.isArray(d.members)?d.members.find(function(m){return String(m.discord_user_id)===String(id);})||null:null;
 }
-var observer=new MutationObserver(schedule);
-observer.observe(workspace,{childList:true});
 schedule();
 })();
 </script>`;
@@ -1651,8 +1639,6 @@ function selectedRoleIds(){return Array.prototype.map.call(document.querySelecto
 function memberBySelectedId(id){
  var d=getData();return d&&Array.isArray(d.members)?d.members.find(function(m){return String(m.discord_user_id)===String(id);})||null:null;
 }
-var observer=new MutationObserver(schedule);
-observer.observe(workspace,{childList:true});
 schedule();
 })();
 </script>`;
@@ -1781,7 +1767,7 @@ var oldLoad=window.loadDepartmentData;
 if(typeof oldLoad==="function"&&!oldLoad.__fbi5Wrapped){var load=async function(){try{return await oldLoad.apply(this,arguments);}finally{schedule();}};load.__fbi5Wrapped=true;window.loadDepartmentData=load;}
 var oldFilter=window.redlineFilterDepartmentRows;
 if(typeof oldFilter==="function"&&!oldFilter.__fbi5Wrapped){var filter=function(){if(active())return renderMembers();return oldFilter.apply(this,arguments);};filter.__fbi5Wrapped=true;window.redlineFilterDepartmentRows=filter;}
-var observer=new MutationObserver(schedule);observer.observe(workspace,{childList:true});schedule();
+ schedule();
 })();
 </script>`;
 const SHERIFF_DEPARTMENT_RUNTIME_PATCH = String.raw`<script id="redlineSheriffDepartmentRuntime">
@@ -2204,8 +2190,6 @@ if(typeof originalFilter==="function"&&!originalFilter.__sheriff4Wrapped){
  var wrappedFilter=function(){if(isSheriff())return renderMembers();return originalFilter.apply(this,arguments);};
  wrappedFilter.__sheriff4Wrapped=true;window.redlineFilterDepartmentRows=wrappedFilter;
 }
-var observer=new MutationObserver(schedule);
-observer.observe(workspace,{childList:true});
 schedule();
 })();
 </script>`;
@@ -2231,6 +2215,14 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
    clearApiCache();
    try{return await nativeFetch(input,init);}finally{clearApiCache();}
   }
+  let bypassCache=false;
+  try{
+   const requestCache=String((init&&init.cache)||(input instanceof Request?input.cache:"")||"").toLowerCase();
+   const requestHeaders=new Headers((init&&init.headers)||(input instanceof Request?input.headers:undefined));
+   const cacheControl=requestHeaders.get("cache-control")||"";
+   bypassCache=requestCache==="no-store"||/no-cache|no-store/i.test(cacheControl)||requestHeaders.get("pragma")==="no-cache";
+  }catch{}
+  if(bypassCache)return nativeFetch(input,init);
   const key=url.pathname+url.search,now=Date.now(),cached=apiCache.get(key);
   if(cached&&now-cached.at<cacheTtl)return cached.response.clone();
   if(cached)apiCache.delete(key);
@@ -2553,13 +2545,13 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
   fbi_rank:"FBI • City Rank"
  };
  var DEFAULT_DESIGN={
-  name:{x:410,y:432,size:34,width:690,rotation:0,color:"#f4f5f7",align:"center"},
-  swat_callsign:{x:169,y:276,size:20,width:220,rotation:0,color:"#f4f5f7",align:"center"},
-  swat_rank:{x:169,y:351,size:18,width:220,rotation:0,color:"#f4f5f7",align:"center"},
-  sheriff_callsign:{x:419,y:276,size:20,width:220,rotation:0,color:"#f4f5f7",align:"center"},
-  sheriff_rank:{x:419,y:351,size:18,width:220,rotation:0,color:"#f4f5f7",align:"center"},
-  fbi_callsign:{x:665,y:276,size:20,width:220,rotation:0,color:"#f4f5f7",align:"center"},
-  fbi_rank:{x:665,y:351,size:18,width:220,rotation:0,color:"#f4f5f7",align:"center"},
+   name:{x:410,y:432,size:34,width:690,rotation:0,color:"#f4f5f7",align:"center",font:"Noto Sans Condensed",opacity:1},
+   swat_callsign:{x:169,y:276,size:20,width:220,rotation:0,color:"#f4f5f7",align:"center",font:"Noto Sans Condensed",opacity:1},
+   swat_rank:{x:169,y:351,size:18,width:220,rotation:0,color:"#f4f5f7",align:"center",font:"Noto Sans Condensed",opacity:1},
+   sheriff_callsign:{x:419,y:276,size:20,width:220,rotation:0,color:"#f4f5f7",align:"center",font:"Noto Sans Condensed",opacity:1},
+   sheriff_rank:{x:419,y:351,size:18,width:220,rotation:0,color:"#f4f5f7",align:"center",font:"Noto Sans Condensed",opacity:1},
+   fbi_callsign:{x:665,y:276,size:20,width:220,rotation:0,color:"#f4f5f7",align:"center",font:"Noto Sans Condensed",opacity:1},
+   fbi_rank:{x:665,y:351,size:18,width:220,rotation:0,color:"#f4f5f7",align:"center",font:"Noto Sans Condensed",opacity:1},
   avatar:{x:918,y:267,size:220,zoom:1,cropX:0,cropY:0}
  };
  var state={
@@ -2581,9 +2573,9 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
   if(key==="name")return member&&String(member.display_name||member.username||"REDLINE MEMBER")||"REDLINE MEMBER";
   var department=key.indexOf("swat_")===0?"swat":key.indexOf("sheriff_")===0?"sheriff":"fbi";
   var row=assignment(member,department);
-  if(!row)return "";
-  if(key.endsWith("_callsign"))return String(row.callsign||"");
-  return row.city_rank_key?rankLabel(department,row.city_rank_key):"";
+   if(!row)return "لا شيء";
+   if(key.endsWith("_callsign"))return String(row.callsign||"لا شيء");
+   return row.city_rank_key?rankLabel(department,row.city_rank_key)||"لا شيء":"لا شيء";
  }function activeAssignments(member){return ["swat","sheriff","fbi"].filter(function(department){return Boolean(assignment(member,department));});}
  function status(message,type){
   var node=$("redlineTripleCardStatus");
@@ -2606,8 +2598,14 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
  function normalizeDesign(value){
   var result=clone(DEFAULT_DESIGN);
   if(value&&typeof value==="object"){
-   Object.keys(FIELD_LABELS).forEach(function(key){
-    if(value[key]&&typeof value[key]==="object")result[key]=Object.assign({},result[key],value[key]);
+    Object.keys(FIELD_LABELS).forEach(function(key){
+     if(value[key]&&typeof value[key]==="object")result[key]=Object.assign({},result[key],value[key]);
+     if(key!=="avatar"){
+      var fonts=["Noto Sans Condensed","Noto Kufi Arabic","Arial","serif","Impact"];
+      if(!fonts.includes(result[key].font))result[key].font=DEFAULT_DESIGN[key].font;
+      var opacity=Number(result[key].opacity);
+      result[key].opacity=Number.isFinite(opacity)?Math.max(0,Math.min(1,opacity)):1;
+     }
    });
    if(value.avatar&&typeof value.avatar==="object")result.avatar=Object.assign({},result.avatar,value.avatar);
   }
@@ -2698,8 +2696,8 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
       '<div class="rtc-field rtc-form-full"><label for="redlineTripleCardField">العنصر الذي تريد ضبطه</label><select id="redlineTripleCardField"><option value="name">اسم العضو</option><option value="avatar">الصورة الشخصية</option><option value="swat_callsign">S.W.A.T • Call Sign</option><option value="swat_rank">S.W.A.T • City Rank</option><option value="sheriff_callsign">SHERIFF • Call Sign</option><option value="sheriff_rank">SHERIFF • City Rank</option><option value="fbi_callsign">FBI • Call Sign</option><option value="fbi_rank">FBI • City Rank</option></select></div>'+
       '<div class="rtc-control-grid rtc-form-full" id="redlineTripleCardControls"></div>'+
       '<div class="rtc-field rtc-form-full"><label for="redlineTripleCardTemplateFile">قالب البطاقة (PNG / WEBP)</label><input type="file" id="redlineTripleCardTemplateFile" accept="image/png,image/webp"><small id="redlineTripleCardTemplateStatus" style="color:#91a2b7;font-size:9px">جارٍ التحقق من القالب المحفوظ...</small></div>'+
-      '<div class="rtc-actions rtc-form-full"><button type="button" id="redlineTripleCardSaveDesign">حفظ التصميم العام</button><button type="button" id="redlineTripleCardUploadTemplate">رفع / استبدال القالب</button><button type="button" class="primary" id="redlineTripleCardPublish">إرسال بطاقة تعيين جديدة</button></div>'+
-      '<div class="rtc-preview-note rtc-form-full">سيتم إرسال رسالة بطاقة جديدة في روم SWAT UNITS. لن يحاول النظام تعديل رسالة قديمة حتى لو كان مرجعها محفوظًا.</div>'+
+      '<div class="rtc-actions rtc-form-full"><button type="button" id="redlineTripleCardSaveDesign">حفظ التصميم العام</button><button type="button" id="redlineTripleCardUploadTemplate">رفع / استبدال القالب</button><button type="button" class="primary" id="redlineTripleCardPublish">نشر / تحديث البطاقة</button></div>'+
+      '<div class="rtc-preview-note rtc-form-full">إذا كان للعضو مرجع رسالة محفوظ، سيُحدّث النظام البطاقة نفسها؛ وإن لم يوجد، ينشر رسالة جديدة في روم البطاقات.</div>'+
      '</div></section>'+
     '</div>'+
    '</section>';
@@ -2730,7 +2728,7 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
    launcher=document.createElement("section");
    launcher.id="drolesTripleCardLaunchPanel";
    launcher.className="rtc-launch";
-   launcher.innerHTML='<div><h3>إدارة بطاقة REDLINE الثلاثية</h3><p>محرر مستقل داخل إدارة رتب وصلاحيات Discord لمعاينة أي عضو وضبط القالب والحقول ثم إرسال بطاقة تعيين جديدة.</p></div><button type="button" id="drolesTripleCardLaunch">فتح محرر البطاقة الثلاثية</button>';
+    launcher.innerHTML='<div><h3>إدارة بطاقة REDLINE الثلاثية</h3><p>محرر مستقل لمعاينة أي عضو وضبط القالب والحقول ثم نشر بطاقته أو تحديث رسالته المحفوظة.</p></div><button type="button" id="drolesTripleCardLaunch">فتح محرر البطاقة الثلاثية</button>';
    root.appendChild(launcher);
   }
   if(!unitCardOrderPanelRef)unitCardOrderPanelRef=$("unitCardOrderPanel");
@@ -2829,17 +2827,21 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
    return '<div class="rtc-field"><label for="rtcControl_'+key+'">'+item[1]+'</label><div class="rtc-range"><input id="rtcControl_'+key+'" type="range" min="'+item[2]+'" max="'+item[3]+'" step="'+item[4]+'" value="'+value+'" data-card-prop="'+key+'"><output>'+value+'</output></div></div>';
   }).join("");
   if(!isAvatar){
+    var opacity=Math.round(Math.max(0,Math.min(1,Number(model.opacity===undefined?1:model.opacity)))*100);
+    var fonts=["Noto Sans Condensed","Noto Kufi Arabic","Arial","serif","Impact"];
+    root.innerHTML+='<div class="rtc-field rtc-wide"><label for="rtcTextFont">نوع الخط</label><select id="rtcTextFont" data-card-prop="font">'+fonts.map(function(font){return '<option value="'+esc(font)+'" '+(model.font===font?"selected":"")+'>'+esc(font)+'</option>';}).join("")+'</select></div>';
    root.innerHTML+='<div class="rtc-field"><label for="rtcTextColor">لون النص</label><div class="rtc-color-row"><input id="rtcTextColor" type="color" value="'+esc(model.color||"#f4f5f7")+'" data-card-prop="color"><span style="font-size:9px;color:#95a5b8">لون مستقل لكل خانة</span></div></div>';
    root.innerHTML+='<div class="rtc-field"><label for="rtcTextAlign">محاذاة النص</label><select id="rtcTextAlign" data-card-prop="align"><option value="left" '+(model.align==="left"?"selected":"")+'>يسار</option><option value="center" '+(model.align==="center"?"selected":"")+'>وسط</option><option value="right" '+(model.align==="right"?"selected":"")+'>يمين</option></select></div>';
+    root.innerHTML+='<div class="rtc-field rtc-wide"><label for="rtcTextOpacity">شفافية النص</label><div class="rtc-range"><input id="rtcTextOpacity" type="range" min="0" max="100" step="1" value="'+opacity+'" data-card-prop="opacity"><output>'+opacity+'%</output></div></div>';
   }
  }
  function controlChanged(event){
   var target=event.target,key=target&&target.getAttribute("data-card-prop");
   if(!key)return;
   var model=state.design[state.activeField];
-  model[key]=key==="color"||key==="align"?target.value:Number(target.value);
+   model[key]=key==="color"||key==="align"||key==="font"?target.value:key==="opacity"?Number(target.value)/100:Number(target.value);
   var output=target.parentElement&&target.parentElement.querySelector("output");
-  if(output)output.textContent=String(target.value);
+   if(output)output.textContent=key==="opacity"?String(target.value)+"%":String(target.value);
   drawPreview();
  }
  async function drawPreview(){
@@ -2885,10 +2887,12 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
     ctx.save();ctx.translate(Number(p.x)||0,Number(p.y)||0);ctx.rotate((Number(p.rotation)||0)*Math.PI/180);
     ctx.textAlign=p.align||"center";ctx.textBaseline="middle";
     var size=Number(p.size)||18,widthLimit=Number(p.width)||220;
-    var family='"Noto Sans Condensed","Noto Kufi Arabic",Arial,sans-serif';
-    var fontSize=size;ctx.font="900 "+fontSize+"px "+family;
-    while(ctx.measureText(text).width>widthLimit&&fontSize>10){fontSize--;ctx.font="900 "+fontSize+"px "+family;}
+     var family=String(p.font||"Noto Sans Condensed");
+     var fontCss=family==="serif"?"serif":family==="Impact"?"Impact, sans-serif":'"'+family.replace(/"/g,"")+ '",Arial,sans-serif';
+     var fontSize=size;ctx.font="900 "+fontSize+"px "+fontCss;
+     while(ctx.measureText(text).width>widthLimit&&fontSize>10){fontSize--;ctx.font="900 "+fontSize+"px "+fontCss;}
     ctx.direction=/[\u0600-\u06ff]/.test(text)?"rtl":"ltr";
+     ctx.globalAlpha=Math.max(0,Math.min(1,Number(p.opacity===undefined?1:p.opacity)));
     ctx.shadowColor="rgba(0,0,0,.9)";ctx.shadowBlur=3;ctx.shadowOffsetX=1;ctx.shadowOffsetY=1;
     ctx.lineWidth=Math.max(1,fontSize*.045);ctx.strokeStyle="rgba(0,0,0,.7)";
     ctx.strokeText(text,0,0,widthLimit);
@@ -2943,18 +2947,19 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
   var member=selectedMember();if(!member){status("اختر عضوًا أولًا.","error");return;}
   if(!activeAssignments(member).length){status("هذا العضو ليس لديه تعيين في S.W.A.T أو SHERIFF أو FBI؛ يمكن معاينته لكن لا يمكن نشر بطاقة فارغة.","error");return;}
   if(!state.templateImage){status("ارفع قالب البطاقة الثلاثية أولًا.","error");return;}
-  var prompt="سيتم إرسال بطاقة تعيين جديدة لـ "+(member.display_name||member.username||"العضو")+" إلى روم SWAT UNITS. لن يتم تعديل أو استبدال أي رسالة قديمة. هل تتابع؟";
+   var identity=member.identity||{},willUpdate=String(identity.channel_id||"")==="1561490450953670817"&&Boolean(identity.message_id);
+   var prompt=willUpdate?"سيتم تحديث بطاقة "+(member.display_name||member.username||"العضو")+" في رسالة Discord المحفوظة. هل تتابع؟":"سيتم نشر بطاقة جديدة لـ "+(member.display_name||member.username||"العضو")+" في روم البطاقات. هل تتابع؟";
   if(!window.confirm(prompt))return;
   setBusy(true);status("جارٍ تجهيز صورة البطاقة وإرسالها إلى Discord...");
   try{
    await drawPreview();
    var imageData=$("redlineTripleCardCanvas").toDataURL("image/png");
-   var result=await api({action:"send_new_department_member_card",discord_user_id:String(member.discord_user_id),image_data:imageData});
-   status("تم إرسال بطاقة تعيين جديدة في رسالة Discord مستقلة.","success");
+    var result=await api({action:"publish_department_member_card",discord_user_id:String(member.discord_user_id),image_data:imageData});
+    await loadEditorData(true);
+    status(result.updated?"تم تحديث بطاقة العضو في رسالتها المحفوظة.":"تم نشر بطاقة العضو في رسالة جديدة.","success");
    var link=$("redlineTripleCardStatus"),anchor=document.createElement("a");
    anchor.href=result.message_url;anchor.target="_blank";anchor.rel="noopener noreferrer";anchor.className="rtc-message-link";anchor.textContent="فتح البطاقة في Discord";
    if(link)link.appendChild(document.createTextNode(" ")),link.appendChild(anchor);
-   await loadEditorData(true);
   }catch(error){status(error?.message||"تعذّر نشر البطاقة. راجع اتصال Discord وصلاحية إرفاق الملفات.","error");}
   finally{setBusy(false);}
  }
@@ -2983,71 +2988,6 @@ const REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH = String.raw`<script id="redlineT
    var images=await loadTripleCardImages([String(discordUserId||"")]);
    return images[0].image_data;
   };
-  function assignmentWorkspaceState(){
-   var portal=window.redlineDepartmentState;
-   return portal&&portal.data?portal.data:state.data;
-  }
-  function updateCardMessageReference(discordUserId,result){
-   var identity={channel_id:String(result.channel_id||"1561490450953670817"),message_id:String(result.message_id||""),published_at:new Date().toISOString()};
-   [state.data,window.redlineDepartmentState&&window.redlineDepartmentState.data].forEach(function(data){
-    var member=data&&Array.isArray(data.members)?data.members.find(function(item){return String(item.discord_user_id)===String(discordUserId);}):null;
-    if(member)member.identity=Object.assign({},member.identity||{},identity);
-   });
-  }
-  function refreshQuickCardButtons(root){
-   root=root||$("redlineDepartmentWorkspace");if(!root)return;
-   var data=assignmentWorkspaceState();if(!data||!Array.isArray(data.members))return;
-   root.querySelectorAll("[data-swat-edit],[data-sheriff-edit],[data-fbi-edit]").forEach(function(edit){
-    if(edit.disabled||String(edit.textContent||"").trim()!=="تعديل التعيين")return;
-    var department=edit.hasAttribute("data-swat-edit")?"swat":edit.hasAttribute("data-sheriff-edit")?"sheriff":"fbi";
-    var id=String(edit.getAttribute("data-"+department+"-edit")||"");
-    if(!id||edit.parentElement?.querySelector('[data-redline-send-card="'+id+'"]'))return;
-    var member=data.members.find(function(item){return String(item.discord_user_id)===id;});
-    if(!member||!isActive(member)||!assignment(member,department))return;
-    var identity=member.identity||{};
-    var hasSent=String(identity.channel_id||"")==="1561490450953670817"&&Boolean(identity.message_id);
-    var button=document.createElement("button");
-    button.type="button";button.className="redline-quick-card-send";
-    button.setAttribute("data-redline-send-card",id);
-    button.textContent=hasSent?"إرسال بطاقة تعيين جديدة":"إرسال بطاقة التعيين";
-    button.title="إرسال صورة بطاقة REDLINE الثلاثية لهذا العضو إلى روم الهويات";
-    button.style.cssText="margin-inline-start:6px;padding:7px 10px;border:1px solid #9f2936;border-radius:7px;background:linear-gradient(135deg,#a91e2e,#65151f);color:#fff;font-size:10px;font-weight:900;cursor:pointer;white-space:nowrap";
-    edit.insertAdjacentElement("afterend",button);
-   });
-  }
-  async function sendQuickDepartmentCard(button,discordUserId){
-   if(button.disabled)return;
-   var original=button.textContent;button.disabled=true;button.textContent="جارٍ تجهيز البطاقة...";
-   try{
-    var imageData=await window.renderRedlineTripleCardImageForMember(discordUserId);
-    button.textContent="جارٍ الإرسال...";
-    var result=await api({action:"send_new_department_member_card",discord_user_id:String(discordUserId),image_data:imageData});
-    updateCardMessageReference(discordUserId,result);
-    button.textContent="إرسال بطاقة تعيين جديدة";
-    if(typeof toast==="function"){
-     if(result.dm_sent)toast("تم إرسال البطاقة في روم SWAT UNITS وفي الخاص للعضو.");
-     else toast("تم نشر البطاقة في روم SWAT UNITS، لكن تعذّر إرسالها في الخاص: "+String(result.dm_error?.message||"لم يؤكد Discord التسليم."));
-    }
-    var anchor=document.createElement("a");anchor.href=result.message_url;anchor.target="_blank";anchor.rel="noopener noreferrer";anchor.textContent="فتح البطاقة في Discord";
-    var statusNode=$("redlineTripleCardStatus");if(statusNode){statusNode.appendChild(document.createTextNode(" "));statusNode.appendChild(anchor);}
-   }catch(error){
-    button.textContent=original;
-    if(typeof toast==="function")toast(error?.message||"تعذّر إرسال بطاقة التعيين.");
-    else window.alert(error?.message||"تعذّر إرسال بطاقة التعيين.");
-   }finally{button.disabled=false;refreshQuickCardButtons();}
-  }
-  document.addEventListener("click",function(event){
-   var button=event.target&&event.target.closest?event.target.closest("[data-redline-send-card]"):null;
-   if(!button)return;
-   event.preventDefault();event.stopPropagation();
-   sendQuickDepartmentCard(button,button.getAttribute("data-redline-send-card"));
-  },true);
-  var quickWorkspace=$("redlineDepartmentWorkspace");
-  if(quickWorkspace){
-   var quickObserver=new MutationObserver(function(){window.requestAnimationFrame(function(){refreshQuickCardButtons(quickWorkspace);});});
-   quickObserver.observe(quickWorkspace,{childList:true,subtree:true});
-   window.setTimeout(function(){refreshQuickCardButtons(quickWorkspace);},0);
-  }
 document.addEventListener("click",function(event){
   var launch=event.target&&event.target.closest?event.target.closest("#drolesTripleCardLaunch"):null;
   if(launch){openEditor();return;}
@@ -3057,8 +2997,7 @@ document.addEventListener("click",function(event){
   var wrapped=function(){var result=originalRender.apply(this,arguments);window.setTimeout(ensureLauncher,0);return result;};
   wrapped.__tripleCardWrapped=true;window.renderDedicatedDiscordRolesPage=wrapped;
  }
- var observer=new MutationObserver(function(){ensureLauncher();});
- observer.observe(document.documentElement,{childList:true,subtree:true});
+  window.addEventListener("hashchange",ensureLauncher);
  ensureLauncher();
 })();
 </script>`;

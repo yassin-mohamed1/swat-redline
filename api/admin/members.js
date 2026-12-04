@@ -820,7 +820,7 @@ async function listDepartmentAssignments(url,key,token,guildId,user) {
     used_by:callsignUsage[row.department][row.callsign]||null
   });
   const prefixes={swat:{prefix:"Alpha ",next_number:0},sheriff:{prefix:"",next_number:1},fbi:{prefix:"FBI",next_number:1}};
-  for(const row of callSettings) if(row.department!=="sheriff") prefixes[row.department]={prefix:row.prefix,next_number:Number(row.next_number||0)};
+  for(const row of callSettings) if(Object.prototype.hasOwnProperty.call(prefixes,row.department)) prefixes[row.department]={prefix:String(row.prefix||""),next_number:Number(row.next_number||0)};
   const cityRanksByDepartment={swat:[],sheriff:[],fbi:[]};
   for(const row of cityRanks) if(cityRanksByDepartment[row.department]) cityRanksByDepartment[row.department].push({
     key:row.rank_key,label:row.label,sort_order:Number(row.sort_order||0)
@@ -1231,7 +1231,7 @@ async function handlePublishDepartmentCard(url,key,token,guildId,user,body,res,f
   let dm=null,dmError=null;
   try{dm=await assignmentSendCardDm(token,targetId,bytes);}
   catch(error){dmError=assignmentCardDmFailure(error);console.warn("Department card DM failed:",targetId,dmError.code,dmError.stage);}
-  return send(res,200,{ok:true,updated:false,created_new:forceNew||!updated,message_id:String(message.id),channel_id:MEMBER_IDENTITIES_CHANNEL_ID,message_url:"https://discord.com/channels/"+guildId+"/"+MEMBER_IDENTITIES_CHANNEL_ID+"/"+message.id,dm_sent:Boolean(dm),dm_channel_id:dm?.channelId||null,dm_message_id:dm?.messageId||null,dm_error:dmError,departments:assignments.map(row=>row.department)});
+  return send(res,200,{ok:true,updated,created_new:!updated,message_id:String(message.id),channel_id:MEMBER_IDENTITIES_CHANNEL_ID,message_url:"https://discord.com/channels/"+guildId+"/"+MEMBER_IDENTITIES_CHANNEL_ID+"/"+message.id,dm_sent:Boolean(dm),dm_channel_id:dm?.channelId||null,dm_message_id:dm?.messageId||null,dm_error:dmError,departments:assignments.map(row=>row.department)});
 }
 
 
@@ -1334,6 +1334,7 @@ async function handleSaveDepartmentCardDesign(url,key,user,body,res) {
   const design=body.design;
   if(!design||typeof design!=="object"||Array.isArray(design))return send(res,400,{error:"إعدادات التصميم غير صحيحة."});
   const fieldKeys=["name","swat_callsign","swat_rank","sheriff_callsign","sheriff_rank","fbi_callsign","fbi_rank"];
+  const allowedFonts=["Noto Sans Condensed","Noto Kufi Arabic","Arial","serif","Impact"];
   const output={};
   for(const field of fieldKeys){
     const value=design[field];
@@ -1342,9 +1343,11 @@ async function handleSaveDepartmentCardDesign(url,key,user,body,res) {
     const width=value.width===undefined?(field==="name"?680:220):Number(value.width);
     const color=String(value.color||"#f4f5f7");
     const align=String(value.align||"center");
-    if(![x,y,size,rotation,width].every(Number.isFinite)||x<0||x>1100||y<0||y>550||size<10||size>64||rotation< -45||rotation>45||width<40||width>1000||!/^#[0-9a-f]{6}$/i.test(color)||!["left","center","right"].includes(align))
+    const opacity=value.opacity===undefined?1:Number(value.opacity);
+    const font=String(value.font||"Noto Sans Condensed");
+    if(![x,y,size,rotation,width,opacity].every(Number.isFinite)||x<0||x>1100||y<0||y>550||size<10||size>64||rotation< -45||rotation>45||width<40||width>1000||opacity<0||opacity>1||!/^#[0-9a-f]{6}$/i.test(color)||!["left","center","right"].includes(align)||!allowedFonts.includes(font))
       return send(res,400,{error:"قيم موضع أو حجم أو لون أو محاذاة الحقل "+field+" خارج النطاق."});
-    output[field]={x,y,size,rotation,width,color,align};
+    output[field]={x,y,size,rotation,width,color,align,font,opacity};
   }
   const avatar=design.avatar||{};
   const avatarX=avatar.x===undefined?918:Number(avatar.x);
