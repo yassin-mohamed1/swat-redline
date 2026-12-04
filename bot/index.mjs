@@ -57,6 +57,8 @@ let manager;
 let swatRoleIds = new Set();
 let stopPollTimer = null;
 let voicePresenceTimer = null;
+let voiceAlertReconcileTimer = null;
+let lastVoicePresenceDiagnosticAt = 0;
 let welcomeSettingsTimer = null;
 let welcomeSettingsRefreshBusy = false;
 let welcomeSettings = null;
@@ -240,14 +242,24 @@ async function registerContextCommand(applicationId) {
 
 
 function isSwatRoleName(name) {
-  const normalized = String(name || "");
-  return /s\s*\.?\s*w\s*\.?\s*a\s*\.?\s*t/i.test(normalized) &&
-    !/(warning|website|admin|manager|bot)/i.test(normalized);
+  const normalized = String(name || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  return normalized.includes("swat") &&
+    !/(warning|website|admin|manager|bot)/.test(normalized);
 }
 
 async function loadSwatRoleIds(guild) {
   const roles = await guild.roles.fetch();
-  return new Set([...roles.values()].filter(role => isSwatRoleName(role.name)).map(role => String(role.id)));
+  const ids = new Set([...roles.values()].filter(role => isSwatRoleName(role.name)).map(role => String(role.id)));
+  safeLog(ids.size ? "info" : "warn", "attendance_swat_roles_loaded", {
+    guildId: guild.id,
+    roleCount: ids.size,
+    normalizedNames: [...roles.values()].filter(role => ids.has(String(role.id))).map(role => role.name).slice(0, 12)
+  });
+  return ids;
 }
 
 function hasCurrentSwatRole(interaction, profile) {
@@ -493,11 +505,26 @@ async function captureVoiceAttendancePresence(guild) {
     const observedAt = new Date();
     let recorded = 0;
     let failed = 0;
+    let pendingVoiceStates = 0;
+    let memberLookupFailed = 0;
+    let swatRoleMismatch = 0;
     for (const state of guild.voiceStates.cache.values()) {
       const userId = String(state.id || state.member?.id || "");
       if (!pendingIds.has(userId) || !state.channelId || state.channelId === guild.afkChannelId) continue;
-      const member = state.member || guild.members.cache.get(userId);
-      if (!member || member.user?.bot || ![...swatRoleIds].some(roleId => member.roles.cache.has(roleId))) continue;
+      pendingVoiceStates++;
+      let member = state.member || guild.members.cache.get(userId);
+      if (!member || ![...swatRoleIds].some(roleId => member.roles?.cache?.has(roleId))) {
+        member = await guild.members.fetch({ user: userId, force: true }).catch(() => null);
+      }
+      if (!member) {
+        memberLookupFailed++;
+        continue;
+      }
+      if (member.user?.bot) continue;
+      if (![...swatRoleIds].some(roleId => member.roles?.cache?.has(roleId))) {
+        swatRoleMismatch++;
+        continue;
+      }
       try {
         const result = await repository.recordAttendanceVoicePresenceSnapshot(userId, state.channelId, observedAt);
         if (result?.recorded) recorded++;
@@ -506,6 +533,17 @@ async function captureVoiceAttendancePresence(guild) {
       }
     }
     if (recorded || failed) safeLog(failed ? "warn" : "info", "attendance_voice_presence_snapshot", { recorded, failed, pendingMembers: pendingIds.size });
+    else if (Date.now() - lastVoicePresenceDiagnosticAt >= 5 * 60 * 1000) {
+      lastVoicePresenceDiagnosticAt = Date.now();
+      safeLog("info", "attendance_voice_presence_scan", {
+        pendingMembers: pendingIds.size,
+        cachedVoiceStates: guild.voiceStates.cache.size,
+        pendingVoiceStates,
+        memberLookupFailed,
+        swatRoleMismatch,
+        swatRoleCount: swatRoleIds.size
+      });
+    }
   } catch (error) {
     safeLog("warn", "attendance_voice_presence_snapshot_failed", { status: error?.status || null, operation: error?.operation || null });
   }
@@ -744,6 +782,13 @@ client.once(Events.ClientReady, async readyClient => {
         if (currentGuild) void captureVoiceAttendancePresence(currentGuild);
       }, 60_000);
       voicePresenceTimer.unref?.();
+      voiceAlertReconcileTimer = setInterval(() => {
+        if (!leaseHealthy || stopping) return;
+        const currentGuild = client.guilds.cache.get(config.guildId);
+        const channel = currentGuild?.channels.cache.get(config.adminAlertsChannelId);
+        if (channel) void reconcileResolvedVoiceMissingAlerts(channel);
+      }, 5 * 60 * 1000);
+      voiceAlertReconcileTimer.unref?.();
     } catch (leavePanelError) {
       safeLog("warn", "leave_request_panel_startup_failed", {
         guildId: guild.id,
@@ -831,6 +876,7 @@ async function shutdown(reason = "bot_shutdown") {
   stopping = true;
   clearInterval(stopPollTimer);
   clearInterval(voicePresenceTimer);
+  clearInterval(voiceAlertReconcileTimer);
   clearInterval(welcomeSettingsTimer);
   serverLogDispatcher.detach();
   leaseSupervisor?.stop();
