@@ -1734,7 +1734,7 @@ body.redline-card-manager-open{overflow:hidden}
 <div class="sectionhead">
  <div><h2>التعيينات والنداءات</h2><div class="sub">إدارة مستقلة لقطاعات S.W.A.T وSheriff وFBI، مع أدوات بطاقات SWAT UNITS</div></div>
  <div style="display:flex;gap:8px;flex-wrap:wrap">
-  <button class="btn primary" id="openRedlineCardManagerButton" type="button" onclick="openRedlineCardManager()">إضافة عضو إلى SWAT UNITS</button>
+  <button class="btn primary" id="openRedlineCardManagerButton" type="button" onclick="openRedlineCardManager()" hidden aria-hidden="true" style="display:none!important">إضافة عضو إلى SWAT UNITS</button>
   <button class="btn" type="button" onclick="renderAssignments()">↻ تحديث البيانات</button>
  </div>
 </div>
@@ -1764,7 +1764,7 @@ body.redline-card-manager-open{overflow:hidden}
   <div class="unit-order-status" id="unitCardOrderStatus" aria-live="polite">جارٍ تحميل ترتيب البطاقات...</div>
   <div class="unit-order-list" id="unitCardOrderRows" style="margin-top:11px"></div>
   <div class="assignment-actions" style="justify-content:space-between;margin-top:14px">
-   
+   <button class="btn" id="sortUnitCardOrderAlphaButton" type="button" onclick="resetUnitCardOrderToAlpha()" disabled>ترتيب حسب Alpha</button>
    <button class="btn primary" id="saveUnitCardOrderButton" type="button" onclick="saveUnitCardOrder()" disabled>حفظ الترتيب</button>
   </div>
   <div class="assignment-actions" style="justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid #303744">
@@ -4830,6 +4830,8 @@ function renderUnitCardOrder(){
  }
  const save=document.getElementById('saveUnitCardOrderButton');
  if(save)save.disabled=!ids.length||!unitCardOrderDirty||unitCardOrderBusy;
+ const sortAlpha=document.getElementById('sortUnitCardOrderAlphaButton');
+ if(sortAlpha)sortAlpha.disabled=!ids.length||unitCardOrderBusy;
  const clearButton=document.getElementById('clearUnitChannelButton');
  if(clearButton)clearButton.disabled=!ids.length||unitCardOrderBusy;
  const publishButton=document.getElementById('publishUnitCardsButton');
@@ -8130,7 +8132,7 @@ function status(message,type=""){const el=$("redlineCardStatus");if(el){el.textC
 function deptStatus(message,type=""){const el=$("redlineDeptStatus");if(el){el.textContent=message||"";el.className="redline-status "+type;}}
 async function api(action,data={}){
  const response=await fetch("/api/admin/members"+(action==="GET"?"?departmentAssignments=1":""),{
-  method:action==="GET"?"GET":"POST",credentials:"same-origin",
+  method:action==="GET"?"GET":"POST",credentials:"same-origin",cache:action==="GET"?"no-store":"default",
   headers:action==="GET"?{}:{"Content-Type":"application/json"},
   body:action==="GET"?undefined:JSON.stringify(data)
  });

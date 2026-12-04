@@ -742,7 +742,7 @@ function applyMode(){
  var summary=page.querySelector(".assignment-summary");if(summary)summary.hidden=swat;
  var roleGrid=page.querySelector("#assignmentRoleCards"),rolePanel=roleGrid&&roleGrid.closest(".panel");if(rolePanel)rolePanel.hidden=swat;
  var orderPanel=page.querySelector("#unitCardOrderPanel");if(orderPanel&&!orderPanel.closest("#redlineDiscordRolesEmbedded"))orderPanel.hidden=!swat;
- var cardButton=page.querySelector("#openRedlineCardManagerButton");if(cardButton)cardButton.hidden=!swat;
+ var cardButton=page.querySelector("#openRedlineCardManagerButton");if(cardButton){cardButton.hidden=true;cardButton.style.setProperty("display","none","important");}
  settingsButton.hidden=!swat;
  if(title)title.textContent=swat?"تعيينات S.W.A.T":originalTitle;
  if(subtitle)subtitle.textContent=swat?"إدارة أفراد السوات ورتب Discord وCity Rank وأكواد Alpha وبطاقات SWAT UNITS.":originalSubtitle;
@@ -1745,7 +1745,7 @@ function renderMembers(){
   var action=banned||inactive?'<button class="fbi5-action" disabled>الحساب '+(banned?"محظور":"موقوف")+'</button>':'<button class="fbi5-action" data-fbi-edit="'+esc(m.discord_user_id)+'">'+(a?"تعديل التعيين":"بدء التعيين")+'</button>';
   return '<tr><td><div class="fbi5-member">'+avatar+'<span><b>'+esc(name)+'</b><small>'+esc(m.username?"@"+m.username:m.discord_user_id)+'</small></span></div></td><td><span class="fbi5-state '+kind+'">'+status+'</span></td><td>'+esc(city)+'</td><td><span class="fbi5-state">'+esc(cs)+'</span></td><td>'+esc(rn)+'</td><td>'+action+'</td></tr>';
  }).join("")||'<tr><td colspan="6" class="redline-muted">لا توجد نتائج مطابقة.</td></tr>';
- if(!tbody.dataset.fbiBound){tbody.addEventListener("click",function(e){var b=e.target&&e.target.closest?e.target.closest("[data-fbi-edit]"):null;if(!b)return;if(typeof window.redlineEditMember==="function"){window.redlineEditMember(b.getAttribute("data-fbi-edit"));window.setTimeout(function(){var f=workspace.querySelector(".redline-dept-layout");if(f)f.scrollIntoView({behavior:"smooth",block:"start"});},80);}});tbody.dataset.fbiBound="1";}
+ tbody.querySelectorAll("[data-fbi-edit]").forEach(function(button){button.onclick=function(event){event.preventDefault();if(button.disabled)return;if(typeof window.redlineEditMember!=="function"){var notice=document.getElementById("redlineDeptStatus");if(notice){notice.textContent="واجهة التعيين لم تجهز بعد. حدّث الصفحة وحاول مرة أخرى.";notice.className="redline-status error";}return;}window.redlineEditMember(button.getAttribute("data-fbi-edit"));window.setTimeout(function(){var form=workspace.querySelector(".redline-dept-layout");if(form)form.scrollIntoView({behavior:"smooth",block:"start"});},80);};});
  renderStats(d);
 }
 function apply(){
@@ -2101,17 +2101,7 @@ function renderMembers(){
   var action=banned||inactive?'<button type="button" class="sheriff4-member-action" disabled>الحساب '+(banned?"محظور":"موقوف")+'</button>':'<button type="button" class="sheriff4-member-action" data-sheriff-edit="'+esc(member.discord_user_id)+'">'+(assignment?"تعديل التعيين":"بدء التعيين")+'</button>';
   return '<tr><td><div class="sheriff4-member-cell">'+avatar+'<span><strong>'+esc(name)+'</strong><small>'+esc(member.username?"@"+member.username:member.discord_user_id)+'</small></span></div></td><td><span class="sheriff4-status '+statusClass+'">'+status+'</span></td><td>'+esc(city)+'</td><td><span class="sheriff4-badge">'+esc(callsign)+'</span></td><td>'+esc(roleNames)+'</td><td>'+action+'</td></tr>';
  }).join("")||'<tr><td colspan="6" class="redline-muted">لا توجد نتائج مطابقة للبحث.</td></tr>';
- if(!tbody.dataset.sheriffStep4Bound){
-  tbody.addEventListener("click",function(event){
-   var button=event.target&&event.target.closest?event.target.closest("[data-sheriff-edit]"):null;
-   if(!button||button.disabled)return;
-   if(typeof window.redlineEditMember==="function"){
-    window.redlineEditMember(button.getAttribute("data-sheriff-edit"));
-    window.setTimeout(function(){var form=workspace.querySelector(".redline-dept-layout");if(form)form.scrollIntoView({behavior:"smooth",block:"start"});},100);
-   }
-  });
-  tbody.dataset.sheriffStep4Bound="1";
- }
+ tbody.querySelectorAll("[data-sheriff-edit]").forEach(function(button){button.onclick=function(event){event.preventDefault();if(button.disabled)return;if(typeof window.redlineEditMember!=="function"){var notice=document.getElementById("redlineDeptStatus");if(notice){notice.textContent="واجهة التعيين لم تجهز بعد. حدّث الصفحة وحاول مرة أخرى.";notice.className="redline-status error";}return;}window.redlineEditMember(button.getAttribute("data-sheriff-edit"));window.setTimeout(function(){var form=workspace.querySelector(".redline-dept-layout");if(form)form.scrollIntoView({behavior:"smooth",block:"start"});},100);};});
  renderStats();
 }
 function hideSheriffForeignControls(){
@@ -3491,6 +3481,12 @@ export async function transformUpdatedIndexResponse(response) {
     return new Response(html,{status:response.status,statusText:response.statusText,headers});
   }
   html=html.slice(0,start)+ASSIGNMENT_PAGE+html.slice(end);
+  const legacyCardButtonStyle='<style id="redlineHideLegacySwatCardButton">#openRedlineCardManagerButton{display:none!important}</style>';
+  const assignmentsHeadEnd=html.toLowerCase().indexOf("</head>");
+  if(assignmentsHeadEnd>=0&&!html.includes('id="redlineHideLegacySwatCardButton"'))html=html.slice(0,assignmentsHeadEnd)+legacyCardButtonStyle+html.slice(assignmentsHeadEnd);
+  const orderSaveButton='<button class="btn primary" id="saveUnitCardOrderButton" type="button" onclick="saveUnitCardOrder()" disabled>حفظ الترتيب</button>';
+  const orderAlphaButton='<button class="btn" id="sortUnitCardOrderAlphaButton" type="button" onclick="resetUnitCardOrderToAlpha()" disabled>ترتيب حسب Alpha</button>';
+  if(html.includes(orderSaveButton)&&!html.includes('id="sortUnitCardOrderAlphaButton"'))html=html.replace(orderSaveButton,orderAlphaButton+orderSaveButton);
   const bodyEnd=html.toLowerCase().lastIndexOf("</body>");
   if(bodyEnd<0)return new Response(html,{status:response.status,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
   html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+FBI_DEPARTMENT_RUNTIME_PATCH+"\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH+"\n"+REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH+"\n"+REDLINE_UNIT_CARD_WORKFLOW_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
