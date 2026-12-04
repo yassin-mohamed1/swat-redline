@@ -8296,25 +8296,28 @@ function renderWorkspace(){
    '</div>'+
   '</div>'+
  '</div>'+
- '<div class="panel" style="margin-top:14px"><div class="panelhead"><div><h3>أفراد قطاع '+esc(DEPTS[dept])+'</h3><span class="sub">عرض التعيينات الحالية مع إمكانية فتح العضو للتعديل</span></div><span class="tag gray">'+activeDepartmentMembers(dept).length+' عضو</span></div>'+
- '<div class="panelbody"><div class="redline-field" style="max-width:420px;margin-bottom:10px"><label for="redlineDeptSearch">بحث بالاسم أو Discord ID</label><input id="redlineDeptSearch" class="redline-control" placeholder="اكتب اسم العضو أو رقمه" oninput="redlineFilterDepartmentRows()"></div><div class="redline-table-wrap"><table class="redline-table"><thead><tr><th>العضو</th><th>City Rank</th><th>Call Sign</th><th>Discord Roles</th><th>الإجراء</th></tr></thead><tbody id="redlineDeptRows">'+renderDepartmentRows(dept)+'</tbody></table></div></div></div>';
+ '<div class="panel" style="margin-top:14px"><div class="panelhead"><div><h3>أفراد دليل '+esc(DEPTS[dept])+'</h3><span class="sub">كل أعضاء الدليل ظاهرون هنا، سواء تم تعيينهم في هذا القطاع أم لا</span></div><span class="tag gray">'+memberList.length+' عضو بالدليل</span></div>'+
+ '<div class="panelbody"><div class="redline-field" style="max-width:420px;margin-bottom:10px"><label for="redlineDeptSearch">بحث بالاسم أو Discord ID</label><input id="redlineDeptSearch" class="redline-control" placeholder="اكتب اسم العضو أو رقمه" oninput="redlineFilterDepartmentRows()"></div><div class="redline-table-wrap"><table class="redline-table"><thead><tr><th>العضو</th><th>حالة التعيين</th><th>City Rank</th><th>Call Sign</th><th>Discord Roles</th><th>الإجراء</th></tr></thead><tbody id="redlineDeptRows">'+renderDepartmentRows(dept)+'</tbody></table></div></div></div>';
  const select=$("redlineDeptMember");
  if(select)select.addEventListener("change",()=>chooseMember(select.value));
 }
 function renderDepartmentRows(dept){
  const q=state.search.toLowerCase();
  return (state.data?.members||[]).filter(m=>{
-  const a=getAssignment(m,dept);if(!a)return false;
   const hay=(m.display_name+" "+m.username+" "+m.discord_user_id).toLowerCase();
   return !q||hay.includes(q);
  }).map(m=>{
-  const a=getAssignment(m,dept);
+  const a=getAssignment(m,dept),active=m.is_active!==false&&!m.is_banned;
+  const status=!active?'حساب موقوف/محظور':a?'مُعيّن':'غير معيّن';
+  const statusClass=!active?'gray':a?'green':'orange';
+  const actionLabel=a?'تعديل التعيين':'بدء التعيين';
   return '<tr><td><b>'+esc(m.display_name||m.username||m.discord_user_id)+'</b><div class="redline-muted">'+esc(m.discord_user_id)+'</div></td>'+
-   '<td>'+esc(rankLabel(dept,a.city_rank_key)||"لا شيء")+'</td>'+
-   '<td><span class="redline-pill">'+esc(a.callsign||"لا شيء")+'</span></td>'+
-   '<td>'+esc((a.rank_role_names||[]).join("، ")||"لا شيء")+'</td>'+
-   '<td><button class="btn" onclick="redlineEditMember(\''+esc(m.discord_user_id)+'\')">تعديل</button></td></tr>';
- }).join("")||'<tr><td colspan="5" class="redline-muted">لا توجد تعيينات في هذا القطاع حتى الآن.</td></tr>';
+   '<td><span class="tag '+statusClass+'">'+status+'</span></td>'+
+   '<td>'+esc(a?(rankLabel(dept,a.city_rank_key)||"لا شيء"):"لا شيء")+'</td>'+
+   '<td><span class="redline-pill">'+esc(a?.callsign||"لا شيء")+'</span></td>'+
+   '<td>'+esc((a?.rank_role_names||[]).join("، ")||"لا شيء")+'</td>'+
+   '<td><button class="btn" '+(!active?'disabled title="الحساب موقوف أو محظور"':'onclick="redlineEditMember(\''+esc(m.discord_user_id)+'\')"')+'>'+actionLabel+'</button></td></tr>';
+ }).join("")||'<tr><td colspan="6" class="redline-muted">لا يوجد أعضاء في دليل الأفراد.</td></tr>';
 }
 function redlineFilterDepartmentRows(){state.search=$("redlineDeptSearch")?.value||"";const rows=$("redlineDeptRows");if(rows)rows.innerHTML=renderDepartmentRows(state.department);}
 function redlineEditMember(id){state.selectedId=String(id);renderWorkspace();renderCardMemberList();redrawCard();}
