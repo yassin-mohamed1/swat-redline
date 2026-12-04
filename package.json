@@ -1,0 +1,13 @@
+{
+  "name": "swat-redline",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:cloudflare": "node scripts/build-cloudflare.mjs",
+    "deploy:cloudflare": "wrangler deploy",
+    "preview:cloudflare": "wrangler preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.135.0"
+  }
+}

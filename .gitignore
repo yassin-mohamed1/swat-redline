@@ -1,2 +1,4 @@
 bot/node_modules/
+/node_modules/
 supabase/.temp/
+/dist/
