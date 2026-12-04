@@ -28,6 +28,7 @@ export function readConfig(env = process.env) {
     managerRoleId: String(env.DISCORD_WARNING_MANAGER_ROLE_ID || ""),
     leaveRequestChannelId: String(env.LEAVE_REQUEST_CHANNEL_ID || ""),
     adminAlertsChannelId: String(env.DISCORD_ADMIN_ALERTS_CHANNEL_ID || ""),
+    serverLogChannelId: String(env.DISCORD_LOG_CHANNEL_ID || ""),
     clearAdminAlertsHistoryOnStartup: String(env.ADMIN_ALERTS_CLEAR_HISTORY_ON_STARTUP || "").toLowerCase() === "true",
     voiceAlertOwnerId: String(env.DISCORD_VOICE_ALERT_OWNER_ID || ""),
     voiceAlertTargetId: String(env.DISCORD_VOICE_ALERT_TARGET_ID || ""),

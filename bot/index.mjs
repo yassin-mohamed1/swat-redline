@@ -10,6 +10,7 @@ import {
   GatewayIntentBits,
   MessageFlags,
   ModalBuilder,
+  Partials,
   PermissionFlagsBits,
   TextInputBuilder,
   TextInputStyle,
@@ -23,6 +24,7 @@ import { AttentionAlertRepository } from "./repository.mjs";
 import { buildDiscordLeaveRequestRecord, LeaveRequestValidationError, validateLeaveRequestFields } from "./leave-requests.mjs";
 import { isTargetVoiceEntry, sendVoiceEntryDm } from "./voice-entry-alert.mjs";
 import { fetchBotControlSettings } from "./control-settings.mjs";
+import { ServerLogDispatcher } from "./server-logs.mjs";
 import { renderWelcomeImage, renderWelcomeText } from "./welcome-image.mjs";
 
 const COMMAND_NAME = "S.W.A.T. Attention Alert";
@@ -33,7 +35,23 @@ const repository = new AttentionAlertRepository({
   baseUrl: config.supabaseUrl,
   serviceRoleKey: config.supabaseServiceRoleKey
 });
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMembers] });
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildVoiceStates,
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildModeration,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.GuildExpressions,
+    GatewayIntentBits.GuildIntegrations,
+    GatewayIntentBits.GuildWebhooks,
+    GatewayIntentBits.GuildInvites,
+    GatewayIntentBits.GuildScheduledEvents,
+    GatewayIntentBits.AutoModerationConfiguration,
+    GatewayIntentBits.AutoModerationExecution
+  ],
+  partials: [Partials.Channel, Partials.Message, Partials.GuildMember]
+});
 let leaseHealthy = false;
 let manager;
 let swatRoleIds = new Set();
@@ -42,6 +60,7 @@ let voicePresenceTimer = null;
 let welcomeSettingsTimer = null;
 let welcomeSettingsRefreshBusy = false;
 let welcomeSettings = null;
+let botControlSettings = null;
 let leaseSupervisor = null;
 let stopping = false;
 const instanceId = randomUUID();
@@ -54,19 +73,73 @@ function safeLog(level, event, values = {}) {
   method(event, details);
 }
 
+const serverLogDispatcher = new ServerLogDispatcher({
+  client,
+  guildId: config.guildId,
+  getSettings: () => botControlSettings?.logging,
+  onError: details => safeLog("warn", "discord_server_log_delivery_failed", details)
+});
+serverLogDispatcher.attach();
+
 async function refreshWelcomeSettings() {
   if (welcomeSettingsRefreshBusy) return;
   welcomeSettingsRefreshBusy = true;
   try {
     const settings = await fetchBotControlSettings({
       supabaseUrl: config.supabaseUrl,
-      serviceRoleKey: config.supabaseServiceRoleKey
+      serviceRoleKey: config.supabaseServiceRoleKey,
+      fallbackChannelId: config.serverLogChannelId
     });
+    botControlSettings = settings;
     welcomeSettings = settings.welcome;
   } catch (error) {
     safeLog("warn", "welcome_settings_refresh_failed", { status: error?.status || null });
   } finally {
     welcomeSettingsRefreshBusy = false;
+  }
+}
+
+async function validateServerLogConfiguration(guild, botMember) {
+  const logging = botControlSettings?.logging;
+  if (!logging) {
+    safeLog("warn", "server_log_settings_unavailable", { guildId: guild.id });
+    return;
+  }
+  if (logging.enabled === false) return;
+
+  const channelIds = new Set();
+  if (logging.defaultChannelId) channelIds.add(String(logging.defaultChannelId));
+  for (const category of Object.values(logging.categories || {})) {
+    if (category?.enabled !== false && category?.channelId) channelIds.add(String(category.channelId));
+  }
+  if (!channelIds.size) {
+    safeLog("warn", "server_log_channel_not_configured", { guildId: guild.id });
+    return;
+  }
+
+  for (const channelId of channelIds) {
+    try {
+      const channel = await guild.channels.fetch(channelId);
+      if (!channel?.isTextBased?.() || !channel.send) {
+        safeLog("warn", "server_log_channel_unavailable", { guildId: guild.id, channelId });
+        continue;
+      }
+      const permissions = channel.permissionsFor(botMember);
+      const missing = [
+        [PermissionFlagsBits.ViewChannel, "ViewChannel"],
+        [PermissionFlagsBits.SendMessages, "SendMessages"],
+        [PermissionFlagsBits.EmbedLinks, "EmbedLinks"]
+      ].filter(([permission]) => !permissions?.has(permission)).map(([, name]) => name);
+      if (missing.length) {
+        safeLog("warn", "server_log_channel_permissions_missing", { guildId: guild.id, channelId, permissions: missing });
+      }
+    } catch (error) {
+      safeLog("warn", "server_log_channel_check_failed", {
+        guildId: guild.id,
+        channelId,
+        status: error?.status || error?.code || null
+      });
+    }
   }
 }
 
@@ -644,6 +717,11 @@ client.once(Events.ClientReady, async readyClient => {
     const botMember = guild.members.me || await guild.members.fetchMe().catch(() => null);
     if (!botMember) throw new Error("bot_member_lookup_failed");
     if (!leaseHealthy || stopping) throw new Error("worker_lease_lost_during_startup");
+    if (!botMember.permissions.has(PermissionFlagsBits.ViewAuditLog)) {
+      safeLog("warn", "server_log_audit_permission_missing", { guildId: guild.id });
+    }
+    await refreshWelcomeSettings();
+    await validateServerLogConfiguration(guild, botMember);
     try {
       const adminAlertsChannel = await prepareAdminAlertsChannel(guild);
       if (config.clearAdminAlertsHistoryOnStartup) {
@@ -677,7 +755,6 @@ client.once(Events.ClientReady, async readyClient => {
     if (!leaseHealthy || stopping) throw new Error("worker_lease_lost_during_startup");
     await registerContextCommand(readyClient.application.id);
     if (!leaseHealthy || stopping) throw new Error("worker_lease_lost_during_startup");
-    await refreshWelcomeSettings();
     welcomeSettingsTimer = setInterval(() => { void refreshWelcomeSettings(); }, 15_000);
     welcomeSettingsTimer.unref?.();
     stopPollTimer = setInterval(() => { void manager.pollStopRequests(); }, config.stopPollMs);
@@ -755,6 +832,7 @@ async function shutdown(reason = "bot_shutdown") {
   clearInterval(stopPollTimer);
   clearInterval(voicePresenceTimer);
   clearInterval(welcomeSettingsTimer);
+  serverLogDispatcher.detach();
   leaseSupervisor?.stop();
   if (manager) await manager.stopAll(reason);
   if (leaseHealthy) {

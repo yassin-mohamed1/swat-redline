@@ -2,7 +2,8 @@ const SNOWFLAKE = /^\d{15,22}$/;
 
 export const LOG_CATEGORIES = Object.freeze({
   messages: Object.freeze([
-    "messageDelete", "messageUpdate", "messageBulkDelete", "messagePin", "messageUnpin"
+    "messageDelete", "messageUpdate", "messageBulkDelete", "messageDeleteAudit",
+    "messageBulkDeleteAudit", "messagePin", "messageUnpin"
   ]),
   members: Object.freeze([
     "memberJoin", "memberLeave", "memberNicknameUpdate", "memberUpdate"

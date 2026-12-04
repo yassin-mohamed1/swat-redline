@@ -2226,29 +2226,34 @@ const REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH = String.raw`<script>
  if(window.__redlineStartupAndDiscordRolesInstalled)return;
  window.__redlineStartupAndDiscordRolesInstalled=true;
  const nativeFetch=window.fetch.bind(window),apiCache=new Map(),apiInflight=new Map(),cacheTtl=90000;
- function invalidatePath(path){
-  for(const key of Array.from(apiCache.keys()))try{if(new URL(key).pathname===path)apiCache.delete(key);}catch{}
-  for(const key of Array.from(apiInflight.keys()))try{if(new URL(key).pathname===path)apiInflight.delete(key);}catch{}
- }
+ let cacheGeneration=0;
+ function clearApiCache(){cacheGeneration++;apiCache.clear();apiInflight.clear();}
  window.fetch=async function(input,init){
   let url,method;
   try{url=new URL(input instanceof Request?input.url:String(input),location.href);method=String((init&&init.method)||(input instanceof Request?input.method:"GET")).toUpperCase();}
   catch{return nativeFetch(input,init);}
   if(url.origin!==location.origin||!url.pathname.startsWith("/api/"))return nativeFetch(input,init);
-  if(method!=="GET"){invalidatePath(url.pathname);return nativeFetch(input,init);}
-  if(url.pathname==="/api/auth/session"||url.pathname==="/api/auth/logout")return nativeFetch(input,init);
+  if(method!=="GET"){
+   clearApiCache();
+   try{return await nativeFetch(input,init);}finally{clearApiCache();}
+  }
+  if(url.pathname==="/api/auth/session"||url.pathname==="/api/auth/logout"){
+   clearApiCache();
+   try{return await nativeFetch(input,init);}finally{clearApiCache();}
+  }
   const key=url.pathname+url.search,now=Date.now(),cached=apiCache.get(key);
   if(cached&&now-cached.at<cacheTtl)return cached.response.clone();
   if(cached)apiCache.delete(key);
   let pending=apiInflight.get(key);
   if(!pending){
+   const requestGeneration=cacheGeneration;
    pending=nativeFetch(input,init).then(response=>{
-    if(response.ok&&String(response.headers.get("content-type")||"").toLowerCase().includes("application/json")){
+    if(requestGeneration===cacheGeneration&&response.ok&&String(response.headers.get("content-type")||"").toLowerCase().includes("application/json")){
      apiCache.set(key,{at:Date.now(),response:response.clone()});
      while(apiCache.size>180)apiCache.delete(apiCache.keys().next().value);
     }
     return response;
-   }).finally(()=>apiInflight.delete(key));
+   }).finally(()=>{if(apiInflight.get(key)===pending)apiInflight.delete(key);});
    apiInflight.set(key,pending);
   }
   return (await pending).clone();
