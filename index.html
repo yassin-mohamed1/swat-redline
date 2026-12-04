@@ -5257,7 +5257,18 @@ async function removeSiteGalleryImage(index){
  try{await persistSiteImages('تم حذف الصورة من المعرض.');log('حذف','حذف صورة من معرض الموقع: '+(removed.title||'بدون اسم'),'SITE-GALLERY-DELETE');toast('تم حذف الصورة من المعرض')}catch(e){toast(e.message||'تعذر حذف الصورة')}
 }
 
-async function loadPublicSiteImages(){try{const r=await fetch('/api/site-images',{cache:'no-store'});if(!r.ok)return;const d=await r.json();siteSettings.siteImages={...(siteSettings.siteImages||{}),...(d.siteImages||{})};const imgs=currentSiteImages(),fallback='/swat-redline-logo.svg';const s=document.querySelector('.brand img'),l=document.querySelector('.splash-emblem img'),a=document.querySelector('.auth-mark img');if(s)s.src=imgs.logoSidebar||fallback;if(l)l.src=imgs.logoLoading||fallback;if(a)a.src=imgs.logoLogin||fallback}catch(e){console.warn('Could not load public site logos')}}
+let portalAuthState='pending';
+function setSiteImageSrc(selector,url){
+ const image=document.querySelector(selector),source=typeof url==='string'&&url.trim()?url:'/swat-redline-logo.svg';
+ if(image&&image.getAttribute('src')!==source)image.src=source;
+}
+function applyVisibleSiteLogos(){
+ const imgs=currentSiteImages(),splash=document.getElementById('portalSplash');
+ if(splash&&!splash.classList.contains('is-leaving'))setSiteImageSrc('.splash-emblem img',imgs.logoLoading);
+ if(portalAuthState==='authenticated')setSiteImageSrc('.brand img',imgs.logoSidebar);
+ else if(portalAuthState==='unauthenticated')setSiteImageSrc('.auth-mark img',imgs.logoLogin);
+}
+async function loadPublicSiteImages(){try{const r=await fetch('/api/site-images',{cache:'no-store'});if(!r.ok)return;const d=await r.json();siteSettings.siteImages={...(siteSettings.siteImages||{}),...(d.siteImages||{})};applyVisibleSiteLogos()}catch(e){console.warn('Could not load public site logos')}}
 function safeSiteImageUrl(value){
  if(typeof value!=='string'||!value.trim())return '';
  try{const url=new URL(value,location.origin);return ['http:','https:'].includes(url.protocol)?url.href:''}catch{return ''}
@@ -5267,11 +5278,7 @@ function applySiteSettings(){
  document.documentElement.style.setProperty('--green',siteSettings.accentColor||'#39d69b');
  document.documentElement.style.setProperty('--bg',backgroundColor);
  const imgs=currentSiteImages(),hero=document.querySelector('.hero'),app=document.querySelector('.app');
- const defaultLogo='/swat-redline-logo.svg';
- const sidebarLogo=document.querySelector('.brand img'),loadingLogo=document.querySelector('.splash-emblem img'),loginLogo=document.querySelector('.auth-mark img');
- if(sidebarLogo)sidebarLogo.src=imgs.logoSidebar||defaultLogo;
- if(loadingLogo)loadingLogo.src=imgs.logoLoading||defaultLogo;
- if(loginLogo)loginLogo.src=imgs.logoLogin||defaultLogo;
+ applyVisibleSiteLogos();
  const bannerUrl=safeSiteImageUrl(imgs.banner),backgroundUrl=safeSiteImageUrl(imgs.background);
  if(hero){
   hero.style.backgroundImage=bannerUrl
@@ -6929,8 +6936,10 @@ async function initAuth(){
       avatar.textContent=(data.user.displayName||data.user.username||'?').slice(0,1).toUpperCase();
     }
     document.getElementById('profileRole').textContent=currentIsOwner?'المالك ADMIN':currentIsWebsiteAdmin?'ADMIN':'موثّق عبر Discord';
+    portalAuthState='authenticated';
     app.classList.remove('auth-locked');
     gate.style.display='none';
+    applyVisibleSiteLogos();
     await pullSharedState(true);
     sharedSyncReady=true;
     if(currentCanAdmin)void loadAuditLog();
@@ -6940,8 +6949,10 @@ async function initAuth(){
     log('عرض','فتح صفحة لوحة القيادة','PAGE-dashboard');
     setInterval(()=>{pullSharedState(false);if(currentCanAdmin&&(isPortalPageActive('dashboard')||isPortalPageActive('audit'))&&document.visibilityState!=='hidden')loadAuditLog();},15000);
   }catch(e){
+    portalAuthState='unauthenticated';
     app.classList.add('auth-locked');
     gate.style.display='grid';
+    applyVisibleSiteLogos();
     if(new URLSearchParams(location.search).has('authError')) error.style.display='block';
   }finally{
     portalBootReady=true;
