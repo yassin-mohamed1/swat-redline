@@ -257,7 +257,7 @@ test("notification outcomes are checkpointed before DM fan-out and recipient cla
 });
 
 test("notification tracking migration supports uncertain and deleted outcomes without exposing delivery rows", async () => {
-  const migration = await read("../supabase/migrations/20261203235800_harden_discord_notification_delivery_tracking.sql");
+  const migration = await read("../supabase/migrations/20261204000106_harden_discord_notification_delivery_tracking.sql");
   assert.match(migration, /'deleted', 'unknown'/);
   assert.match(migration, /'in_progress', 'sent', 'failed', 'unknown'/);
   assert.match(migration, /GRANT SELECT, INSERT, UPDATE ON public\.discord_notification_deliveries TO service_role/);
