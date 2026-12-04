@@ -8246,8 +8246,8 @@ function selectHtml(id,items,current,placeholder){
 }
 function renderWorkspace(){
  const root=$("redlineDepartmentWorkspace");if(!root)return;
- if(!state.data){root.innerHTML='<div class="panel"><div class="panelbody"><div class="redline-muted">جارٍ تحميل بيانات التعيينات والقسم...</div></div></div>';return;}
- if(state.department==="discord"){renderDiscordRolesWorkspace(root);return;}
+ if(!state.data){root.innerHTML='<div class="panel"><div class="panelbody"><div class="redline-muted">جارٍ تحميل بيانات التعيينات والقسم...</div></div></div>';window.dispatchEvent(new Event("redline:department-workspace-rendered"));return;}
+ if(state.department==="discord"){renderDiscordRolesWorkspace(root);window.dispatchEvent(new Event("redline:department-workspace-rendered"));return;}
  const dept=state.department,memberList=state.data.members||[];
  const selected=memberById(state.selectedId)||memberList.find(m=>m.is_active!==false&&!m.is_banned)||memberList[0]||null;
  if(selected)state.selectedId=String(selected.discord_user_id);
@@ -8300,6 +8300,7 @@ function renderWorkspace(){
  '<div class="panelbody"><div class="redline-field" style="max-width:420px;margin-bottom:10px"><label for="redlineDeptSearch">بحث بالاسم أو Discord ID</label><input id="redlineDeptSearch" class="redline-control" placeholder="اكتب اسم العضو أو رقمه" oninput="redlineFilterDepartmentRows()"></div><div class="redline-table-wrap"><table class="redline-table"><thead><tr><th>العضو</th><th>حالة التعيين</th><th>City Rank</th><th>Call Sign</th><th>Discord Roles</th><th>الإجراء</th></tr></thead><tbody id="redlineDeptRows">'+renderDepartmentRows(dept)+'</tbody></table></div></div></div>';
  const select=$("redlineDeptMember");
  if(select)select.addEventListener("change",()=>chooseMember(select.value));
+ window.dispatchEvent(new Event("redline:department-workspace-rendered"));
 }
 function renderDepartmentRows(dept){
  const q=state.search.toLowerCase();

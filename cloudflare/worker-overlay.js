@@ -1055,6 +1055,7 @@ function selectedRoleIds(){return Array.prototype.map.call(document.querySelecto
 function memberBySelectedId(id){
  var d=getData();return d&&Array.isArray(d.members)?d.members.find(function(m){return String(m.discord_user_id)===String(id);})||null:null;
 }
+window.addEventListener("redline:department-workspace-rendered",schedule);
 schedule();
 })();
 </script>`;
@@ -1095,7 +1096,7 @@ function ensureModal(){
   modal.innerHTML=
    '<section class="sheriff5-assignment-dialog" role="dialog" aria-modal="true" aria-labelledby="sheriff4AssignmentTitle">'+
     '<header class="sheriff5-assignment-head">'+
-     '<div class="sheriff5-assignment-title"><span class="sheriff5-assignment-kicker">SHERIFF • PERSONNEL COMMAND</span><h2 id="sheriff4AssignmentTitle">إدارة تعيين عضو SHERIFF</h2><p>حدد City Rank وBadge / Badge / Call Sign ورتبة الشريف، ثم احفظ التعيين لمزامنته مع Discord.</p></div>'+
+     '<div class="sheriff5-assignment-title"><span class="sheriff5-assignment-kicker">SHERIFF • PERSONNEL COMMAND</span><h2 id="sheriff4AssignmentTitle">إدارة تعيين عضو SHERIFF</h2><p>حدد City Rank وBadge / Call Sign ورتبة الشريف، ثم احفظ التعيين لمزامنته مع Discord.</p></div>'+
      '<button type="button" class="sheriff5-assignment-close" aria-label="إغلاق نافذة التعيين">✕</button>'+
     '</header>'+
     '<div class="sheriff5-person-summary">'+
@@ -1318,6 +1319,7 @@ function selectedRoleIds(){return Array.prototype.map.call(document.querySelecto
 function memberBySelectedId(id){
  var d=getData();return d&&Array.isArray(d.members)?d.members.find(function(m){return String(m.discord_user_id)===String(id);})||null:null;
 }
+window.addEventListener("redline:department-workspace-rendered",schedule);
 schedule();
 })();
 </script>`;
@@ -1639,6 +1641,28 @@ function selectedRoleIds(){return Array.prototype.map.call(document.querySelecto
 function memberBySelectedId(id){
  var d=getData();return d&&Array.isArray(d.members)?d.members.find(function(m){return String(m.discord_user_id)===String(id);})||null:null;
 }
+function syncDepartmentSettingsButtons(){
+ var state=window.redlineDepartmentState||null;
+ var department=String(state&&state.department||"");
+ var selectors={swat:"#swatDepartmentSettingsButton,.swat3-settings-trigger",sheriff:"#sheriffDepartmentSettingsButton",fbi:"#fbiDepartmentSettingsButton"};
+ Object.keys(selectors).forEach(function(key){
+  document.querySelectorAll(selectors[key]).forEach(function(button){
+   var visible=department===key;
+   button.hidden=!visible;
+   button.setAttribute("aria-hidden",visible?"false":"true");
+   button.style.setProperty("display",visible?"inline-flex":"none","important");
+  });
+ });
+}
+var settingsVisibilityStyle=document.createElement("style");
+settingsVisibilityStyle.id="redlineDepartmentSettingsVisibilityStyles";
+settingsVisibilityStyle.textContent="#page-assignments .redline-dept-layout.sheriff5-editor-placeholder,#page-assignments .redline-dept-layout.fbi6-editor-placeholder{display:none!important}";
+document.head.appendChild(settingsVisibilityStyle);
+window.addEventListener("redline:department-workspace-rendered",syncDepartmentSettingsButtons);
+window.redlineSyncDepartmentSettingsButtons=syncDepartmentSettingsButtons;
+syncDepartmentSettingsButtons();
+window.setTimeout(syncDepartmentSettingsButtons,0);
+window.addEventListener("redline:department-workspace-rendered",schedule);
 schedule();
 })();
 </script>`;
