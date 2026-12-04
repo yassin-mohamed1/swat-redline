@@ -43,3 +43,25 @@ test("Worker fetch copies runtime bindings before resolving API routes", async (
     else process.env[name] = previous;
   }
 });
+
+test("Worker serves favicon requests from the canonical logo asset", async () => {
+  let requestedPath = "";
+  const response = await worker.fetch(
+    new Request("https://portal.example/favicon.ico"),
+    {
+      ASSETS: {
+        async fetch(request) {
+          requestedPath = new URL(request.url).pathname;
+          return new Response("<svg/>", {
+            headers: { "content-type": "image/svg+xml" }
+          });
+        }
+      }
+    }
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(requestedPath, "/swat-redline-logo.svg");
+  assert.match(response.headers.get("content-type"), /image\/svg\+xml/);
+  assert.equal(await response.text(), "<svg/>");
+});
