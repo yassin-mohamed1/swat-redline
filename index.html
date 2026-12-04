@@ -8125,6 +8125,7 @@ const DEFAULT_DESIGN={
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const state={data:null,department:"swat",selectedId:"",search:"",design:JSON.parse(JSON.stringify(DEFAULT_DESIGN)),templateUrl:"",templateImage:null,photoImage:null,dragging:false,dragField:"",busy:false};
+let departmentDataPromise=null;
 function status(message,type=""){const el=$("redlineCardStatus");if(el){el.textContent=message||"";el.className="redline-status "+type;}}
 function deptStatus(message,type=""){const el=$("redlineDeptStatus");if(el){el.textContent=message||"";el.className="redline-status "+type;}}
 async function api(action,data={}){
@@ -8146,8 +8147,10 @@ function activeDepartmentMembers(department){
 function renderTabs(){
  document.querySelectorAll("#redlineDepartmentTabs [data-dept]").forEach(btn=>btn.classList.toggle("active",btn.dataset.dept===state.department));
 }
-async function loadDepartmentData(){
- try{
+function loadDepartmentData(){
+ if(departmentDataPromise)return departmentDataPromise;
+ const request=(async()=>{
+  try{
   const result=await api("GET");
   state.data=result;
   const members=result.members||[];
@@ -8179,13 +8182,19 @@ async function loadDepartmentData(){
   state.design.avatar={...DEFAULT_DESIGN.avatar,...(result.cardDesign?.avatar||{})};
   state.templateUrl=result.cardTemplateUrl||"";
   state.templateImage=null;
-  if(state.templateUrl){try{state.templateImage=await makeImage(state.templateUrl);}catch{state.templateImage=null;}}
+  if(state.templateUrl){
+   const templateUrl=state.templateUrl;
+   makeImage(templateUrl).then(image=>{
+    if(state.templateUrl===templateUrl){state.templateImage=image;redrawCard();}
+   }).catch(()=>{});
+  }
   if(state.selectedId&&!memberById(state.selectedId))state.selectedId="";
   renderTabs();renderWorkspace();renderCardMemberList();redrawCard();
   const notice=$("redlineDepartmentNotice");
   if(notice){notice.textContent=(result.warnings||[]).join(" ");notice.classList.toggle("redline-hidden",!(result.warnings||[]).length);}
   if(document.getElementById("assignmentRows"))renderAssignmentRows();
   if(document.getElementById("assignmentRoleCards"))renderAssignmentRoles();
+  return result;
  }catch(error){
   const message=error?.message||"تعذّر تحميل بيانات الأعضاء والرتب.";
   const safe=esc(message);
@@ -8201,10 +8210,23 @@ async function loadDepartmentData(){
   if(orderRows)orderRows.innerHTML='<div class="empty">'+safe+'</div>';
   if(memberRows)memberRows.innerHTML='<tr><td colspan="9">'+safe+'</td></tr>';
   if(roleCards)roleCards.innerHTML='<div class="empty">'+safe+'</div>';
+  return null;
  }
+ })();
+ let wrappedRequest;
+ wrappedRequest=request.finally(()=>{if(departmentDataPromise===wrappedRequest)departmentDataPromise=null;});
+ departmentDataPromise=wrappedRequest;
+ return wrappedRequest;
 }
-function redlineChooseDepartment(department){
- state.department=department;renderTabs();renderWorkspace();
+async function redlineChooseDepartment(department){
+ if(!Object.prototype.hasOwnProperty.call(DEPTS,department)&&department!=="discord")return null;
+ state.department=department;
+ const title=$("page-assignments")?.querySelector(".sectionhead h2");
+ if(title)title.textContent=department==="discord"?"إدارة رتب وصلاحيات Discord":"تعيينات "+DEPTS[department];
+ renderTabs();
+ if(!state.data){renderWorkspace();return await loadDepartmentData();}
+ renderWorkspace();
+ return state.data;
 }
 function chooseMember(id){
  state.selectedId=String(id||"");state.photoImage=null;
@@ -8215,7 +8237,8 @@ function selectHtml(id,items,current,placeholder){
  items.map(item=>'<option value="'+esc(item.value)+'" '+(String(item.value)===String(current||"")?"selected ":"")+(item.disabled?"disabled":"")+'>'+esc(item.label)+'</option>').join("")+'</select>';
 }
 function renderWorkspace(){
- const root=$("redlineDepartmentWorkspace");if(!root||!state.data)return;
+ const root=$("redlineDepartmentWorkspace");if(!root)return;
+ if(!state.data){root.innerHTML='<div class="panel"><div class="panelbody"><div class="redline-muted">جارٍ تحميل بيانات التعيينات والقسم...</div></div></div>';return;}
  if(state.department==="discord"){renderDiscordRolesWorkspace(root);return;}
  const dept=state.department,memberList=state.data.members||[];
  const selected=memberById(state.selectedId)||memberList.find(m=>m.is_active!==false&&!m.is_banned)||memberList[0]||null;
@@ -8859,6 +8882,7 @@ bindDesigner();
 $("redlineCardMember")?.addEventListener("change",redrawCard);
 // The assignment page controller is declared in the earlier portal script.
 // Expose this IIFE-owned loader so the global navigation controller can call it.
+window.redlineDepartmentState=state;
 window.loadDepartmentData=loadDepartmentData;
 renderAssignments();
 })();

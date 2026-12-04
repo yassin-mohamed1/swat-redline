@@ -384,20 +384,26 @@ function showHub(){
  hideDiscordPanel();
  window.scrollTo(0,0);
 }
-function openSector(sector){
+async function openSector(sector){
  hideDiscordPanel();
  restoreLegacyNodes();
  hub.hidden=true;
  legacy.hidden=false;
  window.scrollTo(0,0);
+ var workspace=page.querySelector("#redlineDepartmentWorkspace");
+ if(workspace){workspace.setAttribute("aria-busy","true");workspace.innerHTML='<div class="panel"><div class="panelbody"><div class="redline-muted">جارٍ تحميل بيانات القطاع...</div></div></div>';}
  if(typeof window.redlineChooseDepartment==="function"){
-   window.redlineChooseDepartment(sector);
+   try{
+    var result=await window.redlineChooseDepartment(sector);
+    if(!result&&workspace&&!workspace.querySelector(".redline-warning"))workspace.innerHTML='<div class="panel"><div class="panelbody"><div class="redline-warning">تعذّر تحميل بيانات القسم. حدّث البيانات وحاول مرة أخرى.</div></div></div>';
+   }catch(error){
+    if(workspace)workspace.innerHTML='<div class="panel"><div class="panelbody"><div class="redline-warning">'+String(error&&error.message||"تعذّر تحميل بيانات القسم.").replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];})+'</div></div></div>';
+   }finally{if(workspace)workspace.removeAttribute("aria-busy");}
  }else{
-   var workspace=page.querySelector("#redlineDepartmentWorkspace");
-   if(workspace)workspace.textContent="محمّل القسم غير جاهز. حدّث الصفحة وحاول مرة أخرى.";
+   if(workspace){workspace.textContent="محمّل القسم غير جاهز. حدّث الصفحة وحاول مرة أخرى.";workspace.removeAttribute("aria-busy");}
  }
 }
-function openDiscordRoles(){
+async function openDiscordRoles(){
  var panel=document.getElementById("redlineDiscordRolesEmbedded");
  if(!panel&&typeof window.ensureDiscordRolesPage==="function")panel=window.ensureDiscordRolesPage();
  if(!panel){window.alert("تعذّر فتح إدارة رتب Discord. حدّث الصفحة وحاول مرة أخرى.");return;}
@@ -406,6 +412,10 @@ function openDiscordRoles(){
  hideLegacyNodes();
  panel.hidden=false;
  panel.style.display="block";
+ if(typeof window.loadDepartmentData==="function"&&!(window.redlineDepartmentState&&window.redlineDepartmentState.data)){
+  panel.innerHTML='<div class="panel"><div class="panelbody"><div class="redline-muted">جارٍ تحميل الأعضاء والرتب الإدارية...</div></div></div>';
+  await window.loadDepartmentData();
+ }
  if(typeof window.renderDedicatedDiscordRolesPage==="function")window.renderDedicatedDiscordRolesPage();
  window.scrollTo(0,0);
 }
@@ -3404,8 +3414,8 @@ export async function transformUpdatedIndexResponse(response) {
   else console.warn("Department IIFE entry was not found for early loader export.");
   const departmentStateExportOld='window.redlineEditMember=redlineEditMember;';
   const departmentStateExportNew='window.redlineEditMember=redlineEditMember;\nwindow.redlineDepartmentState=state;';
-  if(html.includes(departmentStateExportOld))html=html.replace(departmentStateExportOld,departmentStateExportNew);
-  else console.warn("Department state export point was not found.");
+  if(!html.includes("window.redlineDepartmentState=state;")&&html.includes(departmentStateExportOld))html=html.replace(departmentStateExportOld,departmentStateExportNew);
+  else if(!html.includes("window.redlineDepartmentState=state;"))console.warn("Department state export point was not found.");
   const swatAssignmentSuccessOld='state.selectedId=id;renderWorkspace();renderCardMemberList();redrawCard();\n  if(typeof loadAuditLog==="function")loadAuditLog();';
   const swatAssignmentSuccessNew='state.selectedId=id;renderWorkspace();renderCardMemberList();redrawCard();\n  if(dept==="swat"&&typeof window.closeSwatAssignmentExperienceModal==="function")window.closeSwatAssignmentExperienceModal();\n  if(typeof loadAuditLog==="function")loadAuditLog();';
   if(html.includes(swatAssignmentSuccessOld))html=html.replace(swatAssignmentSuccessOld,swatAssignmentSuccessNew);
