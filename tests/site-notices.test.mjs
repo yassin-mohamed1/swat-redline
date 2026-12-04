@@ -5,8 +5,11 @@ import {
   buildSiteNoticeDiscordPayload,
   isSiteNoticeId,
   normalizeSiteNoticeInput,
-  siteNoticeBatchIsSent
+  siteNoticeBatchIsSent,
+  siteNoticeBatchNeedsReview,
+  siteNoticePublicationStatus
 } from "../lib/site-notices.js";
+import { isDiscordDeliveryOutcomeAmbiguous } from "../lib/discord-rest.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 const validId = "6b0c1e75-02e4-4cf8-9b2c-832145b90236";
@@ -74,6 +77,22 @@ test("a notice is considered published only after Discord message ID is recorded
   assert.equal(siteNoticeBatchIsSent({ channel_status: "pending", channel_message_id: null }), false);
 });
 
+test("ambiguous Discord outcomes are separated from definite HTTP rejections", () => {
+  assert.equal(isDiscordDeliveryOutcomeAmbiguous(new TypeError("network disconnected")), true);
+  assert.equal(isDiscordDeliveryOutcomeAmbiguous({ status: 503 }), true);
+  assert.equal(isDiscordDeliveryOutcomeAmbiguous({ status: 429 }), false);
+  assert.equal(isDiscordDeliveryOutcomeAmbiguous({ status: 403 }), false);
+  assert.equal(isDiscordDeliveryOutcomeAmbiguous({ status: 403 }, 1), true);
+});
+
+test("stale pending publications surface as unknown and require review", () => {
+  const now = Date.parse("2026-12-04T12:00:00.000Z");
+  assert.equal(siteNoticePublicationStatus({ channel_status: "pending", channel_status_updated_at: "2026-12-04T11:54:59.000Z" }, now), "unknown");
+  assert.equal(siteNoticePublicationStatus({ channel_status: "pending", channel_status_updated_at: "2026-12-04T11:59:00.000Z" }, now), "pending");
+  assert.equal(siteNoticeBatchNeedsReview({ channel_status: "unknown" }, now), true);
+  assert.equal(siteNoticeBatchNeedsReview({ channel_status: "failed" }, now), false);
+});
+
 test("publishing official notices uses only the configured notification channel and never the warning or DM pipeline", async () => {
   const api = await read("../api/notifications/send.js");
   const start = api.indexOf("async function publishSavedSiteNotice(");
@@ -86,7 +105,8 @@ test("publishing official notices uses only the configured notification channel 
   assert.match(publisher, /notificationChannelEnabled/);
   assert.match(publisher, /discord_notification_batches/);
   assert.match(publisher, /channel_status: "sent"/);
-  assert.match(publisher, /channel_status: "failed"/);
+  assert.match(publisher, /isDiscordDeliveryOutcomeAmbiguous\(error\) \? "unknown" : "failed"/);
+  assert.match(publisher, /channel_status: publicationStatus/);
   assert.doesNotMatch(publisher, /DISCORD_WARNINGS_CHANNEL_ID/);
   assert.doesNotMatch(publisher, /DISCORD_NOTIFICATION_CHANNEL_ID/);
   assert.doesNotMatch(publisher, /deliverToRecipient|discord_user_id.*recipient|\/users\/@me\/channels/);
@@ -220,6 +240,31 @@ test("explicit resend creates a new notification batch instead of reusing the or
   assert.ok(publish.includes("siteNoticeBatchIsSent(batch) && !allowResend"));
   assert.ok(publish.includes("batch?.batch_key ? crypto.randomUUID() : noticeId"));
   assert.ok(api.includes('body.action === "edit_site_notice" || body.action === "delete_site_notice" || body.action === "resend_site_notice"'));
+});
+
+test("notification outcomes are checkpointed before DM fan-out and recipient claims precede Discord sends", async () => {
+  const api = await read("../api/notifications/send.js");
+  const batchStart = api.indexOf("// Save the channel result before starting the longer DM fan-out.");
+  const recipientStart = api.indexOf("async function deliverToRecipient(recipient)", batchStart);
+  const claimAt = api.indexOf('method: "POST"', recipientStart);
+  const discordAt = api.indexOf('"/users/@me/channels"', recipientStart);
+  const finalizeAt = api.indexOf('method: "PATCH"', api.indexOf("const deliveryWrite", recipientStart));
+  assert.ok(batchStart >= 0 && batchStart < recipientStart);
+  assert.ok(claimAt > recipientStart && discordAt > claimAt, "a durable in-progress row must be written before opening a recipient DM");
+  assert.ok(finalizeAt > discordAt, "the in-progress row must be finalized after the Discord delivery attempt");
+  assert.match(api.slice(batchStart, recipientStart), /channel_status_updated_at/);
+  assert.match(api, /unknown_count: unknown/);
+});
+
+test("notification tracking migration supports uncertain and deleted outcomes without exposing delivery rows", async () => {
+  const migration = await read("../supabase/migrations/20261203235800_harden_discord_notification_delivery_tracking.sql");
+  assert.match(migration, /'deleted', 'unknown'/);
+  assert.match(migration, /'in_progress', 'sent', 'failed', 'unknown'/);
+  assert.match(migration, /GRANT SELECT, INSERT, UPDATE ON public\.discord_notification_deliveries TO service_role/);
+  assert.match(migration, /channel_status_updated_at/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.discord_saved_message_dm_batches/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.discord_saved_message_dm_deliveries/);
+  assert.match(migration, /'in_progress', 'sent', 'failed', 'partial', 'unknown'/);
 });
 
 test("publication history is keyed by notice entity ID and preserves a live copy when a newer resend fails", async () => {

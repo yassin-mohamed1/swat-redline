@@ -44,3 +44,20 @@ test("single-recipient DM checks are narrowed and concurrent sends are guarded",
   assert.match(source, /recipientsQuery\.set\("discord_user_id",\s*"eq\."\s*\+\s*String\(selectedRecipientId\)\)/);
   assert.match(source, /const lockKey = "dm:" \+ id;[\s\S]*?withSavedMessageSendLock\(lockKey,\s*\(\) => sendSavedMessageToDirectMessages/);
 });
+
+test("saved-message DM attempts have durable per-recipient claims before Discord and reject duplicate request IDs", async () => {
+  const source = await readFile(new URL("../lib/saved-discord-messages.js", import.meta.url),"utf8");
+  const dmStart = source.indexOf("async function sendSavedMessageToDirectMessages(");
+  const discordSend = source.indexOf('"/users/@me/channels"', dmStart);
+  const batchCreate = source.indexOf('"discord_saved_message_dm_batches"', dmStart);
+  const recipientClaim = source.indexOf('"discord_saved_message_dm_deliveries"', batchCreate);
+  assert.ok(dmStart >= 0 && batchCreate > dmStart && recipientClaim > batchCreate && discordSend > recipientClaim);
+  assert.match(source.slice(dmStart, discordSend), /dm_attempt_already_recorded/);
+  assert.match(source.slice(dmStart, discordSend), /status:"in_progress"/);
+  assert.match(source.slice(discordSend), /status:"unknown"/);
+
+  const html = await readFile(new URL("../index.html", import.meta.url),"utf8");
+  assert.match(html, /attempt_id:dmAttemptId/);
+  assert.match(html, /sessionStorage\.setItem\(dmAttemptKey,dmAttemptId\)/);
+  assert.match(html, /item\.status==='unknown'/);
+});
