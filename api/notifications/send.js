@@ -3,11 +3,11 @@ import { handleAnnouncementForwarder } from "../../lib/announcement-forwarder.js
 import { handleLeaveRequestPoller } from "../../lib/leave-poller.js";
 import { requireSameOrigin } from "../../lib/request-security.js";
 import { forwardAuditToDiscord } from "../../lib/audit-log.js";
-import { discordApiRequest } from "../../lib/discord-rest.js";
+import { discordApiRequest, isDiscordDeliveryOutcomeAmbiguous } from "../../lib/discord-rest.js";
 import { isWebsiteAdmin, requireActivePortalStaff } from "../../lib/portal-admin.js";
 import { handleSavedDiscordMessageRequest } from "../../lib/saved-discord-messages.js";
 import { buildRuleDiscordMessages } from "../../lib/rules-discord.js";
-import { buildSiteNoticeDiscordPayload, isSiteNoticeId, normalizeSiteNoticeInput, siteNoticeBatchIsSent } from "../../lib/site-notices.js";
+import { buildSiteNoticeDiscordPayload, isSiteNoticeId, normalizeSiteNoticeInput, siteNoticeBatchIsSent, siteNoticeBatchNeedsReview, siteNoticePublicationStatus } from "../../lib/site-notices.js";
 import { resolveNotificationChannelRoute, BLOCKED_AUTOMATIC_NOTIFICATION_CHANNEL_ID } from "../../lib/notification-channel-routing.js";
 
 const MAX_RECIPIENTS_PER_BATCH = 200;
@@ -111,7 +111,7 @@ function readSession(req) {
 
 function getConfig() {
   const base = process.env.SUPABASE_URL?.replace(/\/+$/, "");
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   const botToken = process.env.DISCORD_BOT_TOKEN;
   const notificationChannelId = process.env.DISCORD_NOTIFICATION_CHANNEL_ID;
   // Manual site notifications use one Discord channel per record family.
@@ -119,7 +119,7 @@ function getConfig() {
   const announcementPostChannelId = "1561485863492259840"; // Fixed owner-selected #𝐀𝐍𝐍𝐎𝐔𝐍𝐂𝐄𝐌𝐍𝐄𝐓 room.
   const evidenceChannelId = process.env.DISCORD_EVIDENCE_CHANNEL_ID || "1562393479953518612";
   const notificationRoleId = process.env.DISCORD_NOTIFICATION_ROLE_ID;
-  if (!base || !serviceKey) return { error: "storage_not_configured" };
+  if (!base || !serviceKey || /^(?:undefined|null)$/i.test(serviceKey)) return { error: "storage_not_configured" };
   if (!botToken) return { error: "bot_token_missing" };
   return { base, serviceKey, botToken, notificationChannelId, announcementPostChannelId, evidenceChannelId, notificationRoleId };
 }
@@ -524,7 +524,7 @@ async function readSiteNoticeBatches(config, noticeId) {
   const query = new URLSearchParams({
     entity_id: "eq." + noticeId,
     entity_type: "eq.announcement",
-    select: "id,batch_key,entity_id,channel_status,channel_message_id,channel_error_code,created_at",
+    select: "id,batch_key,entity_id,channel_status,channel_status_updated_at,channel_message_id,channel_error_code,created_at",
     order: "created_at.desc",
     limit: "1000"
   });
@@ -569,7 +569,7 @@ async function getSiteNoticePublicationStatuses(user, url, res) {
   const query = new URLSearchParams({
     entity_id: "in.(" + allowedIds.join(",") + ")",
     entity_type: "eq.announcement",
-    select: "entity_id,batch_key,channel_status,channel_message_id,channel_error_code,created_at",
+    select: "entity_id,batch_key,channel_status,channel_status_updated_at,channel_message_id,channel_error_code,created_at",
     order: "created_at.desc",
     limit: "1000"
   });
@@ -587,7 +587,7 @@ async function getSiteNoticePublicationStatuses(user, url, res) {
     const messageId = String(row.channel_message_id || "");
     const channelId = getSiteNoticeChannelId();
     const candidate = {
-      status: row.channel_status,
+      status: siteNoticePublicationStatus(row),
       messageId: messageId || null,
       channelId,
       publishedAt: row.channel_status === "sent" ? row.created_at : null,
@@ -657,6 +657,9 @@ async function updatePublishedSiteNotice(user, noticeId) {
   if (!await isActiveStaffForNotifications(config, user)) throw Object.assign(new Error("حساب الإدارة غير نشط أو تعذّر التحقق منه."), { status: 403 });
 
   const { notice, batches } = await readSavedSiteNoticeContext(config, noticeId);
+  if (batches.some(batch => batch.channel_status === "pending" || siteNoticeBatchNeedsReview(batch))) {
+    throw Object.assign(new Error("نتيجة نشر سابقة غير مؤكدة. راجع روم Discord قبل تعديل التعميم أو حذفه."), { status: 409 });
+  }
   const normalized = normalizeSiteNoticeInput(notice);
   const liveBatches = batches.filter(siteNoticeBatchIsSent);
   if (!liveBatches.length) return { updatedOnPortal: true, updatedOnDiscord: false, notPublished: true };
@@ -712,8 +715,8 @@ async function deleteSiteNoticePublication(user, noticeId) {
   if (!await isActiveStaffForNotifications(config, user)) throw Object.assign(new Error("حساب الإدارة غير نشط أو تعذّر التحقق منه."), { status: 403 });
 
   const { notice, batches } = await readSavedSiteNoticeContext(config, noticeId);
-  if (batches.some(batch => batch.channel_status === "pending")) {
-    throw Object.assign(new Error("لا يمكن حذف التعميم أثناء وجود عملية نشر قيد التنفيذ."), { status: 409 });
+  if (batches.some(batch => batch.channel_status === "pending" || siteNoticeBatchNeedsReview(batch))) {
+    throw Object.assign(new Error("نتيجة نشر سابقة غير مؤكدة. راجع روم Discord قبل حذف التعميم."), { status: 409 });
   }
   const liveBatches = batches.filter(siteNoticeBatchIsSent);
   let deletedCount = 0;
@@ -734,7 +737,7 @@ async function deleteSiteNoticePublication(user, noticeId) {
     const ledgerUpdate = await supabaseRequest(config, "discord_notification_batches?id=eq." + encodeURIComponent(batch.id), {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ channel_status: "deleted", channel_error_code: null })
+      body: JSON.stringify({ channel_status: "deleted", channel_status_updated_at: new Date().toISOString(), channel_error_code: null })
     });
     if (!ledgerUpdate.ok) {
       console.error("Deleted official notice message but failed to update delivery ledger:", ledgerUpdate.status, (await ledgerUpdate.text()).slice(0, 200));
@@ -810,8 +813,34 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
         : null
     };
   }
-  if (batch?.channel_status === "pending") {
+  if (batch?.channel_status === "pending" && !siteNoticeBatchNeedsReview(batch)) {
     throw Object.assign(new Error("يوجد طلب نشر لهذا التعميم قيد التنفيذ بالفعل. حدّث القائمة قبل المحاولة مرة أخرى."), { status: 409 });
+  }
+  if (siteNoticeBatchNeedsReview(batch)) {
+    if (!allowResend) {
+      throw Object.assign(new Error("نتيجة النشر غير مؤكدة. راجع روم Discord قبل اختيار إعادة الإرسال لتجنب تكرار الرسالة."), { status: 409 });
+    }
+    if (batch.channel_status === "pending") {
+      const markUnknown = await supabaseRequest(config,
+        "discord_notification_batches?id=eq." + encodeURIComponent(batch.id) + "&channel_status=eq.pending",
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({ channel_status: "unknown", channel_status_updated_at: new Date().toISOString(), channel_error_code: batch.channel_error_code || "stale_pending" })
+        }
+      );
+      if (!markUnknown.ok) {
+        console.error("Stale site notice status update failed:", markUnknown.status, (await markUnknown.text()).slice(0, 200));
+        throw Object.assign(new Error("تعذّر تحديث حالة النشر القديمة. حدّث القائمة وحاول مرة أخرى."), { status: 502 });
+      }
+      if (!(await markUnknown.json()).length) {
+        throw Object.assign(new Error("تغيّرت حالة التعميم أثناء المراجعة. حدّث القائمة قبل المتابعة."), { status: 409 });
+      }
+      batch.channel_status = "unknown";
+    }
+  }
+  if (batch?.channel_status === "unknown" && !allowResend) {
+    throw Object.assign(new Error("نتيجة النشر غير مؤكدة. راجع روم Discord قبل اختيار إعادة الإرسال لتجنب تكرار الرسالة."), { status: 409 });
   }
   if (batch?.channel_status === "failed") {
     const claim = await supabaseRequest(config,
@@ -819,7 +848,7 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Prefer: "return=representation" },
-        body: JSON.stringify({ channel_status: "pending", channel_error_code: null })
+        body: JSON.stringify({ channel_status: "pending", channel_status_updated_at: new Date().toISOString(), channel_error_code: null })
       }
     );
     if (!claim.ok) {
@@ -877,12 +906,15 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
     if (!sentMessage?.id) throw Object.assign(new Error("Discord did not return a message ID."), { code: "message_id_missing" });
   } catch (error) {
     const code = String(error?.code || error?.status || error?.message || "discord_publish_failed").slice(0, 80);
+    const publicationStatus = isDiscordDeliveryOutcomeAmbiguous(error) ? "unknown" : "failed";
     await supabaseRequest(config, "discord_notification_batches?id=eq." + encodeURIComponent(batchId), {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ channel_status: "failed", channel_error_code: code })
+      body: JSON.stringify({ channel_status: publicationStatus, channel_status_updated_at: new Date().toISOString(), channel_error_code: code })
     }).catch(() => null);
-    const message = Number(error?.status) === 403
+    const message = publicationStatus === "unknown"
+      ? "تعذّر تأكيد نتيجة الإرسال. راجع روم Discord قبل إعادة المحاولة لتجنب تكرار الرسالة."
+      : Number(error?.status) === 403
       ? "البوت لا يملك صلاحية إرسال الرسائل أو التضمينات في روم 🔴 SWAT • WARNING."
       : Number(error?.status) === 404
         ? "لم يتم العثور على روم 🔴 SWAT • WARNING أو أن البوت لا يستطيع الوصول إليها."
@@ -896,10 +928,15 @@ async function publishSavedSiteNotice(user, noticeId, { allowResend = false } = 
   const savedBatch = await supabaseRequest(config, "discord_notification_batches?id=eq." + encodeURIComponent(batchId), {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Prefer: "return=representation" },
-    body: JSON.stringify({ channel_status: "sent", channel_message_id: messageId, channel_error_code: null })
+    body: JSON.stringify({ channel_status: "sent", channel_status_updated_at: new Date().toISOString(), channel_message_id: messageId, channel_error_code: null })
   });
   if (!savedBatch.ok) {
     console.error("Site notice sent but publication ledger update failed:", savedBatch.status, (await savedBatch.text()).slice(0, 200));
+    await supabaseRequest(config, "discord_notification_batches?id=eq." + encodeURIComponent(batchId), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ channel_status: "unknown", channel_status_updated_at: new Date().toISOString(), channel_message_id: messageId, channel_error_code: "publication_record_update_failed" })
+    }).catch(() => null);
   }
 
   const actor = truncate(user.displayName || user.username || "S.W.A.T. Command", 100);
@@ -1643,6 +1680,7 @@ export default async function handler(req, res) {
     let channelMessageId = null;
     let channelErrorCode = null;
     let channelStatus = "disabled";
+    let channelAcceptedParts = 0;
     if (channelEnabled) {
       channelStatus = "failed";
       try {
@@ -1661,18 +1699,50 @@ export default async function handler(req, res) {
               }, part.images)
             }
           );
-          if (partIndex === 0) channelMessageId = channelMessage.id || null;
+          if (!channelMessage?.id) throw Object.assign(new Error("discord_channel_message_id_missing"), { code: "message_id_missing" });
+          channelAcceptedParts++;
+          if (partIndex === 0) channelMessageId = String(channelMessage.id);
         }
         channelSent = true;
         channelStatus = "sent";
       } catch (error) {
         channelErrorCode = String(error?.code || error?.message || "channel_delivery_failed").slice(0, 80);
+        channelStatus = isDiscordDeliveryOutcomeAmbiguous(error, channelAcceptedParts) ? "unknown" : "failed";
         console.error("Discord notification channel delivery failed:", channelErrorCode);
       }
     }
 
+    // Save the channel result before starting the longer DM fan-out. If this
+    // durable checkpoint cannot be written, stop before sending private copies.
+    const channelLedgerUpdate = await supabaseRequest(config, "discord_notification_batches?id=eq." + encodeURIComponent(batchId), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+        channel_status: channelStatus,
+        channel_status_updated_at: new Date().toISOString(),
+        channel_message_id: channelMessageId,
+        channel_error_code: channelErrorCode
+      })
+    });
+    if (!channelLedgerUpdate.ok) {
+      const detail = (await channelLedgerUpdate.text()).slice(0, 200);
+      console.error("Notification channel outcome checkpoint failed:", channelLedgerUpdate.status, detail);
+      const fallback = await supabaseRequest(config, "discord_notification_batches?id=eq." + encodeURIComponent(batchId), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ channel_status: "unknown", channel_status_updated_at: new Date().toISOString(), channel_message_id: channelMessageId, channel_error_code: "channel_outcome_checkpoint_failed" })
+      });
+      if (!fallback.ok) {
+        console.error("Notification channel fallback checkpoint failed:", fallback.status, (await fallback.text()).slice(0, 200));
+        return res.status(502).json({ error: "تعذّر حفظ نتيجة النشر بأمان؛ لم تبدأ الرسائل الخاصة. راجع Discord قبل إعادة المحاولة." });
+      }
+      channelStatus = "unknown";
+      channelErrorCode = "channel_outcome_checkpoint_failed";
+    }
+
     let sent = 0;
     let failed = 0;
+    let unknown = 0;
     let ownerDmSent = false;
     let ownerDmErrorCode = null;
     const failureReasons = {};
@@ -1680,6 +1750,34 @@ export default async function handler(req, res) {
     async function deliverToRecipient(recipient) {
       let status = "failed";
       let errorCode = null;
+      let completedParts = 0;
+      let deliveryId = null;
+      try {
+        const claim = await supabaseRequest(config, "discord_notification_deliveries", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({
+            batch_id: batchId,
+            recipient_discord_id: recipient.discord_user_id,
+            status: "in_progress",
+            error_code: null
+          })
+        });
+        if (!claim.ok) {
+          const detail = (await claim.text()).slice(0, 160);
+          throw Object.assign(new Error("delivery_ledger_claim_failed"), { code: "delivery_ledger_claim_failed", ledgerFailure: true, detail });
+        }
+        const claimRows = await claim.json();
+        deliveryId = claimRows[0]?.id;
+        if (!deliveryId) throw Object.assign(new Error("delivery_ledger_claim_missing"), { code: "delivery_ledger_claim_missing", ledgerFailure: true });
+      } catch (error) {
+        failed++;
+        errorCode = String(error?.code || "delivery_ledger_claim_failed").slice(0, 80);
+        failureReasons[errorCode] = (failureReasons[errorCode] || 0) + 1;
+        console.error("Notification delivery claim failed; recipient was not contacted:", errorCode, error?.detail || "");
+        return;
+      }
+
       try {
         const dm = await discordRequest(config, "/users/@me/channels", {
           method: "POST",
@@ -1697,33 +1795,31 @@ export default async function handler(req, res) {
               allowed_mentions: { parse: [] }
             }, part.images)
           });
+          completedParts++;
         }
         status = "sent";
         sent++;
         if (String(recipient.discord_user_id) === ownerDiscordId) ownerDmSent = true;
       } catch (error) {
-        failed++;
         errorCode = String(error?.code || error?.message || "delivery_failed").slice(0, 80);
+        status = isDiscordDeliveryOutcomeAmbiguous(error, completedParts) ? "unknown" : "failed";
+        if (status === "failed") failed++;
+        else unknown++;
         if (String(recipient.discord_user_id) === ownerDiscordId) ownerDmErrorCode = errorCode;
         failureReasons[errorCode] = (failureReasons[errorCode] || 0) + 1;
       }
 
       try {
-        const deliveryWrite = await supabaseRequest(config, "discord_notification_deliveries", {
-          method: "POST",
+        const deliveryWrite = await supabaseRequest(config, "discord_notification_deliveries?id=eq." + encodeURIComponent(deliveryId), {
+          method: "PATCH",
           headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
-          body: JSON.stringify({
-            batch_id: batchId,
-            recipient_discord_id: recipient.discord_user_id,
-            status,
-            error_code: errorCode
-          })
+          body: JSON.stringify({ status, error_code: errorCode })
         });
         if (!deliveryWrite.ok) {
-          console.error("Notification delivery audit insert failed:", deliveryWrite.status, (await deliveryWrite.text()).slice(0, 200));
+          console.error("Notification delivery outcome update failed; claim remains in progress:", deliveryWrite.status, (await deliveryWrite.text()).slice(0, 200));
         }
       } catch (error) {
-        console.error("Notification delivery audit insert failed:", error?.message || "unknown");
+        console.error("Notification delivery outcome update failed; claim remains in progress:", error?.message || "unknown");
       }
     }
 
@@ -1745,9 +1841,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         sent_count: sent,
         failed_count: failed,
-        channel_status: channelStatus,
-        channel_message_id: channelMessageId,
-        channel_error_code: channelErrorCode
+        unknown_count: unknown
       })
     });
     if (!updateBatch.ok) {
@@ -1765,7 +1859,9 @@ export default async function handler(req, res) {
       total: recipients.length,
       sent,
       failed,
+      unknown,
       channel_sent: channelSent,
+      channel_status: channelStatus,
       channel_enabled: channelEnabled,
       channel_disabled: !channelEnabled,
       members_dm_enabled: memberDmEnabled && broadcastEnabled,
@@ -1792,6 +1888,8 @@ export default async function handler(req, res) {
           ? `Channel publishing is disabled by the owner. ${sent} private messages sent.`
           : channelStatus === "failed"
             ? `Channel publishing failed; ${sent} private messages sent and ${failed} failed independently.`
+            : channelStatus === "unknown"
+              ? `Channel result is unknown; ${sent} private messages sent, ${failed} failed, and ${unknown} have an uncertain result.`
             : failed
               ? `Channel post published; ${sent} private messages sent and ${failed} failed.`
               : `Channel post published; ${sent} private messages sent.`

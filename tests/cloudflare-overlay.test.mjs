@@ -3,13 +3,20 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 
-const read = path => readFile(new URL(path, import.meta.url), "utf8");
+const read = async path => (await readFile(new URL(path, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 
-test("Cloudflare overlay replaces only the assignments API and root assignment interface", async () => {
+test("Cloudflare overlay routes tracked admin and notification APIs while preserving portal routes", async () => {
   const overlay = await read("../cloudflare/worker-overlay.js");
   assert.match(overlay, /import legacy from "\.\/legacy\.js"/);
   assert.match(overlay, /import adminMembers from "\.\.\/api\/admin\/members\.js"/);
+  assert.match(overlay, /import auditLog from "\.\.\/api\/audit\/log\.js"/);
+  assert.match(overlay, /import notificationsSend from "\.\.\/api\/notifications\/send\.js"/);
   assert.match(overlay, /url\.pathname==="\/api\/admin\/members"/);
+  assert.match(overlay, /url\.pathname==="\/api\/audit\/log"/);
+  assert.match(overlay, /url\.pathname==="\/api\/notifications\/send"/);
+  assert.match(overlay, /await auditLog\(req,nodeResponse\.response\)/);
+  assert.match(overlay, /await notificationsSend\(req,nodeResponse\.response\)/);
+  assert.match(overlay, /body:\["GET","HEAD"\]\.includes\(request\.method\.toUpperCase\(\)\)\?undefined:await request\.text\(\)/);
   assert.match(overlay, /legacy\.fetch\(request,env,ctx\)/);
   assert.match(overlay, /ASSIGNMENT_PAGE/);
   assert.match(overlay, /Keep the original portal assignment controller from the ASSETS page/);
@@ -17,6 +24,121 @@ test("Cloudflare overlay replaces only the assignments API and root assignment i
   assert.match(overlay, /page-assignments/);
   assert.match(overlay, /page-warnings/);
   assert.doesNotMatch(overlay, /vercel\.app|VERCEL_PROJECT_PRODUCTION_URL/i);
+});
+
+test("saved-message picker overlay defers hidden channel and mention options", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const start = overlay.indexOf("function patchSavedMessagePickerHtml(html) {");
+  const end = overlay.indexOf("\nfunction patchPortalRuntimePerformanceHtml", start);
+  assert.ok(start >= 0 && end > start, "missing saved-message picker source transform");
+  const patchHtml = vm.runInNewContext("(" + overlay.slice(start, end) + ")", { console: { warn() {} } });
+  const source = [
+    "function renderDiscordMentionPicker(messageId,restoreFocus=false){",
+    " if(toggle)toggle.textContent=selected.length?'المنشنات المختارة ('+selected.length+')':'اختيار المنشنات';",
+    " const query=String(discordMentionSearchQuery[messageId]||'').trim().toLowerCase();",
+    "for(const item of discordSavedMessages)renderDiscordMentionPicker(item.id);",
+    "renderDiscordMentionPicker(item.id);",
+    "function renderDiscordChannelPicker(messageId,restoreFocus=false){",
+    " if(toggle)toggle.textContent=selected.length?'القنوات المحددة ('+selected.length+')':'اختيار قنوات الإرسال';",
+    " const query=String(discordChannelSearchQuery[messageId]||'').trim().toLowerCase();",
+    "renderDiscordChannelPicker(item.id);"
+  ].join("\n");
+
+  const patched = patchHtml(source);
+  assert.ok(patched.includes("function renderDiscordMentionPicker(messageId,restoreFocus=false,renderOptions=true){"));
+  assert.ok(patched.includes("function renderDiscordChannelPicker(messageId,restoreFocus=false,renderOptions=true){"));
+  assert.ok(patched.includes("if(!renderOptions){dropdown.innerHTML='';dropdown.hidden=true;return;}"));
+  assert.equal(patched.split("renderDiscordMentionPicker(item.id,false,false);").length - 1, 2);
+  assert.equal(patched.split("renderDiscordChannelPicker(item.id,false,false);").length - 1, 1);
+  assert.equal(patchHtml(patched), patched, "transform must be idempotent");
+});
+
+test("live portal overlay syncs bindings and avoids hidden audit and message-list work", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const start = overlay.indexOf("function patchPortalRuntimePerformanceHtml(html) {");
+  const end = overlay.indexOf("\nfunction patchAuditRefreshHtml", start);
+  assert.ok(start >= 0 && end > start, "missing live portal refresh transform");
+  assert.match(overlay, /function syncProcessEnvironment\(bindings\)/);
+  assert.match(overlay, /syncProcessEnvironment\(env\);/);
+
+  const patchHtml = vm.runInNewContext("(" + overlay.slice(start, end) + ")", { console: { warn() {} } });
+  const source = [
+    "function jsArg(value){return esc(JSON.stringify(String(value??'')))}",
+    "function log(type,detail,ref='—'){",
+    "  renderAudit();renderActivity();",
+    "async function loadAuditLog(){",
+    "  renderAudit();renderActivity();",
+    "if(page==='audit'&&currentCanAdmin)renderAudit();",
+    "setInterval(()=>{pullSharedState(false);if(currentCanAdmin)loadAuditLog();},15000);",
+    "async function loadDiscordSavedMessages(){",
+    " if(!currentCanManageWarnings||discordSavedMessagesBusy)return;",
+    " discordSavedMessagesBusy=true;",
+    " setDiscordMessagesStatus('جارٍ تحميل الرسائل المحفوظة...');",
+    " try{",
+    "  const response=await fetch(discordMessagesApiUrl('list'),{credentials:'same-origin',cache:'no-store'});",
+    "  const data=await response.json().catch(()=>({}));",
+    "  if(!response.ok)throw new Error(data.error||'تعذّر تحميل الرسائل.');",
+    "  discordSavedMessages=Array.isArray(data.messages)?data.messages:[];",
+    "  renderDiscordSavedMessages();",
+    "  if(!discordDmRecipientsState.loaded)await loadDiscordDmRecipients();",
+    "  setDiscordMessagesStatus('');",
+    " }catch(error){",
+    "  setDiscordMessagesStatus(error.message||'تعذّر تحميل الرسائل.',true);",
+    "  const list=document.getElementById('discordSavedMessageList');",
+    "  if(list)list.innerHTML='<div class=\"empty\">تعذّر تحميل الرسائل المحفوظة.</div>';",
+    " }finally{discordSavedMessagesBusy=false;}",
+    "}"
+  ].join("\n");
+
+  const patched = patchHtml(source);
+  assert.match(patched, /if\(isPortalPageActive\('audit'\)\)renderAudit\(\);/);
+  assert.match(patched, /if\(isPortalPageActive\('dashboard'\)\)renderActivity\(\);/);
+  assert.match(patched, /discordSavedMessagesReloadQueued=true/);
+  assert.match(patched, /\}while\(discordSavedMessagesReloadQueued\)/);
+  assert.equal(patchHtml(patched), patched, "the live portal patch must be idempotent");
+});
+
+test("live portal overlay serializes audit refreshes and retries one queued refresh", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const start = overlay.indexOf("function patchAuditRefreshHtml(html) {");
+  const end = overlay.indexOf("\nfunction patchPortalStartupHtml", start);
+  assert.ok(start >= 0 && end > start, "missing audit refresh transform");
+  const patchHtml = vm.runInNewContext("(" + overlay.slice(start, end) + ")", { console: { warn() {} } });
+  const source = [
+    "let discordSavedMessagesLoadPromise=null;",
+    "let discordSavedMessagesReloadQueued=false;",
+    "async function loadAuditLog(){",
+    "  try{await fetch('/api/audit/log');}catch(error){console.warn(error)}",
+    "}function fmtTime(t){return t;}"
+  ].join("\n");
+
+  const patched = patchHtml(source);
+  assert.match(patched, /let auditLoadPromise=null;/);
+  assert.match(patched, /if\(auditLoadPromise\)\{auditReloadQueued=true;return auditLoadPromise;\}/);
+  assert.match(patched, /auditLoadPromise=\(async\(\)=>\{/);
+  assert.match(patched, /void loadAuditLog\(\);/);
+  assert.equal(patchHtml(patched), patched, "audit refresh transform must be idempotent");
+});
+
+test("live portal renders before settings and defers startup preloads", async () => {
+  const overlay = await read("../cloudflare/worker-overlay.js");
+  const start = overlay.indexOf("function patchPortalStartupHtml(html) {");
+  const end = overlay.indexOf("\nasync function fetchUpdatedIndex", start);
+  assert.ok(start >= 0 && end > start, "missing startup HTML transform");
+  const patchHtml = vm.runInNewContext("(" + overlay.slice(start, end) + ")", { console: { warn() {} } });
+  const source = [
+    "    if(currentCanAdmin)await loadAuditLog();",
+    "    loadSiteSettings();",
+    "    renderAll();"
+  ].join("\n");
+
+  const patched = patchHtml(source);
+  assert.match(patched, /if\(currentCanAdmin\)void loadAuditLog\(\);/);
+  assert.match(patched, /void loadSiteSettings\(\);[\s\S]*?try\{renderAll\(\);/);
+  assert.match(patched, /requestIdleCallback\(run,\{timeout:2000\}\)/);
+  assert.match(patched, /redline-startup-runtime-ready/);
+  assert.doesNotMatch(patched, /await (?:loadAuditLog|loadSiteSettings|window\.preloadPortalStartupData)/);
+  assert.equal(patchHtml(patched), patched, "startup transform must be idempotent");
 });
 
 test("appointment notification button opens the Cloudflare production portal", async () => {

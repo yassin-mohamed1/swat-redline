@@ -387,7 +387,9 @@ export class AttentionAlertManager {
   }
 
   async pollStopRequests() {
-    if (this.pollingStops) return;
+    // A manual stop request can only exist for an alert this worker is
+    // currently managing. Avoid polling Supabase once per second while idle.
+    if (this.pollingStops || this.activeById.size === 0) return;
     this.pollingStops = true;
     try {
       const requests = await this.repository.listStopRequests(this.config.guildId);

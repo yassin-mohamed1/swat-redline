@@ -2862,36 +2862,53 @@ async function pullSharedState(initial=false){
 }
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function jsArg(value){return esc(JSON.stringify(String(value??'')))}
+function isPortalPageActive(page){return document.getElementById('page-'+page)?.classList.contains('active')===true}
+let discordSavedMessagesLoadPromise=null;
+let discordSavedMessagesReloadQueued=false;
+let auditLoadPromise=null;
+let auditReloadQueued=false;
 function log(type,detail,ref='—'){
   const event={time:new Date().toISOString(),user:currentUser,type,detail,ref};
   audit.unshift(event);audit=audit.slice(0,500);
   localStorage.setItem('redline_audit',JSON.stringify(audit));
-  renderAudit();renderActivity();
+  if(isPortalPageActive('audit'))renderAudit();
+  if(isPortalPageActive('dashboard'))renderActivity();
   const action=type==='عرض'?'view':type==='إضافة'?'create':type==='حذف'?'delete':type==='تصدير'?'download':type==='رفع'?'upload':type==='دخول'?'login':type==='خروج'?'logout':type==='صلاحية'?'permission_change':'update';
   fetch('/api/audit/log',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,entity_type:'portal_action',entity_id:ref&&ref!=='—'?String(ref):null,details:{type,detail:String(detail||'').slice(0,3000),ref:String(ref||'—')}})})
     .then(async response=>{if(!response.ok)console.warn('Persistent audit event was not saved:',response.status);})
     .catch(error=>console.warn('Persistent audit service unavailable:',error?.message||'unknown'));
 }
-async function loadAuditLog(){
-  try{
-    const response=await fetch('/api/audit/log',{credentials:'same-origin',cache:'no-store'});
-    if(!response.ok)return;
-    const result=await response.json();
-    if(!Array.isArray(result.events))return;
-    const labels={create:'إضافة',update:'تعديل',delete:'حذف',download:'تصدير',upload:'رفع',permission_change:'تعديل',login:'دخول',logout:'خروج',view:'عرض'};
-    audit=result.events.map(item=>({
-      time:item.created_at,
-      user:item.actor_name||'Discord user',
-      type:item.details?.type||labels[item.action]||item.action||'حدث',
-      detail:typeof item.details?.detail==='string'?item.details.detail:(item.entity_type||'نشاط إداري'),
-      ref:item.entity_id||item.details?.ref||'—'
-    }));
-    audit=audit.slice(0,500);
-    localStorage.setItem('redline_audit',JSON.stringify(audit));
-    const repaired=repairLegacyReportAuthors();
-    if(repaired)save();
-    renderAudit();renderActivity();
-  }catch(error){console.warn('Could not load persistent audit history:',error?.message||'unknown');}
+function loadAuditLog(){
+  if(auditLoadPromise){auditReloadQueued=true;return auditLoadPromise;}
+  auditLoadPromise=(async()=>{
+    try{
+      const response=await fetch('/api/audit/log',{credentials:'same-origin',cache:'no-store'});
+      if(!response.ok)return;
+      const result=await response.json();
+      if(!Array.isArray(result.events))return;
+      const labels={create:'إضافة',update:'تعديل',delete:'حذف',download:'تصدير',upload:'رفع',permission_change:'تعديل',login:'دخول',logout:'خروج',view:'عرض'};
+      audit=result.events.map(item=>({
+        time:item.created_at,
+        user:item.actor_name||'Discord user',
+        type:item.details?.type||labels[item.action]||item.action||'حدث',
+        detail:typeof item.details?.detail==='string'?item.details.detail:(item.entity_type||'نشاط إداري'),
+        ref:item.entity_id||item.details?.ref||'—'
+      }));
+      audit=audit.slice(0,500);
+      localStorage.setItem('redline_audit',JSON.stringify(audit));
+      const repaired=repairLegacyReportAuthors();
+      if(repaired)save();
+      if(isPortalPageActive('audit'))renderAudit();
+      if(isPortalPageActive('dashboard'))renderActivity();
+    }catch(error){console.warn('Could not load persistent audit history:',error?.message||'unknown');}
+  })().finally(()=>{
+    auditLoadPromise=null;
+    if(auditReloadQueued){
+      auditReloadQueued=false;
+      if((isPortalPageActive('audit')||isPortalPageActive('dashboard'))&&document.visibilityState!=='hidden')void loadAuditLog();
+    }
+  });
+  return auditLoadPromise;
 }function fmtTime(t){const locale=typeof currentPortalLanguage==='function'&&currentPortalLanguage()==='en'?'en-US':'ar-SA';return new Date(t).toLocaleString(locale,{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'})}function statusTag(p){return p.status==='arrested'?'<span class="tag green">✓ تم القبض عليه</span>':p.status==='archived'?'<span class="tag gray">مؤرشف</span>':'<span class="tag red">مطلوب</span>'}function priorityTag(p){return p.priority==='عالي'?'red':p.priority==='متوسط'?'orange':'gray'}function personCard(p){
   const src=esc(p.images&&p.images[0]||''),idArg=jsArg(p.id);
   const arrestButton=p.status==='wanted'
@@ -3009,15 +3026,18 @@ function renderSiteNotices(skipStatusRefresh=false){
   const sent=status==='sent';
   const pending=status==='pending';
   const failed=status==='failed';
+  const unknown=status==='unknown';
   const deleted=status==='deleted';
-  const badge=sent?'<span class="tag green">تم النشر في 🔴 SWAT • WARNING</span>':pending?'<span class="tag orange">جارٍ تأكيد النشر</span>':failed?'<span class="tag red">تعذّر النشر</span>':deleted?'<span class="tag gray">حُذفت رسالة Discord</span>':'<span class="tag gray">محفوظ على الموقع</span>';
+  const needsReview=pending||unknown;
+  const badge=sent?'<span class="tag green">تم النشر في 🔴 SWAT • WARNING</span>':unknown?'<span class="tag orange">نتيجة غير مؤكدة؛ راجع Discord قبل الإعادة</span>':pending?'<span class="tag orange">جارٍ تأكيد النشر</span>':failed?'<span class="tag red">تعذّر النشر</span>':deleted?'<span class="tag gray">حُذفت رسالة Discord</span>':'<span class="tag gray">محفوظ على الموقع</span>';
   const publishButton=sent
     ?'<button class="btn primary" type="button" onclick="publishSiteNotice('+jsArg(item.id)+',this,true)">إعادة إرسال</button>'
+    :unknown?'<button class="btn primary" type="button" onclick="publishSiteNotice('+jsArg(item.id)+',this,true)">إعادة الإرسال بعد المراجعة</button>'
     :pending?'<button class="btn" type="button" disabled>جارٍ النشر...</button>'
     :currentCanManageWarnings?'<button class="btn primary" type="button" onclick="publishSiteNotice('+jsArg(item.id)+',this,false)">'+(failed?'إعادة المحاولة':'نشر على Discord')+'</button>':'<span class="muted">—</span>';
-  const openButton=sent&&item.discordMessageUrl?'<a class="btn" href="'+esc(item.discordMessageUrl)+'" target="_blank" rel="noopener">فتح رسالة Discord ↗</a>':'';
-  const editButton=currentCanManageWarnings?'<button class="btn" type="button" onclick="openSiteNoticeModal('+jsArg(item.id)+')"'+(pending?' disabled':'')+'>تعديل</button>':'';
-  const removeButton=currentCanManageWarnings?'<button class="btn danger" type="button" onclick="deleteSiteNotice('+jsArg(item.id)+')"'+(pending?' disabled':'')+'>حذف</button>':'';
+  const openButton=(sent||unknown)&&item.discordMessageUrl?'<a class="btn" href="'+esc(item.discordMessageUrl)+'" target="_blank" rel="noopener">فتح رسالة Discord ↗</a>':'';
+  const editButton=currentCanManageWarnings?'<button class="btn" type="button" onclick="openSiteNoticeModal('+jsArg(item.id)+')"'+(needsReview?' disabled':'')+'>تعديل</button>':'';
+  const removeButton=currentCanManageWarnings?'<button class="btn danger" type="button" onclick="deleteSiteNotice('+jsArg(item.id)+')"'+(needsReview?' disabled':'')+'>حذف</button>':'';
   const description=String(item.description||'');
   const shortDescription=description.length>190?description.slice(0,187)+'…':description;
   return '<tr><td><b>'+esc(item.title||'بدون عنوان')+'</b></td><td style="max-width:380px;white-space:normal">'+esc(shortDescription)+'</td><td>'+esc(item.owner||'غير محدد')+'</td><td>'+esc(formatAnnouncementDate(item.createdAt))+'</td><td>'+badge+(item.discordErrorCode?'<div class="muted" style="font-size:10px;color:var(--amber)">مزامنة Discord: '+esc(item.discordErrorCode)+'</div>':'')+'</td><td><div class="actions" style="flex-wrap:wrap;gap:6px">'+editButton+removeButton+publishButton+openButton+'</div></td></tr>';
@@ -3177,7 +3197,9 @@ async function publishSiteNotice(id,button,resend=false){
  if(item.discordStatus==='pending'){toast('طلب نشر هذا التعميم قيد التنفيذ. حدّث القائمة بعد لحظة.');return;}
  if(button?.disabled)return;
  const confirmText=resend
-  ?'سيتم إرسال نسخة جديدة من التعميم إلى روم 🔴 SWAT • WARNING. الرسالة المنشورة السابقة ستظل موجودة. هل تريد إعادة الإرسال؟'
+  ?item.discordStatus==='unknown'
+   ?'نتيجة النشر السابق غير مؤكدة. راجع روم Discord يدويًا أولًا؛ إعادة الإرسال قد تنشئ نسخة مكررة. هل تريد المتابعة؟'
+   :'سيتم إرسال نسخة جديدة من التعميم إلى روم 🔴 SWAT • WARNING. الرسالة المنشورة السابقة ستظل موجودة. هل تريد إعادة الإرسال؟'
   :'سيتم نشر اسم التعميم ووصفه فقط في روم 🔴 SWAT • WARNING. لن تُرسل رسائل خاصة للأعضاء. هل تريد النشر الآن؟';
  if(!confirm(confirmText))return;
  const oldText=button?.textContent||'نشر على Discord';
@@ -5235,7 +5257,18 @@ async function removeSiteGalleryImage(index){
  try{await persistSiteImages('تم حذف الصورة من المعرض.');log('حذف','حذف صورة من معرض الموقع: '+(removed.title||'بدون اسم'),'SITE-GALLERY-DELETE');toast('تم حذف الصورة من المعرض')}catch(e){toast(e.message||'تعذر حذف الصورة')}
 }
 
-async function loadPublicSiteImages(){try{const r=await fetch('/api/site-images',{cache:'no-store'});if(!r.ok)return;const d=await r.json();siteSettings.siteImages={...(siteSettings.siteImages||{}),...(d.siteImages||{})};const imgs=currentSiteImages(),fallback='/swat-redline-logo.svg';const s=document.querySelector('.brand img'),l=document.querySelector('.splash-emblem img'),a=document.querySelector('.auth-mark img');if(s)s.src=imgs.logoSidebar||fallback;if(l)l.src=imgs.logoLoading||fallback;if(a)a.src=imgs.logoLogin||fallback}catch(e){console.warn('Could not load public site logos')}}
+let portalAuthState='pending';
+function setSiteImageSrc(selector,url){
+ const image=document.querySelector(selector),source=typeof url==='string'&&url.trim()?url:'/swat-redline-logo.svg';
+ if(image&&image.getAttribute('src')!==source)image.src=source;
+}
+function applyVisibleSiteLogos(){
+ const imgs=currentSiteImages(),splash=document.getElementById('portalSplash');
+ if(splash&&!splash.classList.contains('is-leaving'))setSiteImageSrc('.splash-emblem img',imgs.logoLoading);
+ if(portalAuthState==='authenticated')setSiteImageSrc('.brand img',imgs.logoSidebar);
+ else if(portalAuthState==='unauthenticated')setSiteImageSrc('.auth-mark img',imgs.logoLogin);
+}
+async function loadPublicSiteImages(){try{const r=await fetch('/api/site-images',{cache:'no-store'});if(!r.ok)return;const d=await r.json();siteSettings.siteImages={...(siteSettings.siteImages||{}),...(d.siteImages||{})};applyVisibleSiteLogos()}catch(e){console.warn('Could not load public site logos')}}
 function safeSiteImageUrl(value){
  if(typeof value!=='string'||!value.trim())return '';
  try{const url=new URL(value,location.origin);return ['http:','https:'].includes(url.protocol)?url.href:''}catch{return ''}
@@ -5245,11 +5278,7 @@ function applySiteSettings(){
  document.documentElement.style.setProperty('--green',siteSettings.accentColor||'#39d69b');
  document.documentElement.style.setProperty('--bg',backgroundColor);
  const imgs=currentSiteImages(),hero=document.querySelector('.hero'),app=document.querySelector('.app');
- const defaultLogo='/swat-redline-logo.svg';
- const sidebarLogo=document.querySelector('.brand img'),loadingLogo=document.querySelector('.splash-emblem img'),loginLogo=document.querySelector('.auth-mark img');
- if(sidebarLogo)sidebarLogo.src=imgs.logoSidebar||defaultLogo;
- if(loadingLogo)loadingLogo.src=imgs.logoLoading||defaultLogo;
- if(loginLogo)loginLogo.src=imgs.logoLogin||defaultLogo;
+ applyVisibleSiteLogos();
  const bannerUrl=safeSiteImageUrl(imgs.banner),backgroundUrl=safeSiteImageUrl(imgs.background);
  if(hero){
   hero.style.backgroundImage=bannerUrl
@@ -5684,22 +5713,33 @@ function savedMessageDeliveryReady(messageId){
  return usesChannels||usesDm;
 }
 async function loadDiscordSavedMessages(){
- if(!currentCanManageWarnings||discordSavedMessagesBusy)return;
+ if(!currentCanManageWarnings)return;
+ if(discordSavedMessagesLoadPromise){
+  discordSavedMessagesReloadQueued=true;
+  return discordSavedMessagesLoadPromise;
+ }
  discordSavedMessagesBusy=true;
- setDiscordMessagesStatus('جارٍ تحميل الرسائل المحفوظة...');
- try{
-  const response=await fetch(discordMessagesApiUrl('list'),{credentials:'same-origin',cache:'no-store'});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(data.error||'تعذّر تحميل الرسائل.');
-  discordSavedMessages=Array.isArray(data.messages)?data.messages:[];
-  renderDiscordSavedMessages();
-  if(!discordDmRecipientsState.loaded)await loadDiscordDmRecipients();
-  setDiscordMessagesStatus('');
- }catch(error){
-  setDiscordMessagesStatus(error.message||'تعذّر تحميل الرسائل.',true);
-  const list=document.getElementById('discordSavedMessageList');
-  if(list)list.innerHTML='<div class="empty">تعذّر تحميل الرسائل المحفوظة.</div>';
- }finally{discordSavedMessagesBusy=false;}
+ discordSavedMessagesLoadPromise=(async function(){
+  do{
+   discordSavedMessagesReloadQueued=false;
+   setDiscordMessagesStatus('جارٍ تحميل الرسائل المحفوظة...');
+   try{
+    const response=await fetch(discordMessagesApiUrl('list'),{credentials:'same-origin',cache:'no-store'});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||'تعذّر تحميل الرسائل.');
+    discordSavedMessages=Array.isArray(data.messages)?data.messages:[];
+    renderDiscordSavedMessages();
+    if(!discordDmRecipientsState.loaded)await loadDiscordDmRecipients();
+    setDiscordMessagesStatus('');
+   }catch(error){
+    setDiscordMessagesStatus(error.message||'تعذّر تحميل الرسائل.',true);
+    const list=document.getElementById('discordSavedMessageList');
+    if(list)list.innerHTML='<div class="empty">تعذّر تحميل الرسائل المحفوظة.</div>';
+   }
+  }while(discordSavedMessagesReloadQueued);
+ })();
+ try{await discordSavedMessagesLoadPromise;}
+ finally{discordSavedMessagesBusy=false;discordSavedMessagesLoadPromise=null;}
 }
 async function loadDiscordMessageChannels(force=false){
  if(!currentCanManageWarnings||discordSavedChannelsBusy||(!force&&discordSavedChannels))return;
@@ -5742,7 +5782,7 @@ async function loadDiscordMentionOptions(force=false){
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||'تعذّر تحميل رتب السيرفر.');
   discordSavedMentionData=data;
-  for(const item of discordSavedMessages)renderDiscordMentionPicker(item.id);
+  for(const item of discordSavedMessages)renderDiscordMentionPicker(item.id,false,false);
  }catch(error){
   discordSavedMentionData={roles:[],members_search_available:false,members_search_error:error.message||'تعذّر تحميل الرتب.'};
   setDiscordMessagesStatus(error.message||'تعذّر تحميل خيارات المنشن.',true);
@@ -5864,7 +5904,7 @@ function mentionOptionCheckbox(messageId,kind,value,label,detail='',special=fals
  const selected=mentionSelectedFor(messageId).some(item=>item.kind===kind&&item.id===String(value));
  return '<label class="mention-check-option'+(special?' special':'')+'"><span class="mention-check-main"><input type="checkbox" '+(selected?'checked':'')+' onchange="toggleDiscordMessageMention('+jsArg(messageId)+','+jsArg(kind)+','+jsArg(value)+','+jsArg(label)+')"><span>'+esc(label)+'</span></span><small>'+esc(detail)+'</small></label>';
 }
-function renderDiscordMentionPicker(messageId,restoreFocus=false){
+function renderDiscordMentionPicker(messageId,restoreFocus=false,renderOptions=true){
  const selectedNode=document.getElementById('discordMentionSelected_'+messageId);
  const dropdown=document.getElementById('discordMentionDropdown_'+messageId);
  const toggle=document.getElementById('discordMentionToggle_'+messageId);
@@ -5872,6 +5912,7 @@ function renderDiscordMentionPicker(messageId,restoreFocus=false){
  const selected=mentionSelectedFor(messageId);
  selectedNode.innerHTML=selected.map(item=>'<span class="mention-chip"><span>'+esc(item.label)+'</span><button type="button" aria-label="إزالة '+esc(item.label)+'" onclick="toggleDiscordMessageMention('+jsArg(messageId)+','+jsArg(item.kind)+','+jsArg(item.id)+','+jsArg(item.label)+')">×</button></span>').join('');
  if(toggle)toggle.textContent=selected.length?'المنشنات المختارة ('+selected.length+')':'اختيار المنشنات';
+ if(!renderOptions){dropdown.innerHTML='';dropdown.hidden=true;return;}
  const query=String(discordMentionSearchQuery[messageId]||'').trim().toLowerCase();
  const active=document.activeElement?.id==='discordMentionSearch_'+messageId;
  const cursor=active?document.getElementById('discordMentionSearch_'+messageId)?.selectionStart:null;
@@ -5968,7 +6009,7 @@ function discordChannelCheck(messageId,channel){
  const selected=selectedDiscordChannelsFor(messageId).includes(String(channel.id));
  return '<label class="mention-check-option"><span class="mention-check-main"><input type="checkbox" '+(selected?'checked':'')+' onchange="toggleDiscordMessageChannel('+jsArg(messageId)+','+jsArg(channel.id)+')"><span>#'+esc(channel.name)+'</span></span><small>'+esc(channel.type_label||'قناة')+'</small></label>';
 }
-function renderDiscordChannelPicker(messageId,restoreFocus=false){
+function renderDiscordChannelPicker(messageId,restoreFocus=false,renderOptions=true){
  const selectedNode=document.getElementById('discordChannelSelected_'+messageId);
  const dropdown=document.getElementById('discordChannelDropdown_'+messageId);
  const toggle=document.getElementById('discordChannelToggle_'+messageId);
@@ -5981,6 +6022,7 @@ function renderDiscordChannelPicker(messageId,restoreFocus=false){
   return '<span class="mention-chip"><span>#'+esc(name)+'</span><button type="button" aria-label="إزالة '+esc(name)+'" onclick="toggleDiscordMessageChannel('+jsArg(messageId)+','+jsArg(id)+')">×</button></span>';
  }).join('');
  if(toggle)toggle.textContent=selected.length?'القنوات المحددة ('+selected.length+')':'اختيار قنوات الإرسال';
+ if(!renderOptions){dropdown.innerHTML='';dropdown.hidden=true;return;}
  const query=String(discordChannelSearchQuery[messageId]||'').trim().toLowerCase();
  const active=document.activeElement?.id==='discordChannelSearch_'+messageId;
  const cursor=active?document.getElementById('discordChannelSearch_'+messageId)?.selectionStart:null;
@@ -6103,8 +6145,8 @@ function renderDiscordSavedMessages(){
  discordSavedMessages.forEach(item=>{
   const delivery=savedMessageDeliveryFor(item.id);
   if(discordDeliveryModeUsesChannels(delivery.mode)){
-   renderDiscordChannelPicker(item.id);
-   renderDiscordMentionPicker(item.id);
+   renderDiscordChannelPicker(item.id,false,false);
+   renderDiscordMentionPicker(item.id,false,false);
   }
   const button=document.getElementById('discordSend_'+item.id);
   if(button)button.hidden=!savedMessageDeliveryReady(item.id);
@@ -6456,6 +6498,12 @@ async function sendSavedDiscordMessage(id,button){
  if(hasBroadPing)confirmation+='\n\n⚠️ تنبيه: اخترت منشنًا عامًا قد ينبه عددًا كبيرًا من أعضاء السيرفر في القنوات المحددة.';
  if(wantsDm&&isBulk)confirmation+='\n\nسيتم إرسال الخاص فقط للأعضاء الذين فعّلوا استقبال الرسائل الخاصة، وبحد أقصى '+Number(discordDmRecipientsState.max_recipients||200)+' عضوًا في الدفعة.';
  if(!confirm(confirmation))return;
+ const dmAttemptKey=wantsDm?'swat_redline_dm_attempt:'+String(id)+':'+(isSingle?delivery.recipientId:'all'):'';
+ let previousDmAttemptId='';
+ if(dmAttemptKey){try{previousDmAttemptId=sessionStorage.getItem(dmAttemptKey)||'';}catch{}}
+ if(previousDmAttemptId&&!confirm('هناك محاولة خاصة سابقة لم تُحفظ نتيجتها النهائية. راجع Discord أولًا؛ إنشاء محاولة جديدة قد يكرر الرسائل التي وصلت. هل تريد المتابعة بمحاولة جديدة؟'))return;
+ const dmAttemptId=wantsDm?crypto.randomUUID():'';
+ if(dmAttemptKey){try{sessionStorage.setItem(dmAttemptKey,dmAttemptId);}catch{}}
  const old=button?.textContent||'إرسال ↗';
  const succeededChannels=[],failedChannels=[];
  let dmResult=null,dmError=null;
@@ -6483,6 +6531,7 @@ async function sendSavedDiscordMessage(id,button){
      method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
      body:JSON.stringify({
       action:'saved_message_send_dm',id,
+      attempt_id:dmAttemptId,
       recipient_mode:isBulk?'all':'single',
       recipient_id:isSingle?delivery.recipientId:undefined
      })
@@ -6490,6 +6539,7 @@ async function sendSavedDiscordMessage(id,button){
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(data.error||'تعذّر إرسال الرسائل الخاصة.');
     dmResult=data;
+    if(!Number(data.partial||0)&&!Number(data.unknown||0)&&data.batch_status==='completed'&&dmAttemptKey){try{sessionStorage.removeItem(dmAttemptKey);}catch{}}
    }catch(error){dmError=error.message||'تعذّر إرسال الرسائل الخاصة.';}
   }
   await loadDiscordSavedMessages();
@@ -6502,7 +6552,7 @@ async function sendSavedDiscordMessage(id,button){
   if(wantsDm){
    summaries.push(dmError
     ?'الرسائل الخاصة: فشل الإرسال ('+dmError+')'
-    :'الرسائل الخاصة: نجح '+Number(dmResult?.sent||0)+' وفشل '+Number(dmResult?.failed||0)+' من '+Number(dmResult?.total||0));
+    :'الرسائل الخاصة: وصل مؤكدًا '+Number(dmResult?.sent||0)+'، فشل مؤكدًا '+Math.max(0,Number(dmResult?.failed||0)-Number(dmResult?.partial||0)-Number(dmResult?.unknown||0))+'، جزئي '+Number(dmResult?.partial||0)+'، غير مؤكد '+Number(dmResult?.unknown||0)+' من '+Number(dmResult?.total||0));
   }
   const detail=failedChannels.length? '\n'+failedChannels.map(item=>item.name+': '+item.error).join('؛ '):'';
   toast(summaries.join(' • ')+detail+(linkButtons.length?' • أزرار الروابط: '+linkButtons.length:''));
@@ -6517,7 +6567,7 @@ async function sendSavedDiscordMessage(id,button){
      '10013':'معرّف حساب Discord غير صالح.',
      '429':'Discord فرض حدًا مؤقتًا على الإرسال.'
     };
-    const failures=(Array.isArray(dmResult.recipients)?dmResult.recipients:[]).filter(item=>item.status==='failed'||item.status==='partial');
+    const failures=(Array.isArray(dmResult.recipients)?dmResult.recipients:[]).filter(item=>item.status==='failed'||item.status==='partial'||item.status==='unknown');
     const groups=new Map();
     for(const item of failures){
      const code=String(item.error_code||'unknown');
@@ -6525,9 +6575,11 @@ async function sendSavedDiscordMessage(id,button){
      groups.get(code).push(String(item.display_name||'عضو').slice(0,60));
     }
     const partialCount=failures.filter(item=>item.status==='partial').length;
-    const lines=['نتيجة الرسائل الخاصة: اكتمل الإرسال إلى '+Number(dmResult.sent||0)+' من '+Number(dmResult.total||0)+' عضوًا.'];
+    const unknownCount=Number(dmResult.unknown||0);
+    const definiteFailureCount=Math.max(0,Number(dmResult.failed||0)-partialCount-unknownCount);
+    const lines=['نتيجة الرسائل الخاصة: وصل مؤكدًا '+Number(dmResult.sent||0)+'؛ فشل مؤكدًا '+definiteFailureCount+'؛ وصل جزئيًا '+partialCount+'؛ والنتيجة غير مؤكدة '+unknownCount+' من '+Number(dmResult.total||0)+' عضوًا.'];
     if(failures.length){
-     lines.push('تعذّر الإرسال بالكامل أو جزئيًا إلى '+failures.length+' عضوًا، منهم '+partialCount+' وصلتهم أجزاء من الرسالة فقط. التفاصيل:');
+     lines.push('تفاصيل الأعضاء الذين يحتاجون مراجعة:');
      for(const [code,names] of groups){
       const shown=names.slice(0,8).join('، ');
       const extra=names.length>8?'، و'+(names.length-8)+' أعضاء آخرين':'';
@@ -6536,6 +6588,7 @@ async function sendSavedDiscordMessage(id,button){
     }else{
      lines.push('لم يسجل Discord أي رفض لإرسال الرسائل الخاصة.');
     }
+    if(unknownCount>0)lines.push('النتيجة غير مؤكدة لعدد '+unknownCount+'؛ راجع سجل المحاولة ورسائل Discord قبل إعادة الإرسال لتجنب التكرار.');
     if(Number(dmResult.excluded_without_swat_role||0)>0){
      lines.push('تم استبعاد '+Number(dmResult.excluded_without_swat_role)+' عضوًا لعدم امتلاك رتبة S.W.A.T المطلوبة.');
     }
@@ -6605,7 +6658,7 @@ function go(page){
  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.getElementById('page-'+page)?.classList.add('active');
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
  if(page==='records')showRecordTab(tab||activeRecordTab||'people');if(page==='leaves'){const adminButton=document.getElementById('attendanceLeaveAdminButton');if(adminButton)adminButton.style.display=currentCanAdmin&&currentCanManageWarnings?'inline-flex':'none';updateMyAttendanceLeaveDateBounds();loadMyAttendanceLeaveRequests();}
- if(page==='announcements')renderAnnouncements();if(page==='reports')renderReports();if(page==='audit'&&currentCanAdmin)renderAudit();
+ if(page==='announcements')renderAnnouncements();if(page==='reports')renderReports();if(page==='audit'&&currentCanAdmin){renderAudit();loadAuditLog();}
  if(page==='personnel'&&currentCanAdmin)renderPersonnel();if(page==='assignments'&&currentCanAdmin)renderAssignments();if(page==='warnings'&&currentCanManageWarnings){renderWarnings();renderSiteNotices();}if(page==='messages'&&currentCanManageWarnings){loadDiscordSavedMessages();loadDiscordMessageChannels();loadDiscordMentionOptions();}if(page==='attendance'&&currentCanManageWarnings)renderAttendance();if(page==='attention-alerts'&&currentCanManageWarnings)refreshAttentionAlerts();if(page==='settings'){loadDiscordNotificationPreference();if(currentCanAdmin)loadSiteSettings();if(currentIsOwner)loadSiteCodeCenterStatus();}
  if(page==='gallery')renderSiteGallery();applySiteSettings();window.scrollTo({top:0,behavior:'smooth'})
 }document.getElementById('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b)go(b.dataset.page)});
@@ -6883,19 +6936,23 @@ async function initAuth(){
       avatar.textContent=(data.user.displayName||data.user.username||'?').slice(0,1).toUpperCase();
     }
     document.getElementById('profileRole').textContent=currentIsOwner?'المالك ADMIN':currentIsWebsiteAdmin?'ADMIN':'موثّق عبر Discord';
+    portalAuthState='authenticated';
     app.classList.remove('auth-locked');
     gate.style.display='none';
+    applyVisibleSiteLogos();
     await pullSharedState(true);
     sharedSyncReady=true;
-    if(currentCanAdmin)await loadAuditLog();
+    if(currentCanAdmin)void loadAuditLog();
     loadSiteSettings();
     renderAll();
     window.__redlineAuditPage='dashboard';
     log('عرض','فتح صفحة لوحة القيادة','PAGE-dashboard');
-    setInterval(()=>{pullSharedState(false);if(currentCanAdmin)loadAuditLog();},15000);
+    setInterval(()=>{pullSharedState(false);if(currentCanAdmin&&(isPortalPageActive('dashboard')||isPortalPageActive('audit'))&&document.visibilityState!=='hidden')loadAuditLog();},15000);
   }catch(e){
+    portalAuthState='unauthenticated';
     app.classList.add('auth-locked');
     gate.style.display='grid';
+    applyVisibleSiteLogos();
     if(new URLSearchParams(location.search).has('authError')) error.style.display='block';
   }finally{
     portalBootReady=true;
@@ -7422,6 +7479,9 @@ Object.assign(PORTAL_TRANSLATIONS, {
  "الإجراء":"Action",
  "تم النشر في روم الإشعارات":"Published in the notifications channel",
  "جارٍ تأكيد النشر":"Publication is being confirmed",
+ "نتيجة غير مؤكدة؛ راجع Discord قبل الإعادة":"Outcome unknown; check Discord before resending",
+ "إعادة الإرسال بعد المراجعة":"Resend after checking",
+ "نتيجة النشر السابق غير مؤكدة. راجع روم Discord يدويًا أولًا؛ إعادة الإرسال قد تنشئ نسخة مكررة. هل تريد المتابعة؟":"The previous result is unknown. Check the Discord channel first; resending may create a duplicate. Continue?",
  "تعذّر النشر":"Publication failed",
  "محفوظ على الموقع":"Saved on the portal",
  "فتح رسالة Discord ↗":"Open Discord message ↗",

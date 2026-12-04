@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const read = (relativePath, encoding = "utf8") => readFile(new URL(relativePath, import.meta.url), encoding);
+const read = async (relativePath, encoding = "utf8") => {
+  const contents = await readFile(new URL(relativePath, import.meta.url), encoding);
+  return typeof contents === "string" ? contents.replace(/\r\n/g, "\n") : contents;
+};
 
 test("assignment and personnel APIs use the same warning manager role and enforce it server-side", async () => {
   const api = await readFile(new URL("../api/admin/members.js", import.meta.url), "utf8");
