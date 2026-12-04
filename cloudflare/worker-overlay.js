@@ -1,4 +1,3 @@
-import legacy from "./legacy.js";
 import adminMembers from "../api/admin/members.js";
 import auditLog from "../api/audit/log.js";
 import notificationsSend from "../api/notifications/send.js";
@@ -3314,8 +3313,7 @@ function patchPortalStartupHtml(html) {
   return html;
 }
 
-async function fetchUpdatedIndex(request,env,ctx) {
-  const response=await legacy.fetch(request,env,ctx);
+export async function transformUpdatedIndexResponse(response) {
   const contentType=response.headers.get("content-type")||"";
   if(!response.ok||!contentType.toLowerCase().includes("text/html"))return response;
   let html=await response.text();
@@ -3518,20 +3516,18 @@ export default {
       }
     }
     if(url.pathname==="/"||url.pathname==="/index.html"||url.pathname==="/_redline-command"){
-      try{return await fetchUpdatedIndex(request,env,ctx);}
+      try{
+        const response=await env.ASSETS.fetch(request);
+        return await transformUpdatedIndexResponse(response);
+      }
       catch(error){
-        console.error("REDLINE assignment overlay failed; serving the original portal page:",error?.message||"unknown");
-        try {
-          return await legacy.fetch(request,env,ctx);
-        } catch(fallbackError) {
-          console.error("REDLINE original portal fallback failed:",fallbackError?.message||"unknown");
-          return new Response("The portal is temporarily unavailable. Please refresh in a moment.",{status:503,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
-        }
+        console.error("REDLINE assignment overlay failed; serving the unmodified portal page:",error?.message||"unknown");
+        return await env.ASSETS.fetch(request);
       }
     }
     if(!url.pathname.startsWith("/api/")){
-      return new Response("Not Found",{status:404,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
+      return await env.ASSETS.fetch(request);
     }
-    return legacy.fetch(request,env,ctx);
+    return Response.json({error:"API route not found"},{status:404,headers:{"cache-control":"no-store"}});
   }
 };

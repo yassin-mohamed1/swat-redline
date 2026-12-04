@@ -12,6 +12,7 @@ import sharedState from "../api/state.js";
 import userNotifications from "../api/user/notifications.js";
 import warnings from "../api/warnings.js";
 import { syncProcessEnvironment } from "./worker-env.js";
+import { transformUpdatedIndexResponse } from "./worker-overlay.js";
 
 const API_ROUTES = new Map([
   ["/api/admin/media", adminMedia],
@@ -129,16 +130,18 @@ async function fetchStaticAsset(request, env) {
 
   const html = await response.text();
   const updated = updateMessageEditorCopy(html);
-  if (updated === html) return new Response(html, response);
-
-  const headers = new Headers(response.headers);
-  headers.delete("content-length");
-  headers.set("cache-control", "no-store");
-  return new Response(updated, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
+  const output = updated === html ? new Response(html, response) : (() => {
+    const headers = new Headers(response.headers);
+    headers.delete("content-length");
+    headers.set("cache-control", "no-store");
+    return new Response(updated, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  })();
+  if (!["/", "/index.html", "/_redline-command"].includes(url.pathname)) return output;
+  return transformUpdatedIndexResponse(output);
 }
 
 function createNodeResponse() {
