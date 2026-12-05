@@ -1,4 +1,4 @@
-import { copyFile, mkdir, rm } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
 const output = new URL("../dist/", import.meta.url);
 const staticFiles = [
@@ -22,7 +22,15 @@ await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 
 for (const file of staticFiles) {
-  await copyFile(new URL(`../${file}`, import.meta.url), new URL(file, output));
+  const source = new URL(`../${file}`, import.meta.url);
+  const destination = new URL(file, output);
+  if (file === "index.html") {
+    // The live portal overlay matches line-sensitive sections of the original Windows page.
+    const html = await readFile(source, "utf8");
+    await writeFile(destination, html.replace(/\r?\n/g, "\r\n"));
+  } else {
+    await copyFile(source, destination);
+  }
 }
 
 console.log(`Cloudflare static assets prepared: ${staticFiles.length} files.`);
