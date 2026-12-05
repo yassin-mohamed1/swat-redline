@@ -6,6 +6,36 @@ import { validateProjectCodePackage, publishProjectCodePackage } from "../../lib
 import { validateAutomaticNotificationChannelId } from "../../lib/notification-channel-routing.js";
 
 export const config = { api: { bodyParser: { sizeLimit: "2mb" } } };
+const isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value) &&
+  (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+
+function isSafeResignationTemplateUrl(value) {
+  if (typeof value !== "string" || value.length > 2048) return false;
+  if (value === "") return true;
+  if (value.startsWith("/") && !value.startsWith("//")) return true;
+  try {
+    const target = new URL(value);
+    return target.protocol === "https:" && !target.username && !target.password;
+  } catch {
+    return false;
+  }
+}
+
+function isValidResignationCardDesign(value) {
+  if (!isPlainObject(value) || Object.keys(value).some(key => !["photo", "name"].includes(key))) return false;
+  const photo = value.photo, name = value.name;
+  const photoRanges = { x: [-5000, 5000], y: [-5000, 5000], width: [1, 5000], height: [1, 5000], zoom: [0.1, 10], cropX: [-5000, 5000], cropY: [-5000, 5000] };
+  const nameRanges = { x: [-5000, 5000], y: [-5000, 5000], size: [1, 1000] };
+  const hasValidNumbers = (object, ranges, extraKeys = []) => isPlainObject(object) &&
+    Object.keys(object).every(key => Object.hasOwn(ranges, key) || extraKeys.includes(key)) &&
+    Object.entries(ranges).every(([key, [min, max]]) => typeof object[key] === "number" && Number.isFinite(object[key]) && object[key] >= min && object[key] <= max);
+  if (!hasValidNumbers(photo, photoRanges) || !hasValidNumbers(name, nameRanges, ["color", "fontFamily", "align"])) return false;
+  if (Object.keys(name).some(key => ![...Object.keys(nameRanges), "color", "fontFamily", "align"].includes(key))) return false;
+  return /^#[0-9a-fA-F]{6}$/.test(name.color) &&
+    ["Arial", "Tahoma", "Impact", "Georgia", "Trebuchet MS"].includes(name.fontFamily) &&
+    ["left", "center", "right"].includes(name.align);
+}
+
 async function appendAdminAuditEvent(user,event) {
   let base=String(process.env.SUPABASE_URL||"");
   while(base.endsWith("/"))base=base.slice(0,-1);  const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -173,7 +203,7 @@ export default async function handler(req, res) {
     if (req.method !== "PUT") { res.setHeader("Allow", "GET, PUT"); return res.status(405).json({ error: "Method not allowed" }); }
     const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
     if (!body.settings || typeof body.settings !== "object" || Array.isArray(body.settings)) return res.status(400).json({ error: "Settings object required" });
-    const allowed = new Set(["accentColor", "backgroundColor", "textOverrides", "styleOverrides", "siteImages", "notificationRoleMentionDisabled", "notificationChannelEnabled", "notificationMemberDmEnabled", "disciplinaryTargetMentionEnabled", "automaticNotificationChannelId", "customMenuItems"]);
+    const allowed = new Set(["accentColor", "backgroundColor", "textOverrides", "styleOverrides", "siteImages", "notificationRoleMentionDisabled", "notificationChannelEnabled", "notificationMemberDmEnabled", "disciplinaryTargetMentionEnabled", "automaticNotificationChannelId", "customMenuItems", "resignationTemplateUrl", "resignationCardDesign"]);
     const rows = [];
     for (const [k, value] of Object.entries(body.settings)) {
       if (!allowed.has(k)) continue;
@@ -189,7 +219,9 @@ export default async function handler(req, res) {
       if (raw.length > 120000) return res.status(413).json({ error: "A setting is too large" });
       if (k.endsWith("Color") && (typeof value !== "string" || !/^#[0-9a-fA-F]{6}$/.test(value))) return res.status(400).json({ error: "Invalid color value" });
       if (["notificationRoleMentionDisabled", "notificationChannelEnabled", "notificationMemberDmEnabled", "disciplinaryTargetMentionEnabled"].includes(k) && typeof value !== "boolean") return res.status(400).json({ error: k + " must be a boolean" });
-      const plainObject = (input) => Boolean(input) && typeof input === "object" && !Array.isArray(input) && (Object.getPrototypeOf(input) === Object.prototype || Object.getPrototypeOf(input) === null);
+      const plainObject = isPlainObject;
+      if (k === "resignationTemplateUrl" && !isSafeResignationTemplateUrl(value)) return res.status(400).json({ error: "قالب بطاقة الاستقالة غير صالح." });
+      if (k === "resignationCardDesign" && !isValidResignationCardDesign(value)) return res.status(400).json({ error: "إعدادات تصميم بطاقة الاستقالة غير صالحة." });
       if (k === "textOverrides") {
         if (!plainObject(value) || Object.keys(value).length > 500) return res.status(400).json({ error: "Invalid text overrides" });
         for (const [selector, text] of Object.entries(value)) if (selector.length > 500 || !/^.{1,480}\|text\|\d+$/.test(selector) || typeof text !== "string" || text.length > 2000) return res.status(400).json({ error: "Invalid text override entry" });
