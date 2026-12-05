@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build:cloudflare": "node scripts/build-cloudflare.mjs",
-    "deploy:cloudflare": "node scripts/deploy-cloudflare.mjs",
+    "deploy:cloudflare": "wrangler deploy",
     "preview:cloudflare": "wrangler preview"
   },
   "devDependencies": {
