@@ -6,6 +6,7 @@ import { isWebsiteAdmin } from "../lib/portal-admin.js";
 import { deliverPendingAdminAlerts, queueAdminAlert } from "../lib/admin-alerts.js";
 
 const WARNING_LEVELS = [1, 2];
+export const config = { api: { bodyParser: { sizeLimit: "5mb" } } };
 
 function cookies(header = "") {
   const out = {};
@@ -33,7 +34,7 @@ function readSession(req) {
   return { id: user.id, username: user.username, displayName: user.displayName || user.username, isOwner };
 }
 function json(res, status, body) { return res.status(status).json(body); }
-function config() {
+function getConfig() {
   const base = process.env.SUPABASE_URL?.replace(/\/+$/, "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const token = process.env.DISCORD_BOT_TOKEN;
@@ -91,6 +92,43 @@ async function rpc(cfg, name, body) {
 }
 async function discord(cfg, path, init = {}) {
   return discordApiRequest(cfg.token,path,init,{maxRetries:3,maxRetryWaitMs:8000});
+}
+function decodeMessageCardImage(value) {
+  const imageData = String(value || "");
+  const comma = imageData.indexOf(",");
+  const header = comma > 0 ? imageData.slice(0, comma).toLowerCase() : "";
+  const encoded = comma > 0 ? imageData.slice(comma + 1) : "";
+  if (header !== "data:image/png;base64" || !encoded || encoded.length > 4200000 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
+    throw Object.assign(new Error("صورة الرسالة غير صالحة أو أكبر من الحد المسموح."), { status: 413 });
+  }
+  const bytes = Buffer.from(encoded, "base64");
+  if (bytes.length < 24 || bytes.length > 3100000 || bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
+      bytes.readUInt32BE(16) !== 1672 || bytes.readUInt32BE(20) !== 941) {
+    throw Object.assign(new Error("يجب أن تكون صورة الرسالة PNG بالمقاس الصحيح 1672 × 941."), { status: 413 });
+  }
+  return bytes;
+}
+function disciplinaryCardFilename(cardType) {
+  if (cardType === "warning1") return "redline-warning-1.png";
+  if (cardType === "warning2") return "redline-warning-2.png";
+  return "redline-fired.png";
+}
+function disciplinaryMessageBody(payload, cardImageBytes, cardType) {
+  if (!cardImageBytes) return JSON.stringify(payload);
+  const filename = disciplinaryCardFilename(cardType);
+  const messagePayload = {
+    ...payload,
+    embeds: (payload.embeds || []).map(embed => ({
+      ...embed,
+      thumbnail: undefined,
+      image: { url: "attachment://" + filename }
+    }))
+  };
+  const form = new FormData();
+  form.append("payload_json", JSON.stringify(messagePayload));
+  form.append("files[0]", new Blob([cardImageBytes], { type: "image/png" }), filename);
+  return form;
 }
 function discordName(member) {
   return member.nick || member.user?.global_name || member.user?.username || "Discord user";
@@ -282,7 +320,7 @@ function dateOrdinal(value) {
 }
 async function attendanceRows(cfg, offset, discordUserIds = null) {
   const query = new URLSearchParams({
-    select: "discord_user_id,attendance_date,first_seen_at",
+    select: "discord_user_id,attendance_date,first_seen_at,created_at",
     order: "attendance_date.desc,first_seen_at.desc",
     limit: "1000",
     offset: String(offset)
@@ -292,6 +330,29 @@ async function attendanceRows(cfg, offset, discordUserIds = null) {
   }
   const response = await db(cfg, "attendance_records?" + query.toString());
   if (!response.ok) throw new Error("تعذّر تحميل سجل البصمات.");
+  return response.json();
+}
+async function attendanceDayOverrides(cfg, discordUserIds) {
+  if (!Array.isArray(discordUserIds) || !discordUserIds.length) return [];
+  const query = new URLSearchParams({
+    discord_user_id: "in.(" + discordUserIds.map(id => '"' + String(id) + '"').join(",") + ")",
+    select: "discord_user_id,attendance_date,status,updated_at,actor_discord_id,actor_name",
+    order: "attendance_date.desc,updated_at.desc",
+    limit: "10000"
+  });
+  const response = await db(cfg, "attendance_day_overrides?" + query.toString());
+  if (!response.ok) throw new Error("تعذّر تحميل تعديلات أيام البصمة.");
+  return response.json();
+}
+async function attendanceAbsenceCountOverrides(cfg, discordUserIds) {
+  if (!Array.isArray(discordUserIds) || !discordUserIds.length) return [];
+  const query = new URLSearchParams({
+    discord_user_id: "in.(" + discordUserIds.map(id => '"' + String(id) + '"').join(",") + ")",
+    select: "discord_user_id,absence_days,effective_date,bypass_disciplinary_cooldown,updated_at",
+    limit: "1000"
+  });
+  const response = await db(cfg, "attendance_absence_count_overrides?" + query.toString());
+  if (!response.ok) throw new Error("تعذّر تحميل تعديلات عداد الغياب.");
   return response.json();
 }
 async function mapConcurrent(items, limit, worker) {
@@ -327,23 +388,29 @@ async function listAttendanceDashboard(cfg) {
     channel_id: "eq." + (process.env.ATTENDANCE_CHANNEL_ID || "1569735227146768434"),
     select: "initialized_at", limit: "1"
   });
+  const swatAssignmentQuery = new URLSearchParams({
+    department: "eq.swat", status: "eq.assigned",
+    select: "discord_user_id,created_at", limit: "1000"
+  });
   const manualOverrideQuery = new URLSearchParams({
     status: "eq.completed",
-    details: "like.*تم تفعيل هذه المرحلة يدويًا من لوحة البصمة لهذا العضو فقط بقرار إداري*",
-    select: "discord_user_id,warning_level,completed_at",
+    or: "(details.like.*ATTENDANCE_POLICY_ACTION*,details.like.*عداد الغياب بعد الإجراء:*,details.like.*زر المرحلة التالية في سجل البصمة اليومية*,details.like.*الإجراء صادر من نظام البصمة اليومية في S.W.A.T. REDLINE*,details.like.*تم تفعيل هذه المرحلة يدويًا من لوحة البصمة*)",
+    select: "discord_user_id,warning_level,completed_at,details",
     order: "completed_at.desc",
     limit: "2000"
   });
-  const [staffResponse, subjectResponse, stateResponse, exemptionResponse, leaveResponse, manualOverrideResponse] = await Promise.all([
+  const [staffResponse, subjectResponse, stateResponse, exemptionResponse, leaveResponse, manualOverrideResponse, swatAssignmentResponse, absenceCountOverrideResponse] = await Promise.all([
     db(cfg, "staff_profiles?" + staffQuery.toString()),
     db(cfg, "disciplinary_subjects?" + subjectQuery.toString()),
     db(cfg, "attendance_sync_state?" + attendanceStateQuery.toString()),
     db(cfg, "attendance_exemptions?select=discord_user_id,enabled,reason,updated_at&limit=1000"),
     db(cfg, "attendance_leave_requests?status=eq.approved&select=discord_user_id,start_date,end_date,cutoff_date&order=end_date.desc&limit=2000"),
-    db(cfg, "disciplinary_actions?" + manualOverrideQuery.toString())
+    db(cfg, "disciplinary_actions?" + manualOverrideQuery.toString()),
+    db(cfg, "staff_department_assignments?" + swatAssignmentQuery.toString()),
+    db(cfg, "attendance_absence_count_overrides?select=discord_user_id,absence_days,effective_date,bypass_disciplinary_cooldown,updated_at&limit=1000")
   ]);
   if (!staffResponse.ok || !subjectResponse.ok || !stateResponse.ok ||
-      !exemptionResponse.ok || !leaveResponse.ok || !manualOverrideResponse.ok) {
+      !exemptionResponse.ok || !leaveResponse.ok || !manualOverrideResponse.ok || !swatAssignmentResponse.ok || !absenceCountOverrideResponse.ok) {
     throw new Error("تعذّر تحميل الأعضاء أو حالات التحذيرات أو إعدادات واستثناءات البصمة.");
   }
   const allStaff = await staffResponse.json();
@@ -352,13 +419,23 @@ async function listAttendanceDashboard(cfg) {
   const exemptionRows = await exemptionResponse.json();
   const approvedLeaveRows = await leaveResponse.json();
   const manualOverrideRows = await manualOverrideResponse.json();
+  const swatAssignmentRows = await swatAssignmentResponse.json();
+  const absenceCountOverrideRows = await absenceCountOverrideResponse.json();
   const subjectById = new Map(subjects.map(subject => [String(subject.discord_user_id), subject]));
   const exemptionById = new Map(exemptionRows.map(row => [String(row.discord_user_id), row]));
-  const manualOverrideById = new Map();
+  const attendanceActionById = new Map();
   for (const action of manualOverrideRows) {
     const id = String(action.discord_user_id || "");
-    if (id && !manualOverrideById.has(id)) manualOverrideById.set(id, action);
+    const details = String(action.details || "");
+    const isAttendanceAction = details.includes("ATTENDANCE_POLICY_ACTION") ||
+      details.includes("عداد الغياب بعد الإجراء:") ||
+      details.includes("زر المرحلة التالية في سجل البصمة اليومية") ||
+      details.includes("الإجراء صادر من نظام البصمة اليومية في S.W.A.T. REDLINE") ||
+      details.includes("تم تفعيل هذه المرحلة يدويًا من لوحة البصمة");
+    if (id && isAttendanceAction && !attendanceActionById.has(id)) attendanceActionById.set(id, action);
   }
+  const absenceCountOverrideById = new Map(absenceCountOverrideRows.map(row => [String(row.discord_user_id), row]));
+  const swatAssignmentById = new Map(swatAssignmentRows.map(row => [String(row.discord_user_id), row]));
   const leavesById = new Map();
   for (const leave of approvedLeaveRows) {
     const id = String(leave.discord_user_id || "");
@@ -402,7 +479,12 @@ async function listAttendanceDashboard(cfg) {
     const member = liveMembersById.get(id) || null;
     const isSwatMember = Boolean(member && Array.isArray(member.roles) && member.roles.includes(cfg.swatRoleId));
     const isOwner = Boolean(process.env.DISCORD_OWNER_ID && id === String(process.env.DISCORD_OWNER_ID));
-    return { profile, subject, is_swat_member: isSwatMember, is_owner: isOwner,
+    const swatAssignment = swatAssignmentById.get(id) || null;
+    return { profile, subject, is_swat_member: isSwatMember,
+      discord_warning_level: isSwatMember ? warningLevelFromDiscordRoles(member?.roles, cfg) : null,
+      is_owner: isOwner,
+      swat_assignment_started_at: swatAssignment?.created_at || null,
+      guild_joined_at: member?.joined_at || null,
       discord_membership_status: isOwner ? "owner_exempt" : !member ? "not_in_guild" : isSwatMember ? "active_swat" : "missing_swat_role" };
   });
   const visible = membership;
@@ -419,26 +501,66 @@ async function listAttendanceDashboard(cfg) {
     if (rows.length < 1000) break;
     if (page === 49) throw new Error("سجل البصمات أكبر من الحد المسموح للتحميل؛ يلزم تقسيم التقرير.");
   }
+  const dayOverrideRows = await attendanceDayOverrides(cfg, visibleIds);
+  const overridesByMember = new Map();
+  for (const row of dayOverrideRows) {
+    const id = String(row.discord_user_id || "");
+    const date = String(row.attendance_date || "").slice(0, 10);
+    if (!id || !date) continue;
+    if (!overridesByMember.has(id)) overridesByMember.set(id, []);
+    overridesByMember.get(id).push(row);
+  }
   const now = new Date(), nowMs = now.getTime();
   const today = riyadhDateKey(now), todayOrdinal = dateOrdinal(today), weekStartOrdinal = todayOrdinal - 6;
-  const members = visible.map(({profile,subject,is_swat_member,discord_membership_status}) => {
+  const members = visible.map(({profile,subject,is_swat_member,discord_warning_level,is_owner,discord_membership_status,swat_assignment_started_at,guild_joined_at}) => {
     const id = String(profile.discord_user_id);
     const stamps = recordsByMember.get(id) || [];
-    const unique = new Map();
+    const actualByDate = new Map();
     for (const stamp of stamps) {
       const date = String(stamp.attendance_date || "").slice(0,10);
-      if (date && !unique.has(date)) unique.set(date,stamp);
+      if (date && !actualByDate.has(date)) actualByDate.set(date,stamp);
     }
-    const daily = [...unique.entries()].sort((a,b)=>dateOrdinal(b[0])-dateOrdinal(a[0]));
+    const overrideRows = overridesByMember.get(id) || [];
+    const overrideByDate = new Map(overrideRows.map(row => [String(row.attendance_date).slice(0,10), row]));
+    const effectiveByDate = new Map(actualByDate);
+    for (const [date, override] of overrideByDate) {
+      const actual = actualByDate.get(date) || null;
+      const actualAt = Date.parse(actual?.first_seen_at || "");
+      const overrideAt = Date.parse(override.updated_at || "");
+      if (actual && Number.isFinite(actualAt) && Number.isFinite(overrideAt) && actualAt > overrideAt) continue;
+      if (override.status === "absent") effectiveByDate.delete(date);
+      else if (override.status === "present") {
+        effectiveByDate.set(date, actual || {
+          discord_user_id: id, attendance_date: date,
+          first_seen_at: date + "T00:00:00+03:00",
+          created_at: override.updated_at, is_admin_override: true
+        });
+      }
+    }
+    const registeredMs = Date.parse(profile.created_at || now.toISOString());
+    const restartedMs = Date.parse(profile.attendance_restarted_at || "");
+    const assignmentMs = Date.parse(swat_assignment_started_at || "");
+    const guildJoinedMs = Date.parse(guild_joined_at || "");
+    const systemMs = Date.parse(attendanceStartedAt);
+    const baselineCandidates = [
+      { at: registeredMs, source: "member_registration" },
+      { at: restartedMs, source: "swat_role_added" },
+      { at: assignmentMs, source: "swat_assignment" },
+      { at: guildJoinedMs, source: "discord_join" },
+      { at: systemMs, source: "system_activation" }
+    ].filter(item => Number.isFinite(item.at));
+    const eligibility = baselineCandidates.sort((a,b)=>b.at-a.at)[0] || {at:nowMs,source:"system_activation"};
+    const registrationBaselineMs = eligibility.at;
+    const eligibilityDate = riyadhDateKey(new Date(registrationBaselineMs));
+    const eligibilityOrdinal = dateOrdinal(eligibilityDate) ?? todayOrdinal;
+    const allDaily = [...effectiveByDate.entries()].sort((a,b)=>dateOrdinal(b[0])-dateOrdinal(a[0]));
+    const daily = allDaily.filter(([date]) => {
+      const ordinal = dateOrdinal(date);
+      return ordinal !== null && ordinal >= eligibilityOrdinal;
+    });
     const last = daily[0]?.[1] || null, first = daily[daily.length-1]?.[1] || null;
     const lastDate = daily[0]?.[0] || null;
-    const registeredMs = Date.parse(profile.attendance_restarted_at || profile.created_at || now.toISOString());
-    const systemMs = Date.parse(attendanceStartedAt);
     const lastAttendanceMs = last ? Date.parse(last.first_seen_at || "") : NaN;
-    const registrationBaselineMs = Math.max(
-      Number.isFinite(registeredMs) ? registeredMs : nowMs,
-      Number.isFinite(systemMs) ? systemMs : nowMs
-    );
     const originalBaselineMs = Math.max(
       registrationBaselineMs,
       Number.isFinite(lastAttendanceMs) ? lastAttendanceMs : -Infinity
@@ -474,9 +596,7 @@ async function listAttendanceDashboard(cfg) {
     let baselineMs = Number.isFinite(originalBaselineMs) ? originalBaselineMs : nowMs;
     let baselineSource = Number.isFinite(lastAttendanceMs) && lastAttendanceMs >= registrationBaselineMs
       ? "last_attendance"
-      : profile.attendance_restarted_at
-        ? "staff_reactivation"
-        : registeredMs > systemMs ? "member_registration" : "system_activation";
+      : eligibility.source;
     if (latestLeaveEnd) {
       const leaveEndMs = Date.parse(latestLeaveEnd + "T20:59:59.999Z");
       if (Number.isFinite(leaveEndMs) && leaveEndMs >= baselineMs) {
@@ -494,38 +614,82 @@ async function listAttendanceDashboard(cfg) {
     const isOnApprovedLeave = Boolean(currentLeave);
     if (isAttendanceExempt || isOnApprovedLeave) baselineMs = nowMs;
     const safeBaselineMs = Number.isFinite(baselineMs) ? Math.min(baselineMs,nowMs) : nowMs;
-    const daysSinceLast = (isAttendanceExempt || isOnApprovedLeave)
+    let daysSinceLast = (isAttendanceExempt || isOnApprovedLeave)
       ? 0
       : Math.max(0,Math.floor((nowMs-safeBaselineMs)/86400000));
-    let displayDaysSinceLast = daysSinceLast;
-    const manualOverride = manualOverrideById.get(id);
-    const overrideAtMs = Date.parse(manualOverride?.completed_at || "");
-    if (!isAttendanceExempt && !isOnApprovedLeave && Number.isFinite(overrideAtMs) &&
-        (!Number.isFinite(lastAttendanceMs) || lastAttendanceMs <= overrideAtMs)) {
-      const stageDays = Math.max(7, Math.min(21, Number(manualOverride.warning_level || 1) * 7));
-      const daysSinceOverride = stageDays + Math.floor(Math.max(0, nowMs - overrideAtMs) / 86400000);
-      displayDaysSinceLast = Math.max(daysSinceLast, daysSinceOverride);
-    }
-    const absenceStartedAt = (isAttendanceExempt || isOnApprovedLeave)
+    const absenceCountOverride = absenceCountOverrideById.get(id) || null;
+    const absenceCountOverrideUpdatedAtMs = Date.parse(absenceCountOverride?.updated_at || "");
+    const absenceCountOverrideEffectiveOrdinal = dateOrdinal(absenceCountOverride?.effective_date);
+    const absenceCountOverrideActive = Boolean(!isAttendanceExempt && !isOnApprovedLeave && absenceCountOverride &&
+      absenceCountOverrideEffectiveOrdinal !== null && absenceCountOverrideEffectiveOrdinal <= todayOrdinal &&
+      (!Number.isFinite(lastAttendanceMs) || !Number.isFinite(absenceCountOverrideUpdatedAtMs) || lastAttendanceMs <= absenceCountOverrideUpdatedAtMs));
+    let absenceStartedAt = (isAttendanceExempt || isOnApprovedLeave)
       ? null
       : new Date(safeBaselineMs).toISOString();
-    const absenceBaseline = isAttendanceExempt ? "exempt"
+    let absenceBaseline = isAttendanceExempt ? "exempt"
       : isOnApprovedLeave ? "approved_leave"
       : baselineSource;
+    if (absenceCountOverrideActive) {
+      daysSinceLast = Math.max(0, Number(absenceCountOverride.absence_days || 0) + todayOrdinal - absenceCountOverrideEffectiveOrdinal);
+      const startOrdinal = absenceCountOverrideEffectiveOrdinal - Number(absenceCountOverride.absence_days || 0);
+      absenceStartedAt = new Date(startOrdinal * 86400000).toISOString().slice(0, 10) + "T00:00:00+03:00";
+      absenceBaseline = "owner_absence_count_override";
+    }
+    const displayDaysSinceLast = daysSinceLast;
+    const latestAttendanceAction = attendanceActionById.get(id) || null;
+    const attendanceActionAtMs = Date.parse(latestAttendanceAction?.completed_at || "");
+    const currentAbsenceBaselineMs = absenceCountOverrideActive
+      ? Math.max(safeBaselineMs, Number.isFinite(absenceCountOverrideUpdatedAtMs) ? absenceCountOverrideUpdatedAtMs : -Infinity)
+      : safeBaselineMs;
+    const lastAttendanceDisciplineAt = !isAttendanceExempt && !isOnApprovedLeave &&
+      Number.isFinite(attendanceActionAtMs) && attendanceActionAtMs >= currentAbsenceBaselineMs &&
+      (!Number.isFinite(lastAttendanceMs) || attendanceActionAtMs >= lastAttendanceMs)
+      ? latestAttendanceAction.completed_at
+      : null;
     const weekCount = daily.filter(([date])=>{const ordinal=dateOrdinal(date);return ordinal!==null&&ordinal>=weekStartOrdinal&&ordinal<=todayOrdinal;}).length;
+    const windowDays = Math.max(0, Math.min(7, todayOrdinal - Math.max(weekStartOrdinal, eligibilityOrdinal) + 1));
+    const attendanceDayEntries = Array.from({length:7},(_,index)=>{
+      const ordinal = weekStartOrdinal + index;
+      const date = new Date(ordinal * 86400000).toISOString().slice(0,10);
+      const actual = actualByDate.get(date) || null;
+      const override = overrideByDate.get(date) || null;
+      const actualAt = Date.parse(actual?.first_seen_at || "");
+      const overrideAt = Date.parse(override?.updated_at || "");
+      const appliedOverride = override && (!actual || !Number.isFinite(actualAt) || !Number.isFinite(overrideAt) || actualAt <= overrideAt)
+        ? override.status : "actual";
+      const effectivePresent = effectiveByDate.has(date) && Number.isFinite(Date.parse(effectiveByDate.get(date)?.first_seen_at || "")) &&
+        Date.parse(effectiveByDate.get(date)?.first_seen_at || "") >= registrationBaselineMs;
+      return {attendance_date:date,eligible:ordinal>=eligibilityOrdinal,actual_present:Boolean(actual),override_status:appliedOverride,
+        effective_status:effectivePresent?"present":"absent"};
+    });
+    const latestOverrideUpdatedAt = overrideRows.reduce((latest,row)=>{
+      const value=Date.parse(row.updated_at||"");return Number.isFinite(value)&&value>latest.ms?{ms:value,at:row.updated_at}:{...latest};
+    },{ms:0,at:null}).at;
     let streak=0,previousOrdinal=null;
     for(const [date] of daily){const ordinal=dateOrdinal(date);if(ordinal===null)continue;if(previousOrdinal===null)streak=1;else if(previousOrdinal-ordinal===1)streak++;else break;previousOrdinal=ordinal;}
     return {
       discord_user_id:id,display_name:profile.display_name||profile.username||"Discord member",username:profile.username||"",
-      avatar_url:profile.avatar_url||null,registered_at:profile.created_at||null,is_swat_member,discord_membership_status,is_dismissed:subject?.status==="dismissed",
+      avatar_url:profile.avatar_url||null,registered_at:profile.created_at||null,is_swat_member,discord_membership_status,is_dismissed:!is_swat_member&&subject?.status==="dismissed",
+      is_owner,
+      attendance_profile_created_at:profile.created_at||null,attendance_restarted_at:profile.attendance_restarted_at||null,
+      swat_assignment_started_at:swat_assignment_started_at||null,guild_joined_at:guild_joined_at||null,
       is_attendance_exempt:isAttendanceExempt,attendance_exemption_reason:exemption?.reason||null,
       is_on_approved_leave:isOnApprovedLeave,approved_leave_end_date:currentLeaveEnd,
       today_present:lastDate===today,has_ever_attended:Boolean(last),last_attendance_at:last?.first_seen_at||null,
+      last_actual_attendance_at:stamps[0]?.first_seen_at||null,attendance_overrides_updated_at:latestOverrideUpdatedAt,
+      absence_count_override_updated_at:absenceCountOverride?.updated_at||null,
+      absence_count_override_active:absenceCountOverrideActive,
+      absence_count_override_base_days:absenceCountOverrideActive?Number(absenceCountOverride.absence_days||0):null,
+      absence_count_override_effective_date:absenceCountOverrideActive?absenceCountOverride.effective_date:null,
+      absence_count_override_bypass_cooldown:Boolean(absenceCountOverrideActive&&absenceCountOverride.bypass_disciplinary_cooldown===true&&!lastAttendanceDisciplineAt),
+      attendance_eligible_since:new Date(registrationBaselineMs).toISOString(),attendance_day_entries:attendanceDayEntries,
       last_attendance_date:lastDate,first_attendance_at:first?.first_seen_at||null,absence_started_at:absenceStartedAt,
       absence_baseline:absenceBaseline,days_since_last:daysSinceLast,weeks_since_last:Math.floor(daysSinceLast/7),
       display_days_since_last:displayDaysSinceLast,
-      last_seven_days:weekCount,total_days:daily.length,current_streak_days:streak,
-      warning_level:Number(subject?.warning_level||0),warning_status:subject?.status||"clear",
+      last_attendance_discipline_at:lastAttendanceDisciplineAt,
+      last_seven_days:weekCount,last_seven_window_days:windowDays,total_days:daily.length,current_streak_days:streak,
+      warning_level:is_swat_member?Number(discord_warning_level||0):Number(subject?.warning_level||0),
+      warning_status:is_swat_member?(Number(discord_warning_level||0)>0?"active":"clear"):(subject?.status||"clear"),
       warning_reason:subject?.last_reason||null,warning_updated_at:subject?.last_action_at||null,
       warning_expires_at:subject?.warning_expires_at||null
     };
@@ -602,11 +766,54 @@ async function latestAttendanceForMember(cfg, discordUserId) {
   if(!r.ok)throw new Error("تعذّر التحقق من آخر بصمة للعضو.");
   return (await r.json())[0]||null;
 }
+async function latestAttendanceOverrideAt(cfg, discordUserId) {
+  const q=new URLSearchParams({discord_user_id:"eq."+String(discordUserId),select:"updated_at",order:"updated_at.desc",limit:"1"});
+  const r=await db(cfg,"attendance_day_overrides?"+q.toString());
+  if(!r.ok)throw new Error("تعذّر التحقق من آخر تعديل يدوي للبصمة.");
+  return (await r.json())[0]?.updated_at||null;
+}
+async function latestAttendanceAbsenceCountOverrideAt(cfg, discordUserId) {
+  const q=new URLSearchParams({discord_user_id:"eq."+String(discordUserId),select:"updated_at",limit:"1"});
+  const r=await db(cfg,"attendance_absence_count_overrides?"+q.toString());
+  if(!r.ok)throw new Error("تعذّر التحقق من آخر تعديل لعداد الغياب.");
+  return (await r.json())[0]?.updated_at||null;
+}
+async function latestAttendanceEligibilityMarkers(cfg, discordUserId) {
+  const profileQuery=new URLSearchParams({discord_user_id:"eq."+String(discordUserId),select:"created_at,attendance_restarted_at",limit:"1"});
+  const assignmentQuery=new URLSearchParams({discord_user_id:"eq."+String(discordUserId),department:"eq.swat",status:"eq.assigned",select:"created_at",limit:"1"});
+  const [profileResponse,assignmentResponse]=await Promise.all([
+    db(cfg,"staff_profiles?"+profileQuery.toString()),
+    db(cfg,"staff_department_assignments?"+assignmentQuery.toString())
+  ]);
+  if(!profileResponse.ok||!assignmentResponse.ok)throw new Error("تعذّر إعادة التحقق من تاريخ أهلية العضو للبصمة.");
+  const [profiles,assignments]=await Promise.all([profileResponse.json(),assignmentResponse.json()]);
+  return {
+    profile_created_at:profiles[0]?.created_at||null,
+    attendance_restarted_at:profiles[0]?.attendance_restarted_at||null,
+    swat_assignment_started_at:assignments[0]?.created_at||null
+  };
+}
 async function currentDisciplinaryState(cfg, discordUserId) {
   const q=new URLSearchParams({discord_user_id:"eq."+String(discordUserId),select:"discord_user_id,warning_level,status,last_reason,last_action_at,warning_expires_at",limit:"1"});
   const r=await db(cfg,"disciplinary_subjects?"+q.toString());
   if(!r.ok)throw new Error("تعذّر تحميل حالة التحذيرات الحالية.");
   return (await r.json())[0]||{warning_level:0,status:"clear"};
+}
+function warningLevelFromDiscordRoles(roles, cfg) {
+  const memberRoles = new Set(Array.isArray(roles) ? roles.map(String) : []);
+  if (memberRoles.has(String(cfg.warningRoles[2]))) return 2;
+  if (memberRoles.has(String(cfg.warningRoles[1]))) return 1;
+  return 0;
+}
+function attendanceDisciplineDueAt(member) {
+  const absenceStartMs = Date.parse(member?.absence_started_at || "");
+  if (!Number.isFinite(absenceStartMs)) return Infinity;
+  let dueAtMs = absenceStartMs + 7 * 86400000;
+  const lastAttendanceActionMs = Date.parse(member?.last_attendance_discipline_at || "");
+  if (member?.absence_count_override_bypass_cooldown !== true && Number.isFinite(lastAttendanceActionMs)) {
+    dueAtMs = Math.max(dueAtMs, lastAttendanceActionMs + 7 * 86400000);
+  }
+  return dueAtMs;
 }
 function elapsedAbsenceDays(lastAttendance, profileCreatedAt, systemStartedAt, now=new Date()) {
   const lastMs=lastAttendance?Date.parse(lastAttendance.first_seen_at):NaN;
@@ -614,22 +821,24 @@ function elapsedAbsenceDays(lastAttendance, profileCreatedAt, systemStartedAt, n
   const baselineMs=Number.isFinite(lastMs)?lastMs:Math.max(Number.isFinite(createdMs)?createdMs:now.getTime(),Number.isFinite(startedMs)?startedMs:now.getTime());
   return {days:Math.max(0,Math.floor(Math.max(0,now.getTime()-baselineMs)/86400000)),startedAt:new Date(Math.min(baselineMs,now.getTime())).toISOString()};
 }
-async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, absenceDays, absenceStartedAt, manualOverride = null) {
+async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, absenceDays, absenceStartedAt, manualOverride = null, absenceCountOverride = null, providedCardImageBytes = null, expectedWarningLevel = Number(stage) - 1) {
   const actionType=stage===3?"dismissal":"warning", level=stage===3?3:stage;
   const target=await getGuildMemberOrNull(cfg,discordUserId);
   if(!target)return {skipped:"member_left_server"};
-  if(!Array.isArray(target.roles)||!target.roles.includes(cfg.swatRoleId))return {skipped:"swat_role_removed"};
+  if(!Array.isArray(target.roles))return {skipped:"member_roles_unavailable"};
   if(discordUserId===process.env.DISCORD_OWNER_ID)return {skipped:"protected_owner"};
+  const initialWarningLevel=warningLevelFromDiscordRoles(target.roles,cfg);
   const targetName=discordName(target);
   const targetProfile={id:discordUserId,name:targetName,avatarUrl:discordAvatarUrl(target,cfg.guildId)};
-  const reason=stage===1
-    ?"عدم تسجيل الحضور اليومي لمدة 7 أيام متتالية."
-    :stage===2
-      ?"عدم تسجيل الحضور اليومي لمدة 14 يومًا متتالية."
-      :"الفصل بسبب عدم تسجيل الحضور اليومي لمدة 21 يومًا متتالية.";
-  const details=manualOverride
-    ?"تم إصدار هذا الإجراء من زر المرحلة التالية في سجل البصمة اليومية لهذا العضو فقط. اعتُبرت مرحلة الغياب مستوفاة بقرار إداري دون تعديل سجل الحضور أو تاريخ آخر بصمة. آخر بصمة فعلية مسجلة: "+(manualOverride.lastAttendanceAt?formatRiyadhDate(manualOverride.lastAttendanceAt):"لا توجد بصمة سابقة مسجلة")+"."
-    :"آخر بصمة/بداية احتساب الغياب: "+formatRiyadhDate(absenceStartedAt)+". مدة الغياب المحسوبة: "+absenceDays+" يومًا. الإجراء صادر من نظام البصمة اليومية في S.W.A.T. REDLINE.";
+  const reason="عدم تسجيل البصمة اليومية لمدة 7 أيام متتالية أو أكثر.";
+  const details=[
+    "ATTENDANCE_POLICY_ACTION",
+    "source="+(manualOverride?"attendance_dashboard":"attendance_automation"),
+    "absence_days="+Math.max(0,Math.floor(Number(absenceDays)||0)),
+    "absence_started_at="+String(absenceStartedAt||""),
+    "previous_warning_level="+Number(expectedWarningLevel),
+    absenceCountOverride?"owner_absence_count_override=true":""
+  ].filter(Boolean).join("; ");
   let dmAllowed=false,dmStatus="skipped",dmError=null;
   try{dmAllowed=await memberPrivateNotificationsEnabled(cfg,discordUserId);}
   catch(error){
@@ -642,8 +851,7 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
     p_username:target.user?.username||"",p_avatar_url:targetProfile.avatarUrl,p_action_type:actionType,
     p_warning_level:level,p_reason:reason,p_details:details,p_actor_discord_id:actor.id,p_actor_name:actor.displayName
   };
-  const startFunction=manualOverride?"begin_attendance_discipline_override":"begin_disciplinary_action";
-  if(manualOverride)startInput.p_expected_previous_level=stage-1;
+  const startFunction="begin_attendance_policy_action";
   let resumedPendingAction=null;
   let start;
   if(!manualOverride){
@@ -662,9 +870,17 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
     if(pendingRows.length>1)throw new Error("multiple_automation_actions_pending");
     if(pendingRows.length===1){
       resumedPendingAction=pendingRows[0];
-      if(resumedPendingAction.reason!==reason)throw new Error("pending_automation_action_reason_mismatch");
+      const pendingDetails=String(resumedPendingAction.details||"");
+      if(!pendingDetails.includes("ATTENDANCE_POLICY_ACTION")&&!pendingDetails.includes("الإجراء صادر من نظام البصمة اليومية في S.W.A.T. REDLINE"))throw new Error("pending_non_attendance_action_found");
       start={duplicate:true,action_id:resumedPendingAction.id,status:"pending"};
     }
+  }
+  const pendingRoleUpdateAlreadyApplied=Boolean(resumedPendingAction)&&actionType==="warning"&&initialWarningLevel===level;
+  const pendingDismissalAlreadyApplied=Boolean(resumedPendingAction)&&actionType==="dismissal"&&
+    !target.roles.includes(cfg.swatRoleId)&&target.roles.length===0;
+  if(!target.roles.includes(cfg.swatRoleId)&&!pendingDismissalAlreadyApplied)return {skipped:"swat_role_removed"};
+  if(initialWarningLevel!==Number(expectedWarningLevel)&&!pendingRoleUpdateAlreadyApplied&&!pendingDismissalAlreadyApplied) {
+    throw Object.assign(new Error("تغيّرت رتبة التحذير في Discord؛ حدّث سجل البصمة ثم أعد المحاولة."),{status:409,code:"attendance_warning_role_changed"});
   }
   if(!start)start=await rpc(cfg,startFunction,startInput);
   if(start.duplicate&&start.status==="completed")return {duplicate:true,action_id:start.action_id};
@@ -672,8 +888,12 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
   const pendingCreatedMs=Date.parse(resumedPendingAction?.created_at||"");
   const actionBaseMs=Number.isFinite(pendingCreatedMs)?pendingCreatedMs:Date.now();
   const expiresAt=actionType==="warning"?new Date(actionBaseMs+warningValidityDays(level)*86400000).toISOString():null;
+  const cardType=actionType==="dismissal"?"dismissal":level===1?"warning1":"warning2";
+  let cardImageBytes=providedCardImageBytes;
+  try{if(!cardImageBytes)cardImageBytes=await renderDisciplinaryCard(cfg,targetProfile,cardType);}
+  catch(error){console.error("Automatic attendance disciplinary card rendering failed:",error?.status||error?.message||"unknown");}
   let roleResult;
-  try{roleResult=await updateMemberRoles(cfg,discordUserId,level,actionType==="dismissal");}
+  try{roleResult=await updateMemberRoles(cfg,discordUserId,level,actionType==="dismissal",Number(expectedWarningLevel),pendingRoleUpdateAlreadyApplied||pendingDismissalAlreadyApplied);}
   catch(error){
     const roleError=String(error.code||error.message||"role_sync_failed").slice(0,100);
     await rpc(cfg,"complete_disciplinary_action_v2",{p_action_id:start.action_id,p_role_sync_status:"failed",p_dm_status:dmStatus,p_dm_channel_id:null,p_dm_message_id:null,p_channel_status:"failed",p_channel_message_id:null,p_warning_expires_at:null,p_error_code:(dmStatus==="failed"?"role_sync_failed:"+roleError+";dm_failed:"+dmError:roleError).slice(0,120)});
@@ -682,7 +902,8 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
   let dmResult=null;
   if(dmAllowed){
     try{
-      dmResult=await sendOrReuseDirectNotice(cfg,discordUserId,disciplinaryNoticeEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),start.action_id);
+      // Keep attendance automation notices in the standard format; the absence calculation stays in the internal record.
+      dmResult=await sendOrReuseDirectNotice(cfg,discordUserId,disciplinaryNoticeEmbed(actionType,level,targetProfile,reason,"","S.W.A.T. REDLINE • نظام البصمة الآلي",start.action_id,expiresAt,true),start.action_id,cardImageBytes,cardType);
       dmStatus="sent";
     }
     catch(error){
@@ -694,7 +915,7 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
   let channelMessage;
   try{
     const existingAnnouncement=await findDisciplinaryMessage(cfg,cfg.channelId,start.action_id);
-    channelMessage=existingAnnouncement||await sendAnnouncement(cfg,announcementEmbed(actionType,level,targetProfile,reason,details,actor.displayName,start.action_id,expiresAt),discordUserId);
+    channelMessage=existingAnnouncement||await sendAnnouncement(cfg,announcementEmbed(actionType,level,targetProfile,reason,"","S.W.A.T. REDLINE • نظام البصمة الآلي",start.action_id,expiresAt,true),discordUserId,cardImageBytes,cardType);
   }
   catch(error){
     let rollbackFailed=false;try{await restoreMemberRoles(cfg,discordUserId,roleResult.originalRoles);}catch{rollbackFailed=true;}
@@ -716,7 +937,7 @@ async function applyAutomaticAttendanceAction(cfg, actor, discordUserId, stage, 
       target_discord_id:discordUserId,automatic_attendance_action:!manualOverride,manual_attendance_stage_override:Boolean(manualOverride),absence_days:absenceDays
     }});
   }catch(error){console.error("Automatic attendance audit forwarding failed:",error?.message||"unknown");}
-  return {ok:completion.status==="completed",action_id:start.action_id,action_type:actionType,warning_level:actionType==="warning"?level:null,dm_status:dmStatus,dm_error:dmError,channel_status:"sent",removed_role_count:roleResult.removedRoleCount||0,manual_override:Boolean(manualOverride)};
+  return {ok:completion.status==="completed",action_id:start.action_id,action_type:actionType,warning_level:actionType==="warning"?level:null,dm_status:dmStatus,dm_error:dmError,channel_status:"sent",removed_role_count:roleResult.removedRoleCount||0,manual_override:Boolean(manualOverride),display_absence_days:Math.max(0,Math.floor(Number(absenceDays)||0))};
 }
 async function processAttendanceAdminNotifications(cfg, dashboard) {
   if (!/^\d{15,22}$/.test(String(cfg.adminAlertsChannelId || ""))) {
@@ -737,22 +958,17 @@ async function processAttendanceAdminNotifications(cfg, dashboard) {
   const activeMemberIds = new Set(activeMembers.map(member => String(member.discord_user_id)));
 
   for (const member of activeMembers) {
-    const currentLevel = member.warning_status === "dismissed" ? 0 : Number(member.warning_level || 0);
+    const currentLevel = Number(member.warning_level || 0);
     const stage = currentLevel + 1;
     if (stage < 1 || stage > 3 || !member.absence_started_at) continue;
-    const lastActionMs = Date.parse(member.warning_updated_at || "");
-    const nextAllowedAt = currentLevel > 0 && Number.isFinite(lastActionMs)
-      ? lastActionMs + 7 * 86400000
-      : 0;
-    const absenceDueAt = Date.parse(member.absence_started_at) + stage * 7 * 86400000;
-    const dueAtMs = Math.max(absenceDueAt, nextAllowedAt);
+    const dueAtMs = attendanceDisciplineDueAt(member);
     const reminderAtMs = dueAtMs - 86400000;
     const days = Number(member.days_since_last || 0);
-    if (!Number.isFinite(dueAtMs) || Date.now() < reminderAtMs || Date.now() >= dueAtMs) continue;
+    if (!Number.isFinite(dueAtMs) || days < 7 || Date.now() < reminderAtMs || Date.now() >= dueAtMs) continue;
     const dueAt = new Date(dueAtMs);
     const stageLabel = stage === 1 ? "الإنذار الأول" : stage === 2 ? "الإنذار الثاني" : "الفصل التلقائي";
     const result = await queueAdminAlert(adminConfig, {
-      alertKey: "warning-due:" + member.discord_user_id + ":" + stage + ":" + member.absence_started_at,
+      alertKey: "warning-due:" + member.discord_user_id + ":" + stage + ":" + dueAtMs,
       alertType: "warning_due",
       discordUserId: member.discord_user_id,
       payload: {
@@ -851,16 +1067,11 @@ async function processAutomaticAttendanceDiscipline(cfg) {
     .filter(member => member.is_swat_member && !member.is_attendance_exempt && !member.is_on_approved_leave &&
       member.discord_user_id !== process.env.DISCORD_OWNER_ID)
     .map(member => {
-      const dismissed = member.warning_status === "dismissed";
-      const currentLevel = dismissed ? 0 : Number(member.warning_level || 0);
-      const lastActionMs = Date.parse(member.warning_updated_at || "");
-      const nextAllowedAtMs = currentLevel > 0 && Number.isFinite(lastActionMs)
-        ? lastActionMs + 7 * 86400000
-        : 0;
-      return { ...member, next_stage: currentLevel + 1, next_allowed_at_ms: nextAllowedAtMs };
+      const currentLevel = Number(member.warning_level || 0);
+      return { ...member, next_stage: currentLevel + 1, next_allowed_at_ms: attendanceDisciplineDueAt(member) };
     })
     .filter(member => member.next_stage >= 1 && member.next_stage <= 3 &&
-      Number(member.days_since_last) >= member.next_stage * 7 &&
+      Number(member.days_since_last) >= 7 &&
       Date.now() >= member.next_allowed_at_ms)
     .sort((a, b) => Number(b.days_since_last) - Number(a.days_since_last));
 
@@ -874,26 +1085,40 @@ async function processAutomaticAttendanceDiscipline(cfg) {
   const results = [];
 
   // Limit the amount of Discord work per minute, but keep scanning the full due queue.
-  for (const candidate of candidates) {
+  for (const initialCandidate of candidates) {
     if (processed >= 3) break;
+    let candidate = initialCandidate;
+    let [latestStamp, latestOverrideAt, latestAbsenceCountOverrideAt] = await Promise.all([
+      latestAttendanceForMember(cfg, candidate.discord_user_id),
+      latestAttendanceOverrideAt(cfg, candidate.discord_user_id),
+      latestAttendanceAbsenceCountOverrideAt(cfg, candidate.discord_user_id)
+    ]);
+    if ((latestStamp?.first_seen_at || null) !== (candidate.last_actual_attendance_at || null) ||
+        (latestOverrideAt || null) !== (candidate.attendance_overrides_updated_at || null) ||
+        (latestAbsenceCountOverrideAt || null) !== (candidate.absence_count_override_updated_at || null)) {
+      const refreshedDashboard = await listAttendanceDashboard(cfg);
+      const refreshed = refreshedDashboard.members.find(member => String(member.discord_user_id) === String(candidate.discord_user_id));
+      if (!refreshed || !refreshed.is_swat_member || refreshed.is_attendance_exempt ||
+          refreshed.is_on_approved_leave || refreshed.discord_user_id === process.env.DISCORD_OWNER_ID) continue;
+      const refreshedLevel = Number(refreshed.warning_level || 0);
+      candidate = { ...refreshed, next_stage: refreshedLevel + 1 };
+      if (candidate.next_stage < 1 || candidate.next_stage > 3 ||
+          Number(candidate.days_since_last) < 7 || Date.now() < attendanceDisciplineDueAt(candidate)) continue;
+      [latestStamp, latestOverrideAt, latestAbsenceCountOverrideAt] = await Promise.all([
+        latestAttendanceForMember(cfg, candidate.discord_user_id),
+        latestAttendanceOverrideAt(cfg, candidate.discord_user_id),
+        latestAttendanceAbsenceCountOverrideAt(cfg, candidate.discord_user_id)
+      ]);
+    }
     const stage = candidate.next_stage;
-    const latestStamp = await latestAttendanceForMember(cfg, candidate.discord_user_id);
-    const sameStampAsDashboard =
-      (latestStamp?.first_seen_at || null) === (candidate.last_attendance_at || null);
-    const absence = sameStampAsDashboard
-      ? {
-          days: Number(candidate.days_since_last) || 0,
-          startedAt: candidate.absence_started_at || new Date().toISOString()
-        }
-      : elapsedAbsenceDays(
-          latestStamp,
-          candidate.registered_at,
-          dashboard.attendance_started_at,
-          new Date()
-        );
-    if (absence.days < stage * 7) continue;
+    const absence = {
+      days: Number(candidate.days_since_last) || 0,
+      startedAt: candidate.absence_started_at || new Date().toISOString()
+    };
+    if (absence.days < 7 || Date.now() < attendanceDisciplineDueAt(candidate)) continue;
 
-    const eventKey = "attendance:" + candidate.discord_user_id + ":" + stage + ":" + absence.startedAt;
+    const eventBucket = Math.max(1, Math.floor(absence.days / 7));
+    const eventKey = "attendance:" + candidate.discord_user_id + ":" + stage + ":" + absence.startedAt + ":" + eventBucket;
     const claim = await rpc(cfg, "claim_swat_attendance_discipline", {
       p_event_key: eventKey,
       p_discord_user_id: candidate.discord_user_id,
@@ -910,31 +1135,10 @@ async function processAutomaticAttendanceDiscipline(cfg) {
         });
         continue;
       }
-
-      const freshSubject = await currentDisciplinaryState(cfg, candidate.discord_user_id);
-      // A completed dismissal is terminal until the member is deliberately re-added to SWAT;
-      // if the role was re-added, the existing database workflow permits a new Warning 1 cycle.
-      if (stage === 3 && freshSubject.status === "dismissed") {
+      const liveWarningLevel = warningLevelFromDiscordRoles(latestMember.roles, cfg);
+      if (liveWarningLevel !== Number(candidate.warning_level || 0) || liveWarningLevel + 1 !== stage) {
         await rpc(cfg, "complete_swat_attendance_discipline", {
           p_event_key: eventKey, p_success: true, p_error_code: null
-        });
-        continue;
-      }
-      const freshLevel = freshSubject.status === "dismissed"
-        ? 0
-        : Number(freshSubject.warning_level || 0);
-      const freshStage = freshLevel + 1;
-      if (freshStage !== stage) {
-        await rpc(cfg, "complete_swat_attendance_discipline", {
-          p_event_key: eventKey, p_success: true, p_error_code: null
-        });
-        continue;
-      }
-      const lastActionMs = Date.parse(freshSubject.last_action_at || "");
-      if (freshLevel > 0 && Number.isFinite(lastActionMs) &&
-          Date.now() - lastActionMs < 7 * 86400000) {
-        await rpc(cfg, "complete_swat_attendance_discipline", {
-          p_event_key: eventKey, p_success: false, p_error_code: "next_disciplinary_stage_not_due"
         });
         continue;
       }
@@ -965,25 +1169,33 @@ async function processAutomaticAttendanceDiscipline(cfg) {
       }
 
       // Re-check the stamp immediately before any role or disciplinary change.
-      const finalStamp = await latestAttendanceForMember(cfg, candidate.discord_user_id);
-      const sameFinalStamp = (finalStamp?.first_seen_at || null) === (latestStamp?.first_seen_at || null);
-      const finalAbsence = sameFinalStamp
-        ? absence
-        : elapsedAbsenceDays(
-            finalStamp,
-            candidate.registered_at,
-            dashboard.attendance_started_at,
-            new Date()
-          );
-      if (finalAbsence.days < stage * 7 || finalAbsence.startedAt !== absence.startedAt) {
+      const [finalStamp, finalOverrideAt, finalAbsenceCountOverrideAt, finalEligibilityMarkers] = await Promise.all([
+        latestAttendanceForMember(cfg, candidate.discord_user_id),
+        latestAttendanceOverrideAt(cfg, candidate.discord_user_id),
+        latestAttendanceAbsenceCountOverrideAt(cfg, candidate.discord_user_id),
+        latestAttendanceEligibilityMarkers(cfg, candidate.discord_user_id)
+      ]);
+      if ((finalStamp?.first_seen_at || null) !== (latestStamp?.first_seen_at || null) ||
+          (finalOverrideAt || null) !== (latestOverrideAt || null) ||
+          (finalAbsenceCountOverrideAt || null) !== (latestAbsenceCountOverrideAt || null) ||
+          finalEligibilityMarkers.profile_created_at !== (candidate.attendance_profile_created_at || null) ||
+          finalEligibilityMarkers.attendance_restarted_at !== (candidate.attendance_restarted_at || null) ||
+          finalEligibilityMarkers.swat_assignment_started_at !== (candidate.swat_assignment_started_at || null) ||
+          (latestMember.joined_at || null) !== (candidate.guild_joined_at || null)) {
         await rpc(cfg, "complete_swat_attendance_discipline", {
-          p_event_key: eventKey, p_success: true, p_error_code: null
+          p_event_key: eventKey, p_success: false, p_error_code: "attendance_state_changed_before_action"
         });
         continue;
       }
 
       const action = await applyAutomaticAttendanceAction(
-        cfg, actor, candidate.discord_user_id, stage, finalAbsence.days, finalAbsence.startedAt
+        cfg, actor, candidate.discord_user_id, stage, absence.days, absence.startedAt, null,
+        candidate.absence_count_override_active ? {
+          effective_date: candidate.absence_count_override_effective_date,
+          base_days: candidate.absence_count_override_base_days
+        } : null,
+        null,
+        liveWarningLevel
       );
       if (action.skipped) {
         await rpc(cfg, "complete_swat_attendance_discipline", {
@@ -1118,12 +1330,18 @@ async function processExpiredWarningRoles(cfg) {
   }
   return { ok: failed === 0, processed: due.length, removed, failed, results };
 }
-async function updateMemberRoles(cfg, targetId, level, dismiss) {
+async function updateMemberRoles(cfg, targetId, level, dismiss, expectedWarningLevel = null, allowAlreadyApplied = false) {
   const [member, guild] = await Promise.all([
     discord(cfg, "/guilds/" + cfg.guildId + "/members/" + targetId),
     loadGuildRoleData(cfg)
   ]);
   const originalRoles = [...(member.roles || [])];
+  const currentWarningLevel = warningLevelFromDiscordRoles(originalRoles, cfg);
+  const alreadyApplied = dismiss ? originalRoles.length === 0 : currentWarningLevel === Number(level);
+  if (expectedWarningLevel !== null && currentWarningLevel !== Number(expectedWarningLevel) &&
+      !(allowAlreadyApplied && alreadyApplied)) {
+    throw Object.assign(new Error("تغيّرت رتبة التحذير في Discord قبل تطبيق الإجراء."), { status: 409, code: "attendance_warning_role_changed" });
+  }
   const current = new Set(originalRoles);
   const warningIds = Object.values(cfg.warningRoles);
   if (!dismiss) {
@@ -1158,6 +1376,32 @@ async function updateMemberRoles(cfg, targetId, level, dismiss) {
   return {
     member, originalRoles, appliedRoles: roles,
     removedRoleCount: originalRoles.filter(id => !current.has(id)).length
+  };
+}
+
+async function pendingDisciplinaryAction(cfg, targetId) {
+  const query = new URLSearchParams({
+    discord_user_id: "eq." + String(targetId),
+    status: "eq.pending",
+    select: "id,action_type,warning_level,created_at,role_sync_status,dm_status,channel_status",
+    order: "created_at.desc",
+    limit: "1"
+  });
+  const response = await db(cfg, "disciplinary_actions?" + query.toString());
+  if (!response.ok) return null;
+  const rows = await response.json();
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row) return null;
+  return {
+    id: row.id,
+    discord_user_id: String(targetId),
+    status: "pending",
+    action_type: row.action_type,
+    warning_level: Number(row.warning_level || 0),
+    created_at: row.created_at,
+    role_sync_status: row.role_sync_status,
+    dm_status: row.dm_status,
+    channel_status: row.channel_status
   };
 }
 async function restoreMemberRoles(cfg, targetId, originalRoles) {
@@ -1205,7 +1449,7 @@ function formatRiyadhDate(value) {
     timeStyle: "short"
   }).format(new Date(value)) + " بتوقيت الرياض";
 }
-function buildDisciplinaryEmbed(action, level, target, reason, details, actor, actionId, expiresAt) {
+function buildDisciplinaryEmbed(action, level, target, reason, details, actor, actionId, expiresAt, attendanceAutomation = false) {
   const dismissed = action === "dismissal";
   const actionLabel = dismissed ? "FIRED" : "WARNING " + level;
   const fields = [
@@ -1227,17 +1471,21 @@ function buildDisciplinaryEmbed(action, level, target, reason, details, actor, a
     ...(target.avatarUrl ? { thumbnail: { url: target.avatarUrl } } : {}),
     author: { name: "S.W.A.T. REDLINE • OFFICIAL DISCIPLINARY RECORD" },
     title: dismissed ? "⛔ MEMBER FIRED" : "⚠️ OFFICIAL " + actionLabel,
-    description: dismissed
-      ? "تم تسجيل قرار فصل العضو من إدارة S.W.A.T. REDLINE."
-      : "تم إصدار وتسجيل إنذار رسمي وفقًا للوائح S.W.A.T. REDLINE.",
+    description: attendanceAutomation
+      ? (dismissed
+        ? "أصدر نظام البصمة هذا القرار تلقائيًا بعد رصد عدم تسجيل بصمة يومية لمدة 7 أيام متتالية أو أكثر."
+        : "أصدر نظام البصمة هذا الإنذار تلقائيًا بعد رصد عدم تسجيل بصمة يومية لمدة 7 أيام متتالية أو أكثر.")
+      : dismissed
+        ? "تم تسجيل قرار فصل العضو من إدارة S.W.A.T. REDLINE."
+        : "تم إصدار وتسجيل إنذار رسمي وفقًا للوائح S.W.A.T. REDLINE.",
     color: dismissed ? 0xB4232D : 0xD99A24,
     fields,
     footer: { text: "S.W.A.T. REDLINE • DISCIPLINARY & COMPLIANCE" },
     timestamp: new Date().toISOString()
   };
 }
-function disciplinaryNoticeEmbed(action, level, target, reason, details, actor, actionId, expiresAt) {
-  return buildDisciplinaryEmbed(action, level, target, reason, details, actor, actionId, expiresAt);
+function disciplinaryNoticeEmbed(action, level, target, reason, details, actor, actionId, expiresAt, attendanceAutomation = false) {
+  return buildDisciplinaryEmbed(action, level, target, reason, details, actor, actionId, expiresAt, attendanceAutomation);
 }
 async function findDisciplinaryMessage(cfg, channelId, actionId) {
   const messages = await discord(cfg, "/channels/" + encodeURIComponent(channelId) + "/messages?limit=50");
@@ -1246,7 +1494,19 @@ async function findDisciplinaryMessage(cfg, channelId, actionId) {
     (embed.fields || []).some(field => field.name === "الرقم المرجعي" && String(field.value) === String(actionId))
   )) || null;
 }
-async function sendOrReuseDirectNotice(cfg, targetId, embed, actionId) {
+async function sendDirectNotice(cfg, targetId, embed, cardImageBytes = null, cardType = "dismissal") {
+  const dm = await discord(cfg, "/users/@me/channels", {
+    method: "POST", body: JSON.stringify({ recipient_id: targetId })
+  });
+  if (!dm?.id) throw Object.assign(new Error("لم يتمكن ديسكورد من إنشاء محادثة خاصة مع هذا العضو."), { code: "dm_channel_missing" });
+  const sent = await discord(cfg, "/channels/" + dm.id + "/messages", {
+    method: "POST",
+    body: disciplinaryMessageBody({ embeds: [embed], components: portalLinkComponents(), allowed_mentions: { parse: [] } }, cardImageBytes, cardType)
+  });
+  if (!sent?.id) throw Object.assign(new Error("لم يؤكد ديسكورد إرسال الرسالة الخاصة."), { code: "dm_message_missing" });
+  return { channelId: dm.id, messageId: sent.id };
+}
+async function sendOrReuseDirectNotice(cfg, targetId, embed, actionId, cardImageBytes = null, cardType = "dismissal") {
   const dm = await discord(cfg, "/users/@me/channels", {
     method: "POST", body: JSON.stringify({ recipient_id: targetId })
   });
@@ -1255,7 +1515,7 @@ async function sendOrReuseDirectNotice(cfg, targetId, embed, actionId) {
   if (existing?.id) return { channelId: dm.id, messageId: existing.id, reused: true };
   const sent = await discord(cfg, "/channels/" + dm.id + "/messages", {
     method: "POST",
-    body: JSON.stringify({ embeds: [embed], components: portalLinkComponents(), allowed_mentions: { parse: [] } })
+    body: disciplinaryMessageBody({ embeds: [embed], components: portalLinkComponents(), allowed_mentions: { parse: [] } }, cardImageBytes, cardType)
   });
   if (!sent?.id) throw Object.assign(new Error("لم يؤكد ديسكورد إرسال الرسالة الخاصة."), { code: "dm_message_missing" });
   return { channelId: dm.id, messageId: sent.id, reused: false };
@@ -1264,8 +1524,8 @@ async function deleteDirectNotice(cfg, dm) {
   if (!dm?.channelId || !dm?.messageId) return;
   await discord(cfg, "/channels/" + dm.channelId + "/messages/" + dm.messageId, { method: "DELETE" });
 }
-function announcementEmbed(action, level, target, reason, details, actor, actionId, expiresAt) {
-  return buildDisciplinaryEmbed(action, level, target, reason, details, actor, actionId, expiresAt);
+function announcementEmbed(action, level, target, reason, details, actor, actionId, expiresAt, attendanceAutomation = false) {
+  return buildDisciplinaryEmbed(action, level, target, reason, details, actor, actionId, expiresAt, attendanceAutomation);
 }
 function portalLinkComponents() {
   const configuredHost = process.env.SITE_URL || "swat-redline.swat-redline.workers.dev";
@@ -1296,14 +1556,14 @@ async function loadDisciplinaryMentionSettings(cfg) {
     targetMentionEnabled: values.disciplinaryTargetMentionEnabled !== false
   };
 }
-async function sendAnnouncement(cfg, embed, targetId) {
+async function sendAnnouncement(cfg, embed, targetId, cardImageBytes = null, cardType = "dismissal") {
   const mentionSettings = await loadDisciplinaryMentionSettings(cfg);
   const roleMention = mentionSettings.swatRoleMentionEnabled ? "<@&" + cfg.notificationRoleId + ">" : null;
   const memberMention = mentionSettings.targetMentionEnabled ? "<@" + targetId + ">" : null;
   const content = [roleMention, memberMention].filter(Boolean).join(" ");
   return discord(cfg, "/channels/" + cfg.channelId + "/messages", {
     method: "POST",
-    body: JSON.stringify({
+    body: disciplinaryMessageBody({
       ...(content ? { content } : {}),
       embeds: [embed],
       components: portalLinkComponents(),
@@ -1312,8 +1572,222 @@ async function sendAnnouncement(cfg, embed, targetId) {
         roles: mentionSettings.swatRoleMentionEnabled ? [cfg.notificationRoleId] : [],
         users: mentionSettings.targetMentionEnabled ? [targetId] : []
       }
-    })
+    }, cardImageBytes, cardType)
   });
+}
+async function renderDisciplinaryCard(cfg, targetProfile, cardType) {
+  const response = await fetch(cfg.base + "/functions/v1/render-disciplinary-card", {
+    method: "POST",
+    headers: { apikey: cfg.key, Authorization: "Bearer " + cfg.key, "Content-Type": "application/json" },
+    body: JSON.stringify({ card_type: cardType, member_name: targetProfile.name, avatar_url: targetProfile.avatarUrl }),
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 220);
+    throw Object.assign(new Error("card_renderer_http_" + response.status), { status: response.status, detail });
+  }
+  const result = await response.json();
+  if (!result || result.ok !== true || result.card_type !== cardType || typeof result.image_base64 !== "string") {
+    throw new Error("card_renderer_response_invalid");
+  }
+  return decodeMessageCardImage("data:image/png;base64," + result.image_base64);
+}
+async function resumePendingDisciplinaryAction(cfg, user, targetId, actionId) {
+  const query = new URLSearchParams({
+    id: "eq." + actionId,
+    discord_user_id: "eq." + targetId,
+    status: "eq.pending",
+    select: "id,discord_user_id,target_name,action_type,warning_level,reason,details,actor_discord_id,actor_name,status,created_at,warning_expires_at,dm_channel_id,dm_message_id,channel_message_id"
+  });
+  const response = await db(cfg, "disciplinary_actions?" + query.toString());
+  if (!response.ok) throw Object.assign(new Error("تعذّر تحميل الإجراء التأديبي المعلّق."), { status: 503 });
+  const action = (await response.json())[0];
+  if (!action) throw Object.assign(new Error("لم يعد هذا الإجراء معلّقًا. حدّث السجل قبل إصدار إجراء جديد."), { status: 409 });
+  if (!user.isOwner && String(action.actor_discord_id) !== String(user.id)) {
+    throw Object.assign(new Error("استكمال الطلب المعلّق متاح لمن بدأه أو لمالك السيرفر فقط."), { status: 403 });
+  }
+
+  const level = Number(action.warning_level);
+  const actionType = action.action_type;
+  if (!((actionType === "warning" && WARNING_LEVELS.includes(level)) || (actionType === "dismissal" && level === 3))) {
+    throw Object.assign(new Error("بيانات الإجراء المعلّق غير صالحة."), { status: 409 });
+  }
+  if (targetId === process.env.DISCORD_OWNER_ID) {
+    throw Object.assign(new Error("لا يمكن اتخاذ إجراء تأديبي ضد المالك المحمي."), { status: 403 });
+  }
+
+  const member = await getGuildMemberOrNull(cfg, targetId);
+  if (!member?.user?.id || !Array.isArray(member.roles)) {
+    throw Object.assign(new Error("تعذّر التحقق من عضوية الهدف الحالية في Discord."), { status: 404 });
+  }
+  const targetProfile = {
+    id: targetId,
+    name: discordName(member) || action.target_name || "Discord member",
+    avatarUrl: discordAvatarUrl(member, cfg.guildId)
+  };
+  const actorName = String(action.actor_name || user.displayName || user.username || "S.W.A.T. Admin");
+  const reason = String(action.reason || "");
+  const details = String(action.details || "");
+  const attendancePolicyAction = details.includes("ATTENDANCE_POLICY_ACTION");
+  const subject = await currentDisciplinaryState(cfg, targetId);
+  const expectedLevel = Number(subject.warning_level || 0) + 1;
+  if (!attendancePolicyAction && (subject.status === "dismissed" || expectedLevel !== level ||
+      (actionType === "dismissal" && Number(subject.warning_level || 0) !== 2))) {
+    throw Object.assign(new Error("تغيّرت حالة العضو منذ إنشاء الطلب؛ لم أغيّر الرتب أو السجل. حدّث الحالة وراجعها يدويًا."), { status: 409 });
+  }
+  if (attendancePolicyAction) {
+    const liveWarningLevel = warningLevelFromDiscordRoles(member.roles, cfg);
+    const alreadyApplied = actionType === "warning"
+      ? liveWarningLevel === level
+      : !member.roles.includes(cfg.swatRoleId) && member.roles.length === 0;
+    const stillAtExpectedStage = actionType === "warning"
+      ? member.roles.includes(cfg.swatRoleId) && liveWarningLevel === level - 1
+      : member.roles.includes(cfg.swatRoleId) && liveWarningLevel === 2;
+    if (!alreadyApplied && !stillAtExpectedStage) {
+      throw Object.assign(new Error("تغيّرت رتب Discord منذ إنشاء طلب البصمة؛ لم أرسل إعلانًا جديدًا."), { status: 409 });
+    }
+  }
+  if (!reason.trim()) throw Object.assign(new Error("سبب الإجراء المعلّق غير موجود؛ لم يتم استكماله."), { status: 409 });
+
+  const cardType = actionType === "dismissal" ? "dismissal" : level === 1 ? "warning1" : "warning2";
+  const createdMs = Date.parse(action.created_at || "");
+  const expiresAt = actionType === "warning"
+    ? action.warning_expires_at || new Date((Number.isFinite(createdMs) ? createdMs : Date.now()) + warningValidityDays(level) * 86400000).toISOString()
+    : null;
+  if (expiresAt && Date.parse(expiresAt) <= Date.now()) {
+    throw Object.assign(new Error("انتهت مدة الطلب المعلّق قبل استكماله؛ لم أرسل إعلانًا جديدًا. يلزم مراجعة السجل يدويًا."), { status: 409 });
+  }
+  let cardImageBytes = null;
+  try {
+    cardImageBytes = await renderDisciplinaryCard(cfg, targetProfile, cardType);
+  } catch (error) {
+    if (actionType === "dismissal") {
+      throw Object.assign(new Error("تعذّر تجهيز بطاقة FIRED؛ لم تُستكمل إزالة الرتب."), { status: 503, detail: error.message });
+    }
+    console.warn("Pending warning card rendering failed; resuming without an image:", error?.status || error?.message || "unknown");
+  }
+
+  const roleSyncStatus = "succeeded";
+  let removedRoleCount = 0;
+  if (actionType === "warning") {
+    if (!member.roles.includes(cfg.swatRoleId)) {
+      throw Object.assign(new Error("العضو لا يحمل رتبة S.W.A.T الحالية في Discord؛ لم أغيّر الرتب أو أكملت السجل."), { status: 409 });
+    }
+    const warningRoleIds = [...new Set(Object.values(cfg.warningRoles).map(String))];
+    const currentWarningRoleIds = member.roles.filter(roleId => warningRoleIds.includes(String(roleId)));
+    const expectedRoleId = String(cfg.warningRoles[level]);
+    const previousLevel = attendancePolicyAction ? level - 1 : Number(subject.warning_level || 0);
+    const previousRoleId = previousLevel > 0 ? String(cfg.warningRoles[previousLevel]) : null;
+    const hasExpectedRole = currentWarningRoleIds.length === 1 && String(currentWarningRoleIds[0]) === expectedRoleId;
+    const hasPreviousRole = currentWarningRoleIds.length === 1 && previousRoleId && String(currentWarningRoleIds[0]) === previousRoleId;
+    if (currentWarningRoleIds.length > 1 || (currentWarningRoleIds.length === 1 && !hasExpectedRole && !hasPreviousRole)) {
+      throw Object.assign(new Error("رتب الإنذار الحالية لا تطابق هذا الطلب؛ لم أغيّرها. راجع رتب العضو في Discord قبل المتابعة."), { status: 409 });
+    }
+    const roleData = await loadGuildRoleData(cfg);
+    const unmanageableWarningRole = warningRoleIds.some(roleId => {
+      const role = roleData.byId.get(roleId);
+      return !role || role.managed || role.position >= roleData.botTop.position;
+    });
+    if (unmanageableWarningRole) {
+      throw Object.assign(new Error("رتبة إنذار واحدة على الأقل أعلى من رتبة البوت أو غير قابلة للإدارة؛ لم يُعتمد الطلب."), { status: 409 });
+    }
+    if (!hasExpectedRole) {
+      const roleResult = await updateMemberRoles(cfg, targetId, level, false, attendancePolicyAction ? level - 1 : null);
+      removedRoleCount = roleResult.removedRoleCount || 0;
+    }
+  } else if (member.roles.length > 0) {
+    const roleResult = await updateMemberRoles(cfg, targetId, 3, true, attendancePolicyAction ? 2 : null);
+    removedRoleCount = roleResult.removedRoleCount || 0;
+  }
+
+  let dmStatus = "skipped", dmError = null, dmResult = null;
+  let dmAllowed = false;
+  try {
+    dmAllowed = await memberPrivateNotificationsEnabled(cfg, targetId);
+  } catch (error) {
+    dmStatus = "failed";
+    dmError = String(error.code || error.message || "dm_preference_lookup_failed").slice(0, 100);
+  }
+  const noticeEmbed = attendancePolicyAction
+    ? disciplinaryNoticeEmbed(actionType, level, targetProfile, "عدم تسجيل البصمة اليومية لمدة 7 أيام متتالية أو أكثر.", "", "S.W.A.T. REDLINE • نظام البصمة الآلي", action.id, expiresAt, true)
+    : disciplinaryNoticeEmbed(actionType, level, targetProfile, reason, details, actorName, action.id, expiresAt);
+  if (dmAllowed) {
+    try {
+      dmResult = await sendOrReuseDirectNotice(cfg, targetId, noticeEmbed, action.id, cardImageBytes, cardType);
+      dmStatus = "sent";
+    } catch (error) {
+      dmStatus = "failed";
+      dmError = String(error.code || error.message || "dm_delivery_failed").slice(0, 100);
+      console.warn("Pending disciplinary DM could not be reconciled:", dmError);
+    }
+  }
+
+  let channelMessage;
+  try {
+    channelMessage = await findDisciplinaryMessage(cfg, cfg.channelId, action.id);
+    if (!channelMessage) {
+      channelMessage = await sendAnnouncement(cfg,
+        attendancePolicyAction
+          ? announcementEmbed(actionType, level, targetProfile, "عدم تسجيل البصمة اليومية لمدة 7 أيام متتالية أو أكثر.", "", "S.W.A.T. REDLINE • نظام البصمة الآلي", action.id, expiresAt, true)
+          : announcementEmbed(actionType, level, targetProfile, reason, details, actorName, action.id, expiresAt),
+        targetId, cardImageBytes, cardType);
+    }
+    if (!channelMessage?.id) throw new Error("لم يؤكد Discord وجود إعلان الإجراء أو إرساله.");
+  } catch (error) {
+    throw Object.assign(new Error("تمت مطابقة الرتبة، لكن تعذّر التحقق من إعلان قناة التحذيرات. بقي الطلب معلّقًا؛ أعد الاستكمال بعد إصلاح اتصال القناة."), {
+      status: 502,
+      detail: String(error.code || error.message || "channel_reconciliation_failed").slice(0, 120)
+    });
+  }
+
+  const completionInput = {
+    p_action_id: action.id,
+    p_role_sync_status: roleSyncStatus,
+    p_dm_status: dmStatus,
+    p_dm_channel_id: dmResult?.channelId || action.dm_channel_id || null,
+    p_dm_message_id: dmResult?.messageId || action.dm_message_id || null,
+    p_channel_status: "sent",
+    p_channel_message_id: channelMessage.id || action.channel_message_id || null,
+    p_warning_expires_at: expiresAt,
+    p_error_code: dmStatus === "failed" ? "dm_failed:" + dmError : null
+  };
+  let completion;
+  try {
+    completion = await rpc(cfg, "complete_disciplinary_action_v2", completionInput);
+  } catch {
+    completion = await rpc(cfg, "complete_disciplinary_action_v2", completionInput);
+  }
+  if (completion?.status !== "completed") {
+    throw Object.assign(new Error("تمت مطابقة Discord لكن قاعدة البيانات لم تؤكد إغلاق الطلب؛ حدّث السجل قبل أي إجراء آخر."), { status: 502 });
+  }
+
+  try {
+    await forwardAuditToDiscord(user, {
+      action: actionType === "dismissal" ? "delete" : "create",
+      entity_type: "disciplinary_action",
+      entity_id: action.id,
+      details: {
+        type: "استكمال إجراء تأديبي معلّق",
+        detail: "تم استكمال " + (actionType === "dismissal" ? "قرار الفصل" : "الإنذار " + level) + " للعضو " + targetProfile.name + " بعد التحقق من Discord.",
+        target_discord_id: targetId,
+        resumed_pending_action: true
+      }
+    });
+  } catch (error) {
+    console.error("Pending disciplinary completion audit forwarding failed:", error?.message || "unknown");
+  }
+  return {
+    ok: true,
+    resumed: true,
+    action_id: action.id,
+    action_type: actionType,
+    warning_level: actionType === "warning" ? level : null,
+    dm_status: dmStatus,
+    dm_error: dmError,
+    channel_status: "sent",
+    removed_role_count: removedRoleCount,
+    message: actionType === "dismissal" ? "تم استكمال طلب الفصل المعلّق." : "تم استكمال " + (level === 1 ? "الإنذار الأول" : "الإنذار الثاني") + " المعلّق وتحديث سجل العضو."
+  };
 }
 async function appendAttendanceAdminAudit(cfg, user, event) {
   const row = await db(cfg, "audit_logs", {
@@ -1358,7 +1832,7 @@ export default async function handler(req, res) {
       return json(res, 405, { error: "طريقة الطلب غير مسموح بها." });
     }
     if (!cronAuthorized(req)) return json(res, 401, { error: "يلزم التحقق من صلاحية مهمة الجدولة." });
-    const cronCfg = config();
+    const cronCfg = getConfig();
     if (cronCfg.error) return json(res, 503, { error: cronCfg.error });
     try {
       const expiry = await processExpiredWarningRoles(cronCfg);
@@ -1378,7 +1852,7 @@ export default async function handler(req, res) {
   if (requestUrl.searchParams.get("attention_alerts") === "1") {
     return attentionAlertsApi(req, res, user);
   }
-  const cfg = config();
+  const cfg = getConfig();
   if (cfg.error) return json(res, 503, { error: cfg.error });
   try {
     const params = new URL(req.url, "https://portal.invalid").searchParams;
@@ -1403,9 +1877,42 @@ export default async function handler(req, res) {
     if (req.method === "GET" && new URL(req.url, "https://portal.invalid").searchParams.get("access") === "1") {
       return json(res, 200, { authorized: true });
     }
+    if (req.method === "GET" && params.get("dismissal_card_member") === "1") {
+      const targetId = String(params.get("discord_user_id") || "").trim();
+      if (!/^\d{15,22}$/.test(targetId)) {
+        return json(res, 400, { error: "معرّف عضو Discord غير صالح." });
+      }
+      try {
+        const member = await discord(cfg, "/guilds/" + cfg.guildId + "/members/" + targetId);
+        if (!member?.user?.id) {
+          return json(res, 502, { error: "لم يرجع Discord بيانات العضو المطلوبة." });
+        }
+        return json(res, 200, {
+          member: {
+            id: String(member.user.id),
+            name: discordName(member),
+            avatar_url: discordAvatarUrl(member, cfg.guildId)
+          }
+        });
+      } catch (error) {
+        const status = Number(error?.status || 0);
+        if (status === 404) {
+          return json(res, 404, { error: "هذا العضو غير موجود حاليًا في سيرفر Discord." });
+        }
+        console.error("Disciplinary card member lookup failed:", status, error?.code || error?.message || "unknown");
+        return json(res, 502, {
+          error: status === 403
+            ? "البوت لا يستطيع قراءة هذا العضو من Discord. تحقق من صلاحياته وعضويته في السيرفر."
+            : "تعذّر جلب صورة واسم العضو من Discord. حاول مرة أخرى بعد قليل."
+        });
+      }
+    }
     if (req.method === "GET" && params.get("attendance") === "1") {
       const data = await listAttendanceDashboard(cfg);
-      return json(res, 200, data);
+      return json(res, 200, {
+        ...data,
+        owner_attendance_controls: Boolean(user.isOwner && user.id === process.env.DISCORD_OWNER_ID)
+      });
     }
     if (req.method === "GET" && params.get("leave_requests") === "1") {
       const q = new URLSearchParams({
@@ -1430,6 +1937,194 @@ export default async function handler(req, res) {
     if (body.action === "submit_attendance_leave") await requireActiveStaff(cfg, user);
     else await requireManager(cfg, user);
 
+    if (body.action === "resume_pending") {
+      const targetId = String(body.discord_user_id || "");
+      const actionId = String(body.action_id || "");
+      if (!/^\d{15,22}$/.test(targetId) ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actionId)) {
+        return json(res, 400, { ok: false, error: "بيانات الإجراء المعلّق غير صحيحة." });
+      }
+      try {
+        const result = await resumePendingDisciplinaryAction(cfg, user, targetId, actionId);
+        return json(res, 200, result);
+      } catch (error) {
+        console.error("Pending disciplinary action recovery failed:", error?.detail || error?.message || "unknown");
+        return json(res, error.status || 502, { ok: false, error: error.message || "تعذّر استكمال الإجراء المعلّق." });
+      }
+    }
+
+    if (body.action === "save_attendance_absence_count_override") {
+      if (!user.isOwner || !process.env.DISCORD_OWNER_ID || user.id !== process.env.DISCORD_OWNER_ID) {
+        return json(res, 403, { error: "تعديل عداد الغياب متاح لمالك السيرفر فقط." });
+      }
+      const targetId = String(body.discord_user_id || "");
+      const absenceDays = Number(body.absence_days);
+      const bypassCooldown = body.bypass_disciplinary_cooldown === true;
+      const today = riyadhDateKey(new Date());
+      if (!/^\d{15,22}$/.test(targetId) || targetId === process.env.DISCORD_OWNER_ID ||
+          !Number.isInteger(absenceDays) || absenceDays < 0 || absenceDays > 90) {
+        return json(res, 400, { error: "اختر عضوًا نشطًا وأدخل عدد غياب صحيحًا من 0 إلى 90." });
+      }
+      const profileQuery = new URLSearchParams({
+        discord_user_id: "eq." + targetId, is_active: "eq.true", is_banned: "eq.false",
+        select: "discord_user_id,display_name,username", limit: "1"
+      });
+      const profileResponse = await db(cfg, "staff_profiles?" + profileQuery.toString());
+      if (!profileResponse.ok) return json(res, 503, { error: "تعذّر التحقق من ملف العضو." });
+      const profile = (await profileResponse.json())[0];
+      if (!profile) return json(res, 404, { error: "لا يمكن تعديل إلا ملف موظف نشط." });
+      const member = await getGuildMemberOrNull(cfg, targetId);
+      if (!member || !Array.isArray(member.roles) || !member.roles.includes(cfg.swatRoleId)) {
+        return json(res, 409, { error: "العضو لا يحمل رتبة S.W.A.T الحالية في Discord." });
+      }
+      if (await isAttendanceExempt(cfg, targetId)) {
+        return json(res, 409, { error: "ألغِ إعفاء البصمة قبل تعديل عداد الغياب." });
+      }
+      const leaveQuery = new URLSearchParams({
+        discord_user_id: "eq." + targetId, status: "eq.approved",
+        start_date: "lte." + today, end_date: "gte." + today,
+        or: "(cutoff_date.is.null,cutoff_date.gt." + today + ")",
+        select: "id", limit: "1"
+      });
+      const leaveResponse = await db(cfg, "attendance_leave_requests?" + leaveQuery.toString());
+      if (!leaveResponse.ok) return json(res, 503, { error: "تعذّر التحقق من الإجازة الحالية." });
+      if ((await leaveResponse.json()).length) {
+        return json(res, 409, { error: "لا يمكن تعديل عداد الغياب أثناء إجازة معتمدة." });
+      }
+      const latestStamp = await latestAttendanceForMember(cfg, targetId);
+      if (latestStamp && String(latestStamp.attendance_date || "").slice(0, 10) === today) {
+        return json(res, 409, { error: "للعضو بصمة فعلية اليوم؛ لا يمكن تسجيل اليوم كغياب." });
+      }
+      const saved = await rpc(cfg, "save_swat_attendance_absence_count_override", {
+        p_discord_user_id: targetId,
+        p_absence_days: absenceDays,
+        p_effective_date: today,
+        p_bypass_disciplinary_cooldown: bypassCooldown,
+        p_actor_discord_id: user.id,
+        p_actor_name: user.displayName || user.username
+      });
+      try {
+        await appendAttendanceAdminAudit(cfg, user, {
+          action: "update",
+          entity_type: "attendance_absence_count_override",
+          entity_id: targetId,
+          details: {
+            type: "تصحيح عداد الغياب بواسطة مالك السيرفر",
+            detail: "ضُبط عداد الغياب للعضو " + (profile.display_name || profile.username || targetId) +
+              " إلى " + absenceDays + " يومًا من " + today + " بتوقيت الرياض. لم تُنشأ بصمة فعلية؛ تم تسجيل اليوم غيابًا يدويًا." +
+              (bypassCooldown ? " سُمِح للمرحلة التالية بتجاوز مهلة السبعة أيام لهذا التصحيح فقط." : ""),
+            target_discord_id: targetId,
+            absence_days: absenceDays,
+            effective_date: today,
+            bypass_disciplinary_cooldown: bypassCooldown
+          }
+        });
+      } catch (auditError) {
+        console.error("Attendance absence count audit forwarding failed:", auditError?.message || "unknown");
+      }
+      return json(res, 200, {
+        ok: true,
+        absence_days: absenceDays,
+        effective_date: today,
+        bypass_disciplinary_cooldown: bypassCooldown,
+        next_automatic_evaluation: "within_one_minute"
+      });
+    }
+
+    if (body.action === "save_attendance_day_overrides") {
+      if (!user.isOwner || !process.env.DISCORD_OWNER_ID || user.id !== process.env.DISCORD_OWNER_ID) {
+        return json(res, 403, { error: "تعديل أيام البصمة متاح لمالك السيرفر فقط." });
+      }
+      const targetId = String(body.discord_user_id || "");
+      const suppliedRows = Array.isArray(body.days) ? body.days : null;
+      const today = riyadhDateKey(new Date());
+      const todayOrdinal = dateOrdinal(today);
+      const expectedDates = Array.from({ length: 7 }, (_, index) =>
+        new Date((todayOrdinal - 6 + index) * 86400000).toISOString().slice(0, 10)
+      );
+      if (!/^\d{15,22}$/.test(targetId) || !suppliedRows || suppliedRows.length !== 7) {
+        return json(res, 400, { error: "اختر عضوًا وأرسل حالة الأيام السبعة كاملة." });
+      }
+      const normalizedRows = suppliedRows.map(row => ({
+        attendance_date: String(row?.attendance_date || ""),
+        status: String(row?.status || "")
+      })).sort((a, b) => a.attendance_date.localeCompare(b.attendance_date));
+      if (normalizedRows.some((row, index) => row.attendance_date !== expectedDates[index] ||
+          !["actual", "present", "absent"].includes(row.status))) {
+        return json(res, 400, { error: "يجب أن تغطي التعديلات آخر سبعة أيام بتوقيت الرياض فقط." });
+      }
+      const profileQuery = new URLSearchParams({
+        discord_user_id: "eq." + targetId,
+        is_active: "eq.true",
+        is_banned: "eq.false",
+        select: "discord_user_id,display_name,username,created_at,attendance_restarted_at",
+        limit: "1"
+      });
+      const assignmentQuery = new URLSearchParams({
+        discord_user_id: "eq." + targetId, department: "eq.swat", status: "eq.assigned",
+        select: "created_at", limit: "1"
+      });
+      const stateQuery = new URLSearchParams({
+        channel_id: "eq." + (process.env.ATTENDANCE_CHANNEL_ID || "1569735227146768434"),
+        select: "initialized_at", limit: "1"
+      });
+      const [profileResponse, assignmentResponse, stateResponse] = await Promise.all([
+        db(cfg, "staff_profiles?" + profileQuery.toString()),
+        db(cfg, "staff_department_assignments?" + assignmentQuery.toString()),
+        db(cfg, "attendance_sync_state?" + stateQuery.toString())
+      ]);
+      if (!profileResponse.ok || !assignmentResponse.ok || !stateResponse.ok) {
+        return json(res, 503, { error: "تعذّر التحقق من ملف العضو أو تاريخ انضمامه إلى S.W.A.T." });
+      }
+      const [profileRows, assignmentRows, stateRows] = await Promise.all([
+        profileResponse.json(), assignmentResponse.json(), stateResponse.json()
+      ]);
+      const profile = profileRows[0];
+      if (!profile) return json(res, 404, { error: "لا يمكن تعديل إلا ملف موظف نشط." });
+      const member = await getGuildMemberOrNull(cfg, targetId);
+      if (!member || !Array.isArray(member.roles) || !member.roles.includes(cfg.swatRoleId)) {
+        return json(res, 409, { error: "العضو لا يحمل رتبة S.W.A.T الحالية في Discord." });
+      }
+      const baselineMs = Math.max(
+        Date.parse(profile.created_at || "") || 0,
+        Date.parse(profile.attendance_restarted_at || "") || 0,
+        Date.parse(assignmentRows[0]?.created_at || "") || 0,
+        Date.parse(member.joined_at || "") || 0,
+        Date.parse(stateRows[0]?.initialized_at || "") || 0
+      );
+      const eligibleFrom = riyadhDateKey(new Date(baselineMs || Date.now()));
+      if (normalizedRows.some(row => row.attendance_date < eligibleFrom && row.status !== "actual")) {
+        return json(res, 409, { error: "لا يمكن تعديل أيام سابقة على تاريخ انضمام العضو إلى S.W.A.T." });
+      }
+      const saved = await rpc(cfg, "save_swat_attendance_day_overrides", {
+        p_discord_user_id: targetId,
+        p_actor_discord_id: user.id,
+        p_actor_name: user.displayName || user.username,
+        p_rows: normalizedRows
+      });
+      try {
+        await appendAttendanceAdminAudit(cfg, user, {
+          action: "update",
+          entity_type: "attendance_day_overrides",
+          entity_id: targetId,
+          details: {
+            type: "تصحيح أيام البصمة بواسطة مالك السيرفر",
+            detail: "تم تصحيح سجل آخر سبعة أيام للعضو " + (profile.display_name || profile.username || targetId) + ". يعيد المجدول تقييم المرحلة التأديبية تلقائيًا.",
+            target_discord_id: targetId,
+            attendance_days: normalizedRows
+          }
+        });
+      } catch (auditError) {
+        console.error("Attendance day override audit forwarding failed:", auditError?.message || "unknown");
+      }
+      return json(res, 200, {
+        ok: true,
+        saved: Number(saved?.saved || 0),
+        reset_to_actual: Number(saved?.reset_to_actual || 0),
+        next_automatic_evaluation: "within_one_minute"
+      });
+    }
+
     if (body.action === "save_attendance_exemptions") {
       const selectedIds = Array.isArray(body.discord_user_ids)
         ? [...new Set(body.discord_user_ids.map(value => String(value || "")))]
@@ -1448,7 +2143,7 @@ export default async function handler(req, res) {
       });
       const [staffResponse, existingResponse] = await Promise.all([
         db(cfg, "staff_profiles?" + staffQuery.toString()),
-        db(cfg, "attendance_exemptions?select=discord_user_id,reason&limit=1000")
+        db(cfg, "attendance_exemptions?select=discord_user_id,reason,enabled&limit=1000")
       ]);
       if (!staffResponse.ok || !existingResponse.ok) {
         return json(res, 503, { error: "تعذّر تحميل الأعضاء أو إعدادات الإعفاء الحالية." });
@@ -2256,25 +2951,32 @@ export default async function handler(req, res) {
       if ((await leaveResponse.json()).length) {
         return json(res, 409, { error: "الإجازة ما زالت سارية؛ لا يمكن تقديم مرحلة الغياب الآن." });
       }
-      const subject = await currentDisciplinaryState(cfg, targetId);
-      if (subject.status === "dismissed") {
-        return json(res, 409, { error: "العضو مفصول بالفعل ولا توجد مرحلة تالية." });
+      const cardType=stage===3?"dismissal":stage===1?"warning1":"warning2";
+      let cardImageBytes=null;
+      if(body.image_data){
+        if(body.card_type!==cardType)return json(res,400,{error:"نوع قالب الرسالة لا يطابق مرحلة الغياب."});
+        try{cardImageBytes=decodeMessageCardImage(body.image_data);}
+        catch(error){return json(res,error.status||400,{error:error.message||"تعذّر التحقق من صورة الرسالة."});}
       }
-      const expectedStage = Number(subject.warning_level || 0) + 1;
-      if (stage !== expectedStage) {
-        return json(res, 409, { error: "تغيّرت حالة التحذير منذ تحميل القائمة. حدّث سجل البصمة ثم حاول بالمرحلة التالية." });
-      }
+      if(stage===3&&!cardImageBytes)return json(res,400,{error:"يجب تجهيز بطاقة FIRED قبل تنفيذ الفصل."});
+      const attendanceSnapshot=await listAttendanceDashboard(cfg);
+      const currentAttendance=attendanceSnapshot.members.find(member=>String(member.discord_user_id)===targetId);
+      if(!currentAttendance)return json(res,409,{error:"تعذّر قراءة عداد غياب العضو الحالي؛ حدّث سجل البصمة ثم أعد المحاولة."});
+      if(!currentAttendance.is_swat_member)return json(res,409,{error:"العضو لا يحمل رتبة S.W.A.T الحالية في Discord."});
+      const expectedStage=Number(currentAttendance.warning_level||0)+1;
+      if(stage!==expectedStage)return json(res,409,{error:"رتب التحذير الحالية في Discord تغيّرت. حدّث سجل البصمة ثم حاول بالمرحلة التالية."});
+      const currentAbsenceDays=Math.max(0,Math.floor(Number(currentAttendance.display_days_since_last??currentAttendance.days_since_last)||0));
       const actor = { id: user.id, displayName: user.displayName };
       let action;
       try {
         action = await applyAutomaticAttendanceAction(
-          cfg, actor, targetId, stage, stage * 7,
+          cfg, actor, targetId, stage, currentAbsenceDays,
           latestStamp?.first_seen_at || new Date().toISOString(),
-          { requestId, lastAttendanceAt: latestStamp?.first_seen_at || null }
+          { requestId, lastAttendanceAt: latestStamp?.first_seen_at || null }, null, cardImageBytes, Number(currentAttendance.warning_level||0)
         );
       } catch (error) {
-        const detail = String(error.detail || "");
-        if (detail.includes("attendance_discipline_stage_changed")) {
+        const detail = String(error.detail || error.code || "");
+        if (detail.includes("attendance_warning_role_changed")) {
           return json(res, 409, { error: "تغيّرت حالة التحذير أثناء تنفيذ الطلب. حدّث سجل البصمة ثم حاول مجددًا." });
         }
         if (detail.includes("disciplinary_action_already_pending")) {
@@ -2291,7 +2993,7 @@ export default async function handler(req, res) {
         action_type: action.action_type,
         warning_level: action.warning_level,
         stage,
-        simulated_absence_days: stage * 7,
+        simulated_absence_days: action.display_absence_days,
         last_attendance_at: latestStamp?.first_seen_at || null,
         dm_status: action.dm_status,
         dm_error: action.dm_error,
@@ -2314,6 +3016,16 @@ export default async function handler(req, res) {
         !reason || reason.length > 1000 || details.length > 3000) {
       return json(res, 400, { error: "راجع معرّف العضو والإجراء والسبب ومعرّف الطلب." });
     }
+    const cardType = actionType === "dismissal" ? "dismissal" : level === 1 ? "warning1" : "warning2";
+    let cardImageBytes = null;
+    if (body.image_data) {
+      if (body.card_type !== cardType) return json(res, 400, { error: "نوع قالب الرسالة لا يطابق مستوى الإجراء." });
+      try { cardImageBytes = decodeMessageCardImage(body.image_data); }
+      catch (error) { return json(res, error.status || 400, { error: error.message || "تعذّر التحقق من صورة الرسالة." }); }
+    }
+    if (actionType === "dismissal" && !cardImageBytes) {
+      return json(res, 400, { error: "يجب تجهيز بطاقة FIRED قبل تنفيذ الفصل." });
+    }
     const target = await discord(cfg, "/guilds/" + cfg.guildId + "/members/" + targetId);
     const targetName = discordName(target);
     const targetProfile = { id: targetId, name: targetName, avatarUrl: discordAvatarUrl(target, cfg.guildId) };
@@ -2329,19 +3041,37 @@ export default async function handler(req, res) {
       console.warn("Disciplinary DM preference lookup failed; continuing without a DM:", dmError);
     }
 
-    const start = await rpc(cfg, "begin_disciplinary_action", {
-      p_request_id: requestId,
-      p_discord_user_id: targetId,
-      p_target_name: targetName,
-      p_username: target.user?.username || "",
-      p_avatar_url: targetProfile.avatarUrl,
-      p_action_type: actionType,
-      p_warning_level: level,
-      p_reason: reason,
-      p_details: details,
-      p_actor_discord_id: user.id,
-      p_actor_name: user.displayName
-    });
+    let start;
+    try {
+      start = await rpc(cfg, "begin_disciplinary_action", {
+        p_request_id: requestId,
+        p_discord_user_id: targetId,
+        p_target_name: targetName,
+        p_username: target.user?.username || "",
+        p_avatar_url: targetProfile.avatarUrl,
+        p_action_type: actionType,
+        p_warning_level: level,
+        p_reason: reason,
+        p_details: details,
+        p_actor_discord_id: user.id,
+        p_actor_name: user.displayName
+      });
+    } catch (error) {
+      const detail = String(error?.detail || "");
+      if (actionType === "dismissal" && detail.includes("member_already_dismissed_start_with_warning_one")) {
+        return json(res, 409, { ok: false, already_dismissed: true, error: "العضو مفصول بالفعل؛ لم يتم إرسال إجراء جديد." });
+      }
+      if (!detail.includes("disciplinary_action_already_pending")) throw error;
+      const pending = await pendingDisciplinaryAction(cfg, targetId).catch(() => null);
+      const label = pending?.action_type === "dismissal"
+        ? "يوجد طلب فصل سابق لهذا العضو ما زال معلّقًا"
+        : "يوجد إجراء تأديبي سابق لهذا العضو ما زال معلّقًا";
+      return json(res, 409, {
+        ok: false,
+        error: label + ". لم يُرسل هذا الطلب الجديد؛ راجع حالة Discord والإجراء السابق قبل المحاولة مجددًا.",
+        pending_action: pending
+      });
+    }
     if (start.duplicate) {
       return json(res, start.status === "completed" ? 200 : 409, {
         ok: start.status === "completed", duplicate: true, status: start.status,
@@ -2370,7 +3100,7 @@ export default async function handler(req, res) {
     if (dmAllowed) {
       try {
         dmResult = await sendDirectNotice(cfg, targetId,
-          disciplinaryNoticeEmbed(actionType, level, targetProfile, reason, details, user.displayName, start.action_id, expiresAt));
+          disciplinaryNoticeEmbed(actionType, level, targetProfile, reason, details, user.displayName, start.action_id, expiresAt), cardImageBytes, cardType);
         dmStatus = "sent";
       } catch (error) {
         dmStatus = "failed";
@@ -2381,7 +3111,7 @@ export default async function handler(req, res) {
 
     try {
       channelMessage = await sendAnnouncement(cfg,
-        announcementEmbed(actionType, level, targetProfile, reason, details, user.displayName, start.action_id, expiresAt), targetId);
+        announcementEmbed(actionType, level, targetProfile, reason, details, user.displayName, start.action_id, expiresAt), targetId, cardImageBytes, cardType);
     } catch (error) {
       const errorCode = String(error.code || error.message || "channel_delivery_failed").slice(0, 100);
       let rollbackFailed = false;

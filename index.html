@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S.W.A.T. REDLINE | Command</title>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>𝐑𝐋 | 𝐎.𝐏.𝐒 | Command</title><link id="redline-site-icon" rel="icon" type="image/png" sizes="32x32" href="/redline-command-icon-32-v2.png"><link rel="shortcut icon" href="/favicon.ico" type="image/x-icon"><link rel="apple-touch-icon" sizes="180x180" href="/redline-command-icon-180-v2.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#07090d"><meta property="og:image" content="https://swat-redline.swat-redline.workers.dev/redline-command-identity.png?v=2"><meta property="og:image:width" content="1254"><meta property="og:image:height" content="1254"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://swat-redline.swat-redline.workers.dev/redline-command-identity.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Kufi+Arabic:wght@400;500;600;700;800;900&family=Tajawal:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -28,10 +28,10 @@ html[dir="ltr"] body{font-family:Arial,Helvetica,sans-serif}html[dir="ltr"] .sid
 #portalSplash:after{width:min(58vw,560px);animation-duration:24s;animation-direction:reverse;border-style:dashed;border-color:#f128351f}
 #portalSplash.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
 .splash-card{position:relative;z-index:1;width:min(430px,calc(100vw - 38px));padding:38px 30px 32px;text-align:center;border:1px solid #3b2529;border-radius:24px;background:linear-gradient(145deg,#151619eF,#0c0d0fee);box-shadow:0 30px 100px #0009,0 0 70px #f1283510;backdrop-filter:blur(18px)}
-.splash-emblem{width:94px;height:94px;margin:0 auto 24px;display:grid;place-items:center;position:relative;border-radius:25px;border:1px solid #65232c;background:linear-gradient(145deg,#211216,#0d0e11);box-shadow:0 0 40px #f1283518,inset 0 0 25px #f128350c}
+.splash-emblem{width:190px;height:190px;margin:0 auto 18px;display:grid;place-items:center;position:relative;border-radius:20px;border:1px solid #65232c;background:linear-gradient(145deg,#211216,#0d0e11);box-shadow:0 0 40px #f1283518,inset 0 0 25px #f128350c;overflow:hidden}
 .splash-emblem:before{content:"";position:absolute;inset:-7px;border:1px solid #f1283548;border-radius:29px;animation:splashPulse 2.2s ease-in-out infinite}
-.splash-emblem img{width:70px;height:70px;object-fit:contain;filter:drop-shadow(0 5px 14px #0009)}
-.splash-wordmark{font:800 27px/1.2 Arial,Helvetica,sans-serif;letter-spacing:4px;margin:0;text-shadow:0 2px 20px #000}
+.splash-emblem img{display:block;width:100%;height:100%;object-fit:cover;border-radius:19px;filter:none}
+.splash-wordmark{font:800 27px/1.2 Arial,Helvetica,sans-serif;letter-spacing:1px;margin:0;text-shadow:0 2px 20px #000}
 .splash-wordmark span{color:#f12835}
 .splash-subtitle{margin:10px 0 29px;color:#a7abb4;font:600 10px/1.5 Arial,Helvetica,sans-serif;letter-spacing:3.2px}
 .splash-status{display:flex;align-items:center;justify-content:center;gap:9px;color:#c5c7ce;font:500 11px/1.5 Arial,Helvetica,sans-serif;letter-spacing:1.4px;text-transform:uppercase}
@@ -44,7 +44,7 @@ html[dir="ltr"] body{font-family:Arial,Helvetica,sans-serif}html[dir="ltr"] .sid
 @keyframes splashPulse{0%,100%{transform:scale(1);opacity:.45}50%{transform:scale(1.06);opacity:1}}
 @keyframes splashBlink{0%,100%{opacity:.4}50%{opacity:1}}
 @keyframes splashOrbit{to{transform:rotate(360deg)}}
-@media(max-width:520px){.splash-card{padding:32px 22px 27px}.splash-wordmark{font-size:23px;letter-spacing:3px}.splash-emblem{width:82px;height:82px}.splash-emblem img{width:61px;height:61px}}
+@media(max-width:520px){.splash-card{padding:32px 22px 27px}.splash-wordmark{font-size:23px;letter-spacing:1px}.splash-emblem{width:152px;height:152px}.splash-emblem img{width:100%;height:100%}}
 @media(prefers-reduced-motion:reduce){#portalSplash:before,#portalSplash:after,.splash-emblem:before,.splash-dot{animation-duration:5s!important}.splash-progress span{animation-duration:10s!important}}
 
 /* Evidence gallery and viewer */
@@ -1205,7 +1205,7 @@ html[dir="ltr"] .sidebar{border-inline-end:1px solid rgba(151,178,216,.18)!impor
  box-shadow:0 12px 30px rgba(0,0,0,.42),0 0 34px rgba(241,40,53,.2)!important;
  transition:transform .4s var(--swat-ease),box-shadow .4s!important;
 }
-.brand b{font:900 18px/1.15 'Inter','Noto Kufi Arabic',sans-serif!important;letter-spacing:1.7px!important}
+.brand b{font:900 13px/1.2 'Inter','Noto Kufi Arabic',sans-serif!important;letter-spacing:.3px!important}
 .brand span{display:block!important;margin-top:4px!important;color:#ff6571!important;font-size:11px!important;letter-spacing:3.1px!important}
 .brand .muted{font-size:9px!important;letter-spacing:1.6px!important;color:#73849c!important;margin-top:5px!important}
 #nav{
@@ -1581,8 +1581,8 @@ tbody tr:hover{background:linear-gradient(90deg,rgba(75,143,255,.11),rgba(241,40
  .page.active{animation:redlinePageFade .18s ease-out both!important}
  @keyframes redlinePageFade{from{opacity:0}to{opacity:1}}
 </style>
-</head><body><div id="portalSplash" role="status" aria-live="polite"><div class="splash-card"><div class="splash-emblem"><img src="/swat-redline-logo.svg" alt="S.W.A.T. REDLINE"></div><h1 class="splash-wordmark">S.W.A.T. <span>REDLINE</span></h1><div class="splash-subtitle">SPECIAL FORCES • COMMAND PORTAL</div><div class="splash-status"><span class="splash-dot"></span><span>INITIALIZING SECURE SYSTEMS</span></div><div class="splash-progress"><span></span></div><div class="splash-footer">SECURE ACCESS&nbsp; • &nbsp;AUTHORIZED PERSONNEL ONLY</div></div></div><div id="authGate" class="auth-gate"><div class="auth-card"><div class="auth-mark"><img src="/swat-redline-logo.svg" alt="S.W.A.T. REDLINE"></div><h1>S.W.A.T. <span>REDLINE</span></h1><p>بوابة القيادة — سجّل الدخول بحساب Discord المصرّح له للوصول إلى النظام.</p><a class="auth-login" href="/api/auth/discord"><span>◉</span> تسجيل الدخول باستخدام Discord</a><div id="authError" class="auth-error">تعذّر التحقق من الجلسة. حاول تسجيل الدخول مرة أخرى.</div><p class="auth-note">الوصول مقيّد بحساب Discord والرتبة المعتمدة.</p></div></div><div class="app auth-locked"><aside class="sidebar"><div class="brand"><img src="/swat-redline-logo.svg" alt="S.W.A.T. Redline logo"><div><b>S.W.A.T.</b><span>REDLINE</span><div class="muted">SPECIAL FORCES</div></div></div><nav class="nav" id="nav"><button class="active" data-page="dashboard"><span class="ico">▦</span> لوحة القيادة</button><button data-page="operations"><span class="ico">⌖</span> العمليات</button><button data-page="announcements"><span class="ico">▣</span> الإعلانات</button><button data-page="records"><span class="ico">▣</span> مركز الملفات والقضايا</button><button data-page="reports"><span class="ico">▤</span> التقارير</button><button data-page="rules"><span class="ico">☷</span> القوانين والأوامر</button><button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات والاستقالات</button><div id="adminNavDivider" style="display:none;height:1px;background:#2a2d32;margin:9px 5px 4px"></div><div id="adminNavHeading" style="display:none;padding:5px 13px;color:#7f8792;font-size:10px;font-weight:700;letter-spacing:.5px">الإدارة والنظام</div><button data-page="personnel" id="personnelNav" style="display:none"><span class="ico">♧</span> الأفراد</button><button data-page="assignments" id="assignmentsNav" style="display:none"><span class="ico">🎖</span> التعيينات والنداءات</button><button data-page="warnings" id="warningsNav" style="display:none"><span class="ico">⛨</span> التحذيرات</button><button data-page="attention-alerts" id="attentionAlertsNav" style="display:none"><span class="ico">◉</span> Attention Alert</button><button data-page="messages" id="messagesNav" style="display:none"><span class="ico">✉</span> إرسال الرسائل</button><button data-page="attendance" id="attendanceNav" style="display:none"><span class="ico">◷</span> البصمة اليومية</button><button data-page="audit" id="auditNav" style="display:none"><span class="ico">◷</span> سجل الإدارة</button><button data-page="gallery" id="galleryNav"><span class="ico">▧</span> الصور</button><button data-page="settings" id="settingsNav" style="display:none"><span class="ico">⚙</span> إعدادات النظام</button></nav><div class="sidefoot">S.W.A.T. REDLINE • COMMAND SYSTEM<br>Discord Authorized • Secure Portal</div></aside><main class="main"><header class="topbar"><div class="search"><input id="globalSearch" placeholder="ابحث عن اسم أو رقم ملف... ( / )"></div><div class="profile"><span style="color:var(--green)">●</span><div class="avatar" id="profileAvatar">?</div><div class="userlabel"><b id="profileName">جاري التحقق...</b><div class="muted" id="profileRole">موثّق عبر Discord</div></div><button class="btn" id="languageToggle" type="button" onclick="togglePortalLanguage()" style="margin-right:8px;min-width:76px">العربية</button><button class="btn" id="logoutButton" onclick="logoutFromPortal()" style="margin-right:8px">تسجيل الخروج</button></div></header><div class="content">
-<section class="page active" id="page-dashboard"><div class="hero"><div class="heroText"><div class="eyebrow">COMMAND & PERSONNEL SYSTEM</div><h1>S.W.A.T. <span>REDLINE</span></h1><p>مركز القيادة وإدارة الملفات والعمليات لقسم القوات الخاصة في FiveM</p><div class="actions" style="margin-top:17px"><button class="btn primary" onclick="openModal()">＋ إضافة ملف مطلوب</button><button class="btn" onclick="go('audit')">عرض سجل الإدارة ←</button></div></div><div class="heroMark"><small>S.W.A.T. REDLINE</small><strong id="clock">--:--</strong><small>COMMAND PORTAL</small></div></div><div class="stats"><div class="stat"><div class="statIcon">♟</div><div><strong id="statWanted">4</strong><span>مطلوبون نشطون</span></div></div><div class="stat"><div class="statIcon" style="color:#ffc06c;background:#30220f">◎</div><div><strong id="statSuspects">2</strong><span>قضايا مفتوحة</span></div></div><div class="stat"><div class="statIcon" style="color:#54e2ae;background:#103328">✓</div><div><strong id="statArrested">8</strong><span>تم القبض عليهم</span></div></div><div class="stat"><div class="statIcon" style="color:#c7cbd2;background:#25282d">▤</div><div><strong id="statReports">5</strong><span>تقارير اليوم</span></div></div></div><div class="grid"><div class="panel"><div class="panelhead"><div><h3>أحدث المطلوبين</h3><div class="sub">ملفات تحتاج إلى متابعة</div></div><button class="btn" onclick="go('wanted')">عرض الكل ←</button></div><div class="panelbody"><div class="personGrid" id="dashboardPeople"></div></div></div><div class="sideStack"><div class="panel"><div class="panelhead"><h3>إشعارات سريعة</h3><span class="tag red">LIVE DEMO</span></div><div class="panelbody"><div class="activity" id="dashboardActivity"></div></div></div><div class="panel"><div class="panelhead"><h3>مهام اليوم</h3><button class="btn" onclick="addTask()">＋ إضافة</button></div><div class="panelbody" id="taskList"></div></div></div></div></section>
+</head><body><div id="portalSplash" role="status" aria-live="polite"><div class="splash-card"><div class="splash-emblem"><img src="/redline-command-identity.png" alt="𝐑𝐋 | 𝐎.𝐏.𝐒"></div><h1 class="splash-wordmark">𝐑𝐋 | 𝐎.𝐏.𝐒</h1><div class="splash-subtitle">S.W.A.T. • SHERIFF • FBI • COMMAND PORTAL</div><div class="splash-status"><span class="splash-dot"></span><span>INITIALIZING SECURE SYSTEMS</span></div><div class="splash-progress"><span></span></div><div class="splash-footer">SECURE ACCESS&nbsp; • &nbsp;AUTHORIZED PERSONNEL ONLY</div></div></div><div id="authGate" class="auth-gate"><div class="auth-card"><div class="auth-mark"><img src="/redline-command-identity.png" alt="𝐑𝐋 | 𝐎.𝐏.𝐒"></div><h1>𝐑𝐋 | 𝐎.𝐏.𝐒</h1><p>بوابة القيادة — سجّل الدخول بحساب Discord المصرّح له للوصول إلى النظام.</p><a class="auth-login" href="/api/auth/discord"><span>◉</span> تسجيل الدخول باستخدام Discord</a><div id="authError" class="auth-error">تعذّر التحقق من الجلسة. حاول تسجيل الدخول مرة أخرى.</div><p class="auth-note">الوصول مقيّد بحساب Discord والرتبة المعتمدة.</p></div></div><div class="app auth-locked"><aside class="sidebar"><div class="brand"><img src="/redline-command-identity.png" alt="𝐑𝐋 | 𝐎.𝐏.𝐒 logo"><div><b>𝐑𝐋 | 𝐎.𝐏.𝐒</b><div class="muted">S.W.A.T. • SHERIFF • FBI</div></div></div><nav class="nav" id="nav"><button class="active" data-page="dashboard"><span class="ico">▦</span> لوحة القيادة</button><button data-page="operations"><span class="ico">⌖</span> العمليات</button><button data-page="announcements"><span class="ico">▣</span> الإعلانات</button><button data-page="records"><span class="ico">▣</span> مركز الملفات والقضايا</button><button data-page="reports"><span class="ico">▤</span> التقارير</button><button data-page="rules"><span class="ico">☷</span> القوانين والأوامر</button><button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات والاستقالات</button><div id="adminNavDivider" style="display:none;height:1px;background:#2a2d32;margin:9px 5px 4px"></div><div id="adminNavHeading" style="display:none;padding:5px 13px;color:#7f8792;font-size:10px;font-weight:700;letter-spacing:.5px">الإدارة والنظام</div><button data-page="personnel" id="personnelNav" style="display:none"><span class="ico">♧</span> الأفراد</button><button data-page="assignments" id="assignmentsNav" style="display:none"><span class="ico">🎖</span> التعيينات والنداءات</button><button data-page="warnings" id="warningsNav" style="display:none"><span class="ico">⛨</span> التحذيرات</button><button data-page="attention-alerts" id="attentionAlertsNav" style="display:none"><span class="ico">◉</span> Attention Alert</button><button data-page="messages" id="messagesNav" style="display:none"><span class="ico">✉</span> إرسال الرسائل</button><button data-page="attendance" id="attendanceNav" style="display:none"><span class="ico">◷</span> البصمة اليومية</button><button data-page="audit" id="auditNav" style="display:none"><span class="ico">◷</span> سجل الإدارة</button><button data-page="gallery" id="galleryNav"><span class="ico">▧</span> الصور</button><button data-page="settings" id="settingsNav" style="display:none"><span class="ico">⚙</span> إعدادات النظام</button></nav><div class="sidefoot">𝐑𝐋 | 𝐎.𝐏.𝐒 • COMMAND SYSTEM<br>Discord Authorized • Secure Portal</div></aside><main class="main"><header class="topbar"><div class="search"><input id="globalSearch" placeholder="ابحث عن اسم أو رقم ملف... ( / )"></div><div class="profile"><span style="color:var(--green)">●</span><div class="avatar" id="profileAvatar">?</div><div class="userlabel"><b id="profileName">جاري التحقق...</b><div class="muted" id="profileRole">موثّق عبر Discord</div></div><button class="btn" id="languageToggle" type="button" onclick="togglePortalLanguage()" style="margin-right:8px;min-width:76px">العربية</button><button class="btn" id="logoutButton" onclick="logoutFromPortal()" style="margin-right:8px">تسجيل الخروج</button></div></header><div class="content">
+<section class="page active" id="page-dashboard"><div class="hero"><div class="heroText"><div class="eyebrow">COMMAND & PERSONNEL SYSTEM</div><h1>𝐑𝐋 | 𝐎.𝐏.𝐒</h1><p>مركز القيادة وإدارة الملفات والعمليات لقطاعات S.W.A.T وSHERIFF وFBI في FiveM</p><div class="actions" style="margin-top:17px"><button class="btn primary" onclick="openModal()">＋ إضافة ملف مطلوب</button><button class="btn" onclick="go('audit')">عرض سجل الإدارة ←</button></div></div><div class="heroMark"><small>S.W.A.T. REDLINE</small><strong id="clock">--:--</strong><small>COMMAND PORTAL</small></div></div><div class="stats"><div class="stat"><div class="statIcon">♟</div><div><strong id="statWanted">4</strong><span>مطلوبون نشطون</span></div></div><div class="stat"><div class="statIcon" style="color:#ffc06c;background:#30220f">◎</div><div><strong id="statSuspects">2</strong><span>قضايا مفتوحة</span></div></div><div class="stat"><div class="statIcon" style="color:#54e2ae;background:#103328">✓</div><div><strong id="statArrested">8</strong><span>تم القبض عليهم</span></div></div><div class="stat"><div class="statIcon" style="color:#c7cbd2;background:#25282d">▤</div><div><strong id="statReports">5</strong><span>تقارير اليوم</span></div></div></div><div class="grid"><div class="panel"><div class="panelhead"><div><h3>أحدث المطلوبين</h3><div class="sub">ملفات تحتاج إلى متابعة</div></div><button class="btn" onclick="go('wanted')">عرض الكل ←</button></div><div class="panelbody"><div class="personGrid" id="dashboardPeople"></div></div></div><div class="sideStack"><div class="panel"><div class="panelhead"><h3>إشعارات سريعة</h3><span class="tag red">LIVE DEMO</span></div><div class="panelbody"><div class="activity" id="dashboardActivity"></div></div></div><div class="panel"><div class="panelhead"><h3>مهام اليوم</h3><button class="btn" onclick="addTask()">＋ إضافة</button></div><div class="panelbody" id="taskList"></div></div></div></div></section>
 <section class="page" id="page-records">
 <div class="sectionhead"><div><h2>مركز الملفات والقضايا</h2><div class="sub">إدارة ملفات الأشخاص والقضايا والتحريات والوقائع من مكان واحد</div></div></div>
 <div class="actions" style="gap:8px;flex-wrap:wrap;margin:10px 0 14px"><button type="button" class="btn primary" id="recordTabPeople" onclick="showRecordTab('people')">ملفات الأشخاص</button><button type="button" class="btn" id="recordTabCases" onclick="showRecordTab('cases')">القضايا والاتهامات</button><button type="button" class="btn" id="recordTabInvestigations" onclick="showRecordTab('investigations')">التحريات والوقائع</button></div>
@@ -1764,7 +1764,6 @@ body.redline-card-manager-open{overflow:hidden}
   <div class="unit-order-status" id="unitCardOrderStatus" aria-live="polite">جارٍ تحميل ترتيب البطاقات...</div>
   <div class="unit-order-list" id="unitCardOrderRows" style="margin-top:11px"></div>
   <div class="assignment-actions" style="justify-content:space-between;margin-top:14px">
-   <button class="btn" id="sortUnitCardOrderAlphaButton" type="button" onclick="resetUnitCardOrderToAlpha()" disabled>ترتيب حسب Alpha</button>
    <button class="btn primary" id="saveUnitCardOrderButton" type="button" onclick="saveUnitCardOrder()" disabled>حفظ الترتيب</button>
   </div>
   <div class="assignment-actions" style="justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid #303744">
@@ -1958,7 +1957,10 @@ body.redline-card-manager-open{overflow:hidden}
 </style>
 <div class="sectionhead">
  <div><h2>التحذيرات</h2><div class="sub">إدارة الحالات التأديبية، الرسائل الرسمية، وسجل الإجراءات</div></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+ <button class="btn" id="dismissalCardEditorButton" type="button" style="display:none" onclick="openMessageTemplateChooser()">✎ تعديل الصور الثلاث</button>
  <button class="btn" type="button" onclick="renderWarnings()">↻ تحديث البيانات</button>
+</div>
 </div>
 <div class="panel" style="margin-bottom:14px" id="siteNoticesPanel">
 <div class="panelhead"><div><h3>التنبيهات والتعاميم الرسمية</h3><span class="sub">احفظ التعميم هنا أولًا، ثم انشره يدويًا في روم 🔴 SWAT • WARNING. لا تُرسل رسائل خاصة من هذا المسار.</span></div><button class="btn primary" id="siteNoticeAddButton" type="button" onclick="openSiteNoticeModal()">＋ إضافة تعميم</button></div>
@@ -2011,6 +2013,7 @@ body.redline-card-manager-open{overflow:hidden}
    <div style="display:flex;gap:9px;flex-wrap:wrap">
     <button class="btn primary" id="warningIssueButton" type="button" onclick="submitWarningAction('issue')">إصدار الإنذار</button>
     <button class="btn danger" id="warningDismissButton" type="button" style="display:none" onclick="submitWarningAction('dismiss')">تنفيذ قرار الفصل</button>
+   <button class="btn" id="warningResumeButton" type="button" style="display:none" onclick="resumePendingWarningAction()">استكمال الإجراء المعلّق</button>
    </div>
    <div id="warningActionStatus" class="muted" aria-live="polite"></div>
   </div>
@@ -2059,6 +2062,42 @@ body.redline-card-manager-open{overflow:hidden}
  </div>
 </div>
 </section>
+<div class="modalback" id="messageTemplateChooserModalBack" onclick="if(event.target===this)closeMessageTemplateChooser()">
+ <div class="modal attendance-admin-modal" role="dialog" aria-modal="true" aria-labelledby="messageTemplateChooserTitle" style="width:min(820px,96vw)">
+  <div class="modalhead"><div><h3 id="messageTemplateChooserTitle">تعديل الرسالة</h3><div class="sub">اختر نوع الرسالة التي تريد تعديل قالبها. لكل نوع صورة وإعدادات مستقلة تمامًا.</div></div><button class="close" type="button" onclick="closeMessageTemplateChooser()">×</button></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px">
+   <button class="panel" type="button" style="text-align:right;border:1px solid #4c3437;cursor:pointer;background:linear-gradient(145deg,#1b1518,#101318);padding:16px" onclick="openMessageTemplateEditor('dismissal')">
+    <div style="font-size:24px;font-weight:900;letter-spacing:1px;color:#ff444d">FIRED</div><div style="font-weight:800;margin-top:7px">تعديل رسالة الفصل</div><div id="messageTemplateChoiceDismissal" class="muted" style="margin-top:8px">جارٍ التحقق من القالب...</div>
+   </button>
+   <button class="panel" type="button" style="text-align:right;border:1px solid #65521f;cursor:pointer;background:linear-gradient(145deg,#1b1912,#101318);padding:16px" onclick="openMessageTemplateEditor('warning1')">
+    <div style="font-size:24px;font-weight:900;letter-spacing:1px;color:#ffc928">WARNING 1</div><div style="font-weight:800;margin-top:7px">تعديل رسالة الإنذار الأول</div><div id="messageTemplateChoiceWarning1" class="muted" style="margin-top:8px">جارٍ التحقق من القالب...</div>
+   </button>
+   <button class="panel" type="button" style="text-align:right;border:1px solid #663036;cursor:pointer;background:linear-gradient(145deg,#1b1417,#101318);padding:16px" onclick="openMessageTemplateEditor('warning2')">
+    <div style="font-size:24px;font-weight:900;letter-spacing:1px;color:#ff4b50">WARNING 2</div><div style="font-weight:800;margin-top:7px">تعديل رسالة الإنذار الثاني</div><div id="messageTemplateChoiceWarning2" class="muted" style="margin-top:8px">جارٍ التحقق من القالب...</div>
+   </button>
+  </div>
+  <div class="modalactions"><button class="btn" type="button" onclick="closeMessageTemplateChooser()">إغلاق</button></div>
+ </div>
+</div>
+<div class="modalback" id="dismissalCardEditorModalBack" onclick="if(event.target===this)closeDismissalCardEditor()">
+ <div class="modal attendance-admin-modal" role="dialog" aria-modal="true" aria-labelledby="dismissalCardEditorTitle">
+  <div class="modalhead"><div><h3 id="dismissalCardEditorTitle">تصميم رسالة الفصل</h3><div class="sub" id="messageTemplateEditorSubtitle">ارفع قالب PNG الشفاف، ثم اضبط موضع صورة العضو واسمه واحفظ التصميم.</div></div><div style="display:flex;gap:7px;align-items:center"><button class="btn" type="button" onclick="backToMessageTemplateChooser()">رجوع للاختيارات</button><button class="close" type="button" onclick="closeDismissalCardEditor()">×</button></div></div>
+  <div class="message-card-editor-layout"><div class="formgrid">
+   <div class="field full"><label for="dismissalTemplateFile">اختيار القالب أو استبداله (PNG شفاف)</label><input id="dismissalTemplateFile" type="file" accept="image/png" onchange="handleDismissalTemplateUpload()"><div class="muted" id="dismissalTemplateSavedStatus" aria-live="polite">ارفع قالب PNG شفافًا. سيُحفظ كل قالب في إعداداته الخاصة.</div></div>
+   <div class="field"><label for="dismissalCardLayer">العنصر الذي تريد تحريكه</label><select id="dismissalCardLayer" onchange="syncDismissalCardControls()"><option value="photo">الصورة الشخصية</option><option value="name">اسم العضو</option></select></div>
+   <div class="field"><label for="dismissalPreviewMember">صورة واسم المعاينة</label><select id="dismissalPreviewMember" onchange="selectMessageCardPreviewMember(this.value)"><option value="">جارٍ تحميل الأعضاء...</option></select></div>
+   <div class="field full"><label for="dismissalPreviewName">اسم المعاينة (يمكن تعديله)</label><input id="dismissalPreviewName" maxlength="100" placeholder="اسم العضو" oninput="drawMessageCardEditorPreview()"></div>
+   <div class="field"><label for="dismissalCardX">الموضع الأفقي / تحريك الصورة</label><input id="dismissalCardX" type="range" min="-100" max="100" value="0" oninput="updateDismissalCardControl('x',this.value)"><span class="muted" id="dismissalCardXValue">0%</span></div>
+   <div class="field"><label for="dismissalCardY">الموضع الرأسي / تحريك الصورة</label><input id="dismissalCardY" type="range" min="-100" max="100" value="0" oninput="updateDismissalCardControl('y',this.value)"><span class="muted" id="dismissalCardYValue">0%</span></div>
+   <div class="field" id="dismissalPhotoZoomWrap"><label for="dismissalPhotoZoom">تكبير / تصغير صورة العضو</label><input id="dismissalPhotoZoom" type="range" min="50" max="300" value="100" oninput="updateDismissalCardControl('zoom',this.value)"><span class="muted" id="dismissalPhotoZoomValue">100%</span></div>
+   <div class="field" id="dismissalNameSizeWrap" hidden><label for="dismissalNameSize">حجم الاسم</label><input id="dismissalNameSize" type="range" min="12" max="120" value="80" oninput="updateDismissalCardControl('size',this.value)"><span class="muted" id="dismissalNameSizeValue">80 px</span></div>
+   <div class="field" id="dismissalNameColorWrap" hidden><label for="dismissalNameColor">لون الاسم</label><input id="dismissalNameColor" type="color" value="#f1f3f4" oninput="updateDismissalCardControl('color',this.value)"></div>
+   <div class="field" id="dismissalNameFontWrap" hidden><label for="dismissalNameFont">خط الاسم</label><select id="dismissalNameFont" onchange="updateDismissalCardControl('fontFamily',this.value)"><option>Arial</option><option>Tahoma</option><option>Impact</option><option>Georgia</option><option>Trebuchet MS</option></select></div>
+  </div><div class="message-card-editor-preview"><div style="border:1px solid #303945;border-radius:12px;padding:8px;background:#090c12"><canvas id="dismissalCardEditorCanvas" width="1672" height="941" style="display:block;width:100%;height:auto;touch-action:none"></canvas></div><div id="dismissalCardEditorStatus" class="muted" aria-live="polite" style="min-height:20px;margin-top:10px">ارفع قالب PNG للبدء.</div></div></div>
+  <div class="modalactions"><button class="btn primary" id="dismissalCardSaveButton" type="button" onclick="saveDismissalCardDesign()">حفظ التصميم</button><button class="btn" type="button" onclick="closeDismissalCardEditor()">إغلاق</button></div>
+ </div>
+</div>
+
 <section class="page" id="page-gallery"><div class="sectionhead"><div><h2>صور الموقع</h2><div class="sub">معرض صور الموقع التي تضيفها الإدارة</div></div></div><div class="panel"><div class="panelhead"><h3>معرض الصور</h3><span class="sub" id="siteGalleryCount">0 صورة</span></div><div class="panelbody"><div id="siteGalleryPublic" class="site-gallery-grid"></div></div></div></section><section class="page" id="page-settings"><div class="sectionhead"><div><h2>إعدادات الحساب</h2><div class="sub">إدارة إشعاراتك وتفضيلات حسابك، وإعدادات النظام للمالك وWebsite Admin</div></div></div><div class="panel" style="margin-bottom:16px"><div class="panelhead"><h3>إشعارات Discord</h3><span class="tag gray">إعداد شخصي</span></div><div class="panelbody"><div style="display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>استقبال التنبيهات الخاصة</b><p class="muted" style="line-height:1.8;margin:6px 0 0">رسائل الخاص من بوت البوابة مفعّلة تلقائيًا بعد دخولك. لو مش حابب تستقبل رسائل خاصة من البوت، شيل علامة الصح هنا. التغيير يمنع رسائل الخاص من التعيينات والتحذيرات والتنبيهات والإعلانات المحوّلة، لكنه لا يوقف منشورات قنوات Discord أو المنشنات داخل السيرفر. تقدر ترجع تفعّلها في أي وقت.</p></div><label for="discordNotificationsToggle" style="display:flex;align-items:center;gap:9px;padding:10px 13px;background:#17191d;border:1px solid #343840;border-radius:9px;white-space:nowrap"><input id="discordNotificationsToggle" type="checkbox" disabled onchange="saveDiscordNotificationPreference(this.checked)" style="accent-color:var(--red);width:18px;height:18px"> استقبال رسائل التنبيه</label></div><div id="discordNotificationsStatus" class="muted" style="margin-top:12px">جاري تحميل تفضيلات الإشعارات...</div></div></div><div id="ownerSettingsPanels" style="display:none"><div class="panel" style="margin-bottom:16px"><div class="panelhead"><h3>حالة اتصال بوت Discord</h3><span id="discordBotStatusBadge" class="tag gray">لم يتم الفحص</span></div><div class="panelbody"><p class="muted">افحص أن البوت مثبت في نفس سيرفر Discord المستخدم لتسجيل الدخول إلى البوابة. هذا الفحص لا يعرض التوكن.</p><button class="btn primary" type="button" onclick="checkDiscordBotStatus(this)">فحص اتصال البوت بالسيرفر</button><div id="discordBotStatusMessage" class="muted" style="margin-top:10px">لم يتم إجراء الفحص بعد.</div></div></div><div class="panel" style="margin-bottom:16px"><div class="panelhead"><h3>التحكم في منشن SWAT</h3><span class="tag gray">خاص بالإدارة</span></div><div class="panelbody"><div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>إيقاف منشن رتبة SWAT مؤقتًا</b><p class="muted" style="margin:6px 0 0;line-height:1.8">هذا الإعداد يتحكم في منشن رتبة @SWAT داخل التنبيهات العامة وإعلانات التحذيرات وقرارات الفصل. عند إيقافه، لن يظهر منشن رتبة SWAT في أي من هذه الرسائل. منشن العضو المستهدف له إعداد مستقل بالأسفل.</p></div><label for="notificationMentionDisabledToggle" style="display:flex;align-items:center;gap:9px;padding:10px 13px;background:#17191d;border:1px solid #343840;border-radius:9px;white-space:nowrap"><input id="notificationMentionDisabledToggle" type="checkbox" checked disabled onchange="saveNotificationMentionPreference(this.checked)" style="accent-color:var(--red);width:18px;height:18px"> إيقاف المنشن مؤقتًا</label></div><div id="notificationMentionStatus" class="muted" style="margin-top:12px">جاري تحميل إعداد المنشن...</div></div></div><div class="panel" style="margin-bottom:16px"><div class="panelhead"><h3>التحكم في منشن العضو المستهدف</h3><span class="tag gray">خاص بالإدارة</span></div><div class="panelbody" style="display:grid;gap:15px">
 <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>منشن العضو المستهدف</b><p class="muted" style="margin:6px 0 0;line-height:1.8">عند التفعيل، سيظهر منشن مباشر للشخص الذي صدر بحقه WARNING أو FIRED داخل إعلان قناة التحذيرات. أما منشن رتبة @SWAT فيتم التحكم فيه من خيار «إيقاف منشن رتبة SWAT مؤقتًا» أعلاه.</p></div><label for="disciplinaryTargetMentionToggle" style="display:flex;align-items:center;gap:9px;padding:10px 13px;background:#17191d;border:1px solid #343840;border-radius:9px;white-space:nowrap"><input id="disciplinaryTargetMentionToggle" type="checkbox" checked disabled onchange="saveDisciplinaryTargetMentionPreference(this.checked)" style="accent-color:var(--red);width:18px;height:18px"> تفعيل منشن العضو</label></div><div id="disciplinaryTargetMentionStatus" class="muted">جاري تحميل إعداد منشن العضو...</div>
 </div></div><div class="panel" style="margin-bottom:16px"><div class="panelhead"><h3>التحكم في قنوات إرسال التنبيهات</h3><span class="tag gray">خاص بالإدارة</span></div><div class="panelbody" style="display:grid;gap:16px">
@@ -2338,7 +2377,7 @@ body.redline-card-manager-open{overflow:hidden}
    </div>
    <div class="tablewrap">
     <table class="attendance-table">
-     <thead><tr><th>العضو</th><th>حضور اليوم</th><th>آخر بصمة</th><th>مدة الغياب</th><th>آخر 7 أيام</th><th>الالتزام المتواصل</th><th>إجمالي أيام الحضور</th><th>تقديم المرحلة</th><th>حالة التحذير</th></tr></thead>
+     <thead><tr><th>العضو</th><th>حضور اليوم</th><th>آخر بصمة</th><th>مدة الغياب</th><th title="عدد أيام الحضور الفعلي أو المعتمد كحضور من أصل 7 أيام تقويمية.">حضور آخر 7 أيام</th><th>الالتزام المتواصل</th><th>إجمالي أيام الحضور</th><th>تقديم المرحلة</th><th>حالة التحذير</th></tr></thead>
      <tbody id="attendanceRows"><tr><td colspan="9">افتح تبويب البصمة لتحميل البيانات.</td></tr></tbody>
     </table>
    </div>
@@ -2353,6 +2392,24 @@ body.redline-card-manager-open{overflow:hidden}
    <div><h3 id="attendanceSettingsTitle">إعدادات البصمة</h3><div class="sub">حدد الأعضاء الذين لا يُطلب منهم تسجيل بصمة يومية</div></div>
    <button class="close" type="button" onclick="closeAttendanceSettingsModal()">×</button>
   </div>
+  <section id="attendanceOwnerDayTools" class="panel" hidden style="margin-bottom:16px">
+   <div class="panelhead"><div><h3>مراجعة آخر 7 أيام — مالك السيرفر فقط</h3><span class="sub">اختر عضوًا ثم صحّح كل يوم. الأيام السابقة لانضمامه إلى S.W.A.T. لا تُحتسب.</span></div></div>
+   <div class="panelbody">
+    <div class="field"><label for="attendanceOwnerDayMember">العضو</label><select id="attendanceOwnerDayMember" onchange="renderAttendanceOwnerDayRows()"><option value="">اختر عضوًا...</option></select></div>
+    <div id="attendanceOwnerDayRows" class="attendance-admin-list" style="margin-top:12px"><div class="empty">اختر عضوًا لعرض الأيام.</div></div>
+    <div id="attendanceOwnerDayStatus" class="muted" aria-live="polite" style="min-height:20px;margin-top:10px"></div>
+    <button class="btn primary" id="attendanceOwnerDaySaveButton" type="button" onclick="saveAttendanceDayOverrides()">حفظ وتصحيح الأيام</button>
+   </div>
+   <section class="panel" style="margin-top:14px">
+    <div class="panelhead"><div><h3>تصحيح عداد الغياب — مالك السيرفر فقط</h3><span class="sub">يبدأ من اليوم ويتقدم عند منتصف الليل بتوقيت الرياض. لا ينشئ بصمة فعلية.</span></div></div>
+    <div class="panelbody">
+     <div class="field"><label for="attendanceOwnerAbsenceDays">عدد أيام الغياب اليوم</label><input id="attendanceOwnerAbsenceDays" type="number" min="0" max="90" step="1" value="0"></div>
+     <label class="attendance-admin-item" style="justify-content:flex-start;gap:10px;margin:10px 0"><input id="attendanceOwnerAbsenceBypassCooldown" type="checkbox"><span><div class="attendance-admin-name">تجاوز مهلة السبعة أيام لهذا التصحيح</div><div class="attendance-admin-meta">يسمح للنظام بتطبيق المرحلة التالية تلقائيًا عند بلوغ حدها، حتى لو كان الإجراء السابق أحدث من سبعة أيام.</div></span></label>
+     <div id="attendanceOwnerAbsenceCountStatus" class="muted" aria-live="polite" style="min-height:20px;margin:8px 0"></div>
+     <button class="btn primary" id="attendanceOwnerAbsenceCountSaveButton" type="button" onclick="saveAttendanceAbsenceCountOverride()">حفظ عداد الغياب</button>
+    </div>
+   </section>
+  </section>
   <div class="field">
    <label for="attendanceExemptionSearch">البحث عن عضو</label>
    <input id="attendanceExemptionSearch" type="search" placeholder="الاسم أو Discord ID..." oninput="renderAttendanceExemptionRows()">
@@ -2585,7 +2642,7 @@ body.redline-card-manager-open{overflow:hidden}
 </div>
 
 <section class="page" id="page-audit"><div class="sectionhead"><div><h2>سجل النشاط الإداري</h2><div class="sub">تتبّع إجراءات الأعضاء في سجل إداري مشترك</div></div><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span id="auditSyncStatus" class="audit-discord-status" role="status" aria-live="polite">لم يتم تحديث سجل الإدارة بعد</span><button class="btn" type="button" onclick="loadAuditLog()">↻ تحديث السجل</button><button class="btn" onclick="downloadAudit()">تنزيل سجل النشاط</button></div></div><div class="notice">الأحداث القديمة قد تكون من السجل المحلي السابق. أما الأحداث الجديدة فتُحفظ على الخادم وترتبط بهوية حساب Discord، ولا يمكن تعديلها من واجهة الأعضاء.</div><div class="panel" style="margin-top:14px"><div class="panelhead"><h3>آخر الأحداث</h3><div class="logFilters"><input id="auditSearch" placeholder="ابحث في النشاط..." oninput="renderAudit()"><select id="auditType" onchange="renderAudit()"><option value="all">كل الأحداث</option><option value="عرض">عرض الصفحات</option><option value="إضافة">إضافة</option><option value="تعديل">تعديل</option><option value="حذف">حذف</option><option value="قبض">قبض</option><option value="تصدير">تصدير</option></select></div></div><div class="tablewrap"><table><thead><tr><th>الوقت</th><th>المستخدم</th><th>الحدث</th><th>التفاصيل</th><th>المرجع</th></tr></thead><tbody id="auditRows"></tbody></table></div></div></section>
-<div class="footer">S.W.A.T. REDLINE • COMMAND PORTAL • Prototype v0.1</div><div class="creator-credit"><span>BY YASIN NINJA</span><span class="creator-separator">•</span><span>DISCORD: yassin_ninja1</span></div></div></main></div><div id="siteGalleryLightbox" onclick="if(event.target===this)closeSiteGalleryImage()" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.88);align-items:center;justify-content:center;padding:20px"></div>
+<div class="footer">𝐑𝐋 | 𝐎.𝐏.𝐒 • COMMAND PORTAL • Prototype v0.1</div><div class="creator-credit"><span>BY YASIN NINJA</span><span class="creator-separator">•</span><span>DISCORD: yassin_ninja1</span></div></div></main></div><div id="siteGalleryLightbox" onclick="if(event.target===this)closeSiteGalleryImage()" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.88);align-items:center;justify-content:center;padding:20px"></div>
 <div class="modalback" id="investigationModalBack" onclick="if(event.target===this)closeInvestigationModal()"><div class="modal"><div class="modalhead"><div><h3 id="investigationModalTitle">إنشاء ملف تحرٍّ</h3><div class="sub">سجل المعلومات الأولية والأدلة دون تصنيف الشخص كمطلوب</div></div><button class="close" type="button" onclick="closeInvestigationModal()">×</button></div><form id="investigationForm"><div class="formgrid"><div class="field full"><label for="invSubjectType">نوع ملف التحري</label><select id="invSubjectType" onchange="updateInvestigationSubjectFields()"><option value="person">تحرٍّ عن شخص معروف أو مشتبه به</option><option value="unknown">واقعة مجهولة — هوية الشخص غير معروفة</option></select></div><div class="field"><label for="invName">اسم الشخص / وصفه (اختياري إذا كان مجهولًا)</label><input id="invName" maxlength="120" placeholder="اسم الشخص أو: شخص مجهول"></div><div class="field"><label for="invPlayerId">معرّف الشخص (اختياري)</label><input id="invPlayerId" maxlength="120" placeholder="معرّف داخل السيرفر"></div><div class="field full"><label for="invLinkedPersonId">ربط التحري بملف شخص موجود (اختياري)</label><select id="invLinkedPersonId"><option value="">بدون ربط</option></select><div class="uploadhint">اختيار ملف هنا يربط التحري بالشخص دون إنشاء نسخة مكررة من بياناته.</div></div><div class="field full"><label for="invTitle">عنوان الواقعة *</label><input id="invTitle" required maxlength="180" placeholder="اكتب عنوانًا مختصرًا للواقعة"></div><div class="field"><label for="invStatus">حالة التحري</label><select id="invStatus"><option>قيد التحقق</option><option>معلومات إضافية مطلوبة</option><option>أُحيل إلى قضية</option><option>أُغلق التحري</option></select></div><div class="field"><label for="invDate">تاريخ الواقعة (اختياري)</label><input id="invDate" type="date"></div><div class="field full"><label for="invIncident">ملخص الواقعة والمعلومات المتاحة *</label><textarea id="invIncident" rows="4" required placeholder="اكتب ما تم الإبلاغ عنه، وافصل بين الوقائع المؤكدة والمعلومات غير المتحقق منها."></textarea></div><div class="field"><label for="invLocation">مكان الواقعة</label><input id="invLocation" maxlength="240" placeholder="الموقع أو آخر مكان معروف"></div><div class="field"><label for="invTimeline">التوقيت والتسلسل الزمني</label><textarea id="invTimeline" rows="3" placeholder="متى بدأت الواقعة؟ وما الذي حدث بالترتيب؟"></textarea></div><div class="field full"><label for="invKnownDetails">كل المعلومات والتفاصيل المعروفة</label><textarea id="invKnownDetails" rows="4" placeholder="أوصاف، مركبات، ملابس، أرقام، حسابات، أساليب، أشياء مفقودة أو أي تفاصيل أخرى..."></textarea></div><div class="field full"><label for="invWitnesses">الشهود والإفادات والمصادر</label><textarea id="invWitnesses" rows="3" placeholder="من شاهد الواقعة؟ وما مصدر كل معلومة؟ وما الذي لم يتم التحقق منه؟"></textarea></div><div class="field full"><label for="invSuspectedPeople">أشخاص محتملون أو مشتبه بهم (اختياري)</label><textarea id="invSuspectedPeople" rows="3" placeholder="اكتب اسم أو وصف كل شخص، سبب الاشتباه، المعلومات المتاحة، وما يحتاج إلى تحقق. لا تعتبر الاشتباه دليل إدانة."></textarea></div><div class="field full"><label for="invNotes">ملاحظات وخطوات التحقق</label><textarea id="invNotes" rows="3" placeholder="الإفادات المطلوبة، الأسئلة المفتوحة، وما يلزم التحقق منه..."></textarea></div><div class="field full"><label for="invImages">الصورة الشخصية والصور والأدلة</label><input id="invImages" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple><div class="uploadhint">اختر صورًا متعددة (حتى 1.5MB للصورة). اكتب وصفًا ومصدرًا لكل صورة قبل الحفظ.</div><div id="invImagePreview" class="previewrow"></div></div></div><div class="modalactions"><button class="btn primary" type="submit">حفظ ملف التحري</button><button class="btn" type="button" onclick="closeInvestigationModal()">إلغاء</button></div></form></div></div><div class="modalback" id="announcementTypeModalBack" onclick="if(event.target===this)closeAnnouncementTypeModal()"><div class="modal" style="width:min(540px,100%)"><div class="modalhead"><div><h3>إضافة إعلان جديد</h3><div class="sub">اختر نوع الإعلان قبل إدخال التفاصيل</div></div><button class="close" type="button" onclick="closeAnnouncementTypeModal()">×</button></div><div class="field"><label for="announcementTypeSelect">نوع الإعلان</label><select id="announcementTypeSelect"><option value="meeting">اجتماع</option><option value="announcement">إعلان</option><option value="general">تعميم</option><option value="attendance">طلب حضور / تواجد</option><option value="training">تدريب</option><option value="scenario">سيناريو</option><option value="admin_notice">تنبيه إداري</option></select></div><div class="muted" style="margin-top:12px">بعد الاختيار، ستظهر خانات اسم الإعلان والوصف والموعد المناسب لنوعه.</div><div class="modalactions"><button class="btn primary" type="button" onclick="continueAnnouncementType()">متابعة</button><button class="btn" type="button" onclick="closeAnnouncementTypeModal()">إلغاء</button></div></div></div>
 <div class="modalback" id="announcementEditorBack" onclick="if(event.target===this)closeAnnouncementEditor()"><div class="modal"><div class="modalhead"><div><h3 id="announcementEditorTitle">إنشاء إعلان</h3><div class="sub" id="announcementEditorSubtitle">اكتب التفاصيل ثم احفظ الإعلان</div></div><button class="close" type="button" onclick="closeAnnouncementEditor()">×</button></div><form id="announcementForm" onsubmit="saveAnnouncement(event)"><div class="formgrid"><div class="field full"><label for="announcementTitle" id="announcementTitleLabel">اسم الإعلان *</label><input id="announcementTitle" maxlength="180" required placeholder="اكتب اسم الإعلان"></div><div class="field full"><label for="announcementDescription" id="announcementDescriptionLabel">وصف الإعلان *</label><textarea id="announcementDescription" rows="5" maxlength="10000" required placeholder="اكتب تفاصيل الإعلان كاملة..."></textarea></div><div class="field full"><label for="announcementDateTime" id="announcementDateTimeLabel">تاريخ ووقت الإعلان</label><input id="announcementDateTime" type="datetime-local"><div class="uploadhint" id="announcementDateTimeHint">يمكن ترك الموعد فارغًا إذا لم يكن الإعلان مرتبطًا بموعد محدد.</div></div></div><div class="modalactions"><button class="btn primary" type="submit">حفظ الإعلان</button><button class="btn" type="button" onclick="closeAnnouncementEditor()">إلغاء</button></div></form></div></div>
 <div class="modalback" id="attendanceMessageModalBack" onclick="if(event.target===this)closeAttendanceMessageModal()">
@@ -2737,7 +2794,7 @@ const demoPhotos=['https://images.unsplash.com/photo-1500648767791-00dcc994a43e?
 const seed=[];
 if(!localStorage.getItem('redline_cleanup_v3')){['redline_people','redline_operations','redline_reports','redline_audit'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('redline_cleanup_v3','1')}let people=JSON.parse(localStorage.getItem('redline_people')||'null')||[];let cases=JSON.parse(localStorage.getItem('redline_cases')||'null')||[];let investigations=JSON.parse(localStorage.getItem('redline_investigations')||'null')||[];let audit=JSON.parse(localStorage.getItem('redline_audit')||'null')||[];let tasks=JSON.parse(localStorage.getItem('redline_tasks')||'null')||[];let operations=JSON.parse(localStorage.getItem('redline_operations')||'null')||[];let reports=JSON.parse(localStorage.getItem('redline_reports')||'null')||[];let announcements=JSON.parse(localStorage.getItem('redline_announcements')||'null')||[];let siteNotices=JSON.parse(localStorage.getItem('redline_site_notices')||'null')||[];let rules=JSON.parse(localStorage.getItem('redline_rules')||'null')||[['SOP-001','قوانين التعامل مع المطلوبين','آخر تحديث: 18 أكتوبر 2026'],['SOP-002','إجراءات القبض والتفتيش داخل RP','إصدار 1.0'],['SOP-003','قواعد الانضباط والتواصل','إصدار 1.0'],['SOP-004','إجراءات كتابة التقارير','إصدار 1.0']];let deletedRuleIds=JSON.parse(localStorage.getItem('redline_deleted_rule_ids')||'null')||[];let dailyCommands=JSON.parse(localStorage.getItem('redline_daily_commands')||'null')||['مراجعة ملفات المطلوبين ذات الأولوية العالية.','تحديث تقارير العمليات قبل نهاية المناوبة.','تأكيد قراءة آخر تعميم صادر من القيادة.'].map(text=>({text}));
 let currentUser='Discord user';let currentUserId=null;let currentIsOwner=false;let currentIsWebsiteAdmin=false;let currentCanAdmin=false;let currentWebsiteAdminRoleId='';let discordRoleCandidates=[];let discordRoleCandidateSelection=new Set();let discordRoleCandidateScanComplete=true;let discordRoleCandidateBusy=false;let currentCanManageWarnings=false;let attentionAlerts=[];let attentionAlertsBusy=false;let attentionAlertsPollTimer=null;let attentionAlertsLastError="";
-let discordSavedMessages=[];let discordSavedChannels=null;let discordSavedMessagesBusy=false;let discordSavedMessageDelivery={};let discordDmRecipientsState={loaded:false,dm_enabled:false,broadcast_enabled:false,recipients:[],recipient_count:0,max_recipients:200,error:null};let discordSavedChannelsBusy=false;let discordMessageEditingId=null;let discordMessageSaveBusy=false;let discordMessageImages=[];let discordSavedMentionData={roles:[],members_search_available:true,members_search_error:null};let discordMentionSearchResults={};let discordMentionSearchTimers={};let discordMentionPickerOpen={};let discordMentionSelections={};let discordMessageChannelSelections={};let discordMentionSearchState={};let discordPickerPortalState={};let discordMentionSearchQuery={};let discordChannelPickerOpen={};let discordChannelSearchQuery={};let currentCanManageAssignments=false;let warningData={members:[],subjects:[],actions:[]};let attendanceData={members:[],generated_at:null};let attendanceLeaveRequests=[];let myAttendanceLeaveRequests=[];let attendanceLeaveCutTargetId=null;let myAttendanceLeaveLoadBusy=false;let myAttendanceLeaveLoadPromise=null;let myAttendanceLeaveLoadState='idle';let attendanceLeaveReviewTargetId=null;let attendanceLeaveReviewStatus=null;let attendanceExemptionSelection=new Set();let attendanceLeaveLoadBusy=false;let attendanceLeaveSaveBusy=false;let attendanceExemptionSaveBusy=false;let attendanceLoadBusy=false;let attendanceRecordFilter='all';let attendanceNoticeSending=false;let assignmentData={members:[],roles:[],callsigns:[],bot:{can_manage_roles:false,top_role:''}};let assignmentTargetId='';let unitCardOrderIds=[];let unitCardOrderDirty=false;let unitCardOrderBusy=false;const assignmentIdentityBusy=new Set();let warningSourceMode='registered';let warningRecordFilter='all';let warningShowArchived=false;let warningManageTargetId='';let warningEditingActionId='';let siteSettings={accentColor:'#39d69b',backgroundColor:'#090a0c',automaticNotificationChannelId:'',textOverrides:{},styleOverrides:{},siteImages:{banner:'',background:'',gallery:[]},customMenuItems:[]};let visualEditMode=false;let pendingImages=[];let pendingImageDescriptions=[];
+let discordSavedMessages=[];let discordSavedChannels=null;let discordSavedMessagesBusy=false;let discordSavedMessageDelivery={};let discordDmRecipientsState={loaded:false,dm_enabled:false,broadcast_enabled:false,recipients:[],recipient_count:0,max_recipients:200,error:null};let discordSavedChannelsBusy=false;let discordMessageEditingId=null;let discordMessageSaveBusy=false;let discordMessageImages=[];let discordSavedMentionData={roles:[],members_search_available:true,members_search_error:null};let discordMentionSearchResults={};let discordMentionSearchTimers={};let discordMentionPickerOpen={};let discordMentionSelections={};let discordMessageChannelSelections={};let discordMentionSearchState={};let discordPickerPortalState={};let discordMentionSearchQuery={};let discordChannelPickerOpen={};let discordChannelSearchQuery={};let currentCanManageAssignments=false;let warningData={members:[],subjects:[],actions:[]};let attendanceData={members:[],generated_at:null,owner_attendance_controls:false};let attendanceLeaveRequests=[];let myAttendanceLeaveRequests=[];let attendanceLeaveCutTargetId=null;let myAttendanceLeaveLoadBusy=false;let myAttendanceLeaveLoadPromise=null;let myAttendanceLeaveLoadState='idle';let attendanceLeaveReviewTargetId=null;let attendanceLeaveReviewStatus=null;let attendanceExemptionSelection=new Set();let attendanceLeaveLoadBusy=false;let attendanceLeaveSaveBusy=false;let attendanceExemptionSaveBusy=false;let attendanceDayOverrideBusy=false;let attendanceLoadBusy=false;let attendanceRecordFilter='all';let attendanceNoticeSending=false;let assignmentData={members:[],roles:[],callsigns:[],bot:{can_manage_roles:false,top_role:''}};let assignmentTargetId='';let unitCardOrderIds=[];let unitCardOrderDirty=false;let unitCardOrderBusy=false;const assignmentIdentityBusy=new Set();let warningSourceMode='registered';let warningRecordFilter='all';let warningShowArchived=false;let warningManageTargetId='';let warningEditingActionId='';let siteSettings={accentColor:'#39d69b',backgroundColor:'#090a0c',automaticNotificationChannelId:'',textOverrides:{},styleOverrides:{},siteImages:{banner:'',background:'',gallery:[]},customMenuItems:[]};let visualEditMode=false;let pendingImages=[];let pendingImageDescriptions=[];
 const attendanceStageAdvanceBusy=new Set();
 let sharedSyncReady=false,sharedSaveTimer=null,sharedUpdatedAt=null,sharedSyncBusy=false,sharedWriteQueued=false,sharedWriteConflict=false,sharedLastSaveError=null;let siteNoticeStatusRefreshBusy=false,siteNoticeStatusCheckedAt=0,editingSiteNoticeId=null;
 function save(){
@@ -3547,7 +3604,7 @@ function setWarningSource(mode){
 }
 function refreshWarningForm(){
  const id=warningTargetId(),subject=warningSubjectFor(id),level=Number(document.getElementById('warningLevelSelect')?.value||1);
- const info=document.getElementById('warningCurrentMember'),dismiss=document.getElementById('warningDismissButton'),issue=document.getElementById('warningIssueButton'),notice=document.getElementById('warningDismissNotice');
+ const info=document.getElementById('warningCurrentMember'),dismiss=document.getElementById('warningDismissButton'),issue=document.getElementById('warningIssueButton'),resume=document.getElementById('warningResumeButton'),notice=document.getElementById('warningDismissNotice');
  const durationNotice=document.getElementById('warningDurationNotice');
  if(durationNotice){
   durationNotice.textContent=level===1
@@ -3559,14 +3616,17 @@ function refreshWarningForm(){
  const selected=warningData.members.find(item=>String(item.discord_user_id)===id);
  const name=subject?.display_name||selected?.display_name||selected?.username||'عضو ديسكورد';
  const restartingDismissed=Boolean(subject?.status==='dismissed'&&level===1);
- if(info)info.textContent=!id?'اختر عضوًا للمتابعة.':(restartingDismissed?'سجل سابق: العضو مفصول. يمكنك بدء دورة إنذارات جديدة بإصدار الإنذار الأول.':subject?'المستوى الحالي: '+warningLevelLabel(subject.warning_level)+' • الحالة: '+warningStatusLabel(subject.status):'العضو: '+name+' • لا يوجد له سجل إنذارات سابق')+' • معرّف ديسكورد: '+id;
+ const pendingAction=warningData.actions.find(item=>String(item.discord_user_id)===id&&item.status==='pending');
+ const pendingLabel=pendingAction?.action_type==='dismissal'?'طلب فصل معلّق':pendingAction?.action_type==='warning'?'طلب '+warningLevelLabel(pendingAction.warning_level)+' معلّق':'طلب تأديبي سابق معلّق';
+ if(info)info.textContent=!id?'اختر عضوًا للمتابعة.':(pendingAction?pendingLabel+' منذ '+fmtAdminDate(pendingAction.created_at)+'؛ استكمل هذا الطلب بعد مطابقة Discord قبل إصدار إجراء جديد.':restartingDismissed?'سجل سابق: العضو مفصول. يمكنك بدء دورة إنذارات جديدة بإصدار الإنذار الأول.':subject?'المستوى الحالي: '+warningLevelLabel(subject.warning_level)+' • الحالة: '+warningStatusLabel(subject.status):'العضو: '+name+' • لا يوجد له سجل إنذارات سابق')+' • معرّف ديسكورد: '+id;
  if(notice)notice.style.display=level===3?'inline-flex':'none';
  if(dismiss)dismiss.style.display=level===3?'inline-flex':'none';
  if(issue){issue.style.display=level===3?'none':'inline-flex';issue.textContent='إصدار '+warningLevelLabel(level);}
  const current=Number(subject?.warning_level||0),isDismissed=subject?.status==='dismissed';
- const canIssue=Boolean(id)&&(!isDismissed||restartingDismissed)&&level<=2;
+ const canIssue=Boolean(id)&&!pendingAction&&(!isDismissed||restartingDismissed)&&level<=2;
+ if(resume){resume.style.display=pendingAction?'inline-flex':'none';resume.disabled=!id||!pendingAction?.id;resume.textContent=pendingAction?.action_type==='dismissal'?'استكمال طلب الفصل المعلّق':pendingAction?.action_type==='warning'?'استكمال '+warningLevelLabel(pendingAction.warning_level)+' المعلّق':'استكمال الإجراء المعلّق';}
  if(issue){issue.disabled=!canIssue;issue.textContent=restartingDismissed?'بدء دورة جديدة • إصدار الإنذار الأول':'إصدار '+warningLevelLabel(level);}
- if(dismiss)dismiss.disabled=!id||isDismissed||level!==3;
+ if(dismiss)dismiss.disabled=!id||Boolean(pendingAction)||isDismissed||level!==3;
 }
 function attentionAlertDuration(startedAt){const started=Date.parse(startedAt||'');if(!Number.isFinite(started))return '—';const total=Math.max(0,Math.floor((Date.now()-started)/1000)),minutes=Math.floor(total/60),seconds=total%60,hours=Math.floor(minutes/60),remainingMinutes=minutes%60;return hours?String(hours).padStart(2,'0')+':'+String(remainingMinutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0'):String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0')}
 function renderAttentionAlertRows(){const tbody=document.getElementById('attentionAlertRows'),count=document.getElementById('attentionAlertCount'),status=document.getElementById('attentionAlertStatus');if(!tbody)return;const english=typeof currentPortalLanguage==='function'&&currentPortalLanguage()==='en';if(count)count.textContent=english?attentionAlerts.length+' active':attentionAlerts.length+' نشط';if(status)status.textContent=attentionAlertsLastError||'';if(!attentionAlerts.length){tbody.innerHTML='<tr><td colspan="8">'+(english?'No active attention alerts.':'لا توجد تنبيهات انتباه نشطة.')+'</td></tr>';return}tbody.innerHTML=attentionAlerts.map(alert=>{const stopRequested=Boolean(alert.stop_requested_at),started=Date.parse(alert.started_at||''),startedLabel=Number.isFinite(started)?new Date(started).toLocaleString(english?'en-US':'ar-SA',{timeZone:'Asia/Riyadh',year:'numeric',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';const statusLabel=stopRequested?(english?'Stopping':'قيد الإيقاف'):(english?'Active':'نشط'),buttonLabel=stopRequested?(english?'Stopping…':'جارٍ الإيقاف…'):(english?'Stop Alert':'إيقاف التنبيه');return '<tr><td class="attention-alert-name">'+esc(alert.member_name||'Discord user')+'</td><td class="attention-alert-id">'+esc(alert.discord_user_id||'')+'</td><td>'+esc(alert.original_channel_name||alert.original_channel_id||'—')+'</td><td>'+esc(startedLabel)+'</td><td>'+attentionAlertDuration(alert.started_at)+'</td><td>'+esc(alert.started_by_name||'—')+'</td><td><span class="attention-alert-status'+(stopRequested?' pending':'')+'">'+statusLabel+'</span></td><td><button class="btn danger attention-alert-stop" type="button" onclick="stopAttentionAlert('+jsArg(alert.id)+',this)"'+(stopRequested?' disabled':'')+'>'+buttonLabel+'</button></td></tr>'}).join('');}
@@ -3694,7 +3754,7 @@ async function renderAttendance(){
   const response=await fetch('/api/warnings?attendance=1',{credentials:'same-origin',cache:'no-store'});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||'تعذّر تحميل بيانات الحضور.');
-  attendanceData={members:Array.isArray(data.members)?data.members:[],generated_at:data.generated_at||null,attendance_started_at:data.attendance_started_at||null};
+  attendanceData={members:Array.isArray(data.members)?data.members:[],generated_at:data.generated_at||null,attendance_started_at:data.attendance_started_at||null,owner_attendance_controls:data.owner_attendance_controls===true};
   const activeRows=attendanceData.members.filter(member=>member.is_swat_member);
   const obligatedRows=activeRows.filter(member=>!member.is_attendance_exempt&&!member.is_on_approved_leave);
   const today=activeRows.filter(member=>member.today_present).length;
@@ -3747,7 +3807,10 @@ async function advanceAttendanceDiscipline(discordUserId){
  if(!confirm(confirmation))return;
  attendanceStageAdvanceBusy.add(id);renderAttendanceRows();
  try{
-  const response=await fetch('/api/warnings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'advance_attendance_discipline',discord_user_id:id,stage,request_id:crypto.randomUUID()})});
+  const cardType=stage===3?'dismissal':stage===1?'warning1':'warning2';
+  const imageData=await createMessageCardDataUrl(id,cardType,stage===3);
+  const payload={action:'advance_attendance_discipline',discord_user_id:id,stage,request_id:crypto.randomUUID(),...(imageData?{image_data:imageData,card_type:cardType}:{})};
+  const response=await fetch('/api/warnings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.ok)throw new Error(data.error||'تعذّر تنفيذ مرحلة الغياب.');
   if(data.duplicate)toast(english?'This action is already recorded.':'هذا الإجراء مسجل بالفعل.');
@@ -3783,6 +3846,7 @@ function renderAttendanceRows(){
      :'<span class="attendance-badge absent">لم يسجل اليوم</span>';
   const last=member.last_attendance_at?fmtWarningDate(member.last_attendance_at):'لم يسجل بعد';
   const days=Math.max(0,Math.floor(Number(member.display_days_since_last??member.days_since_last)||0));
+  const lastSevenAttendanceDays=Math.max(0,Math.floor(Number(member.last_seven_days)||0));
   const duration=member.is_attendance_exempt
    ?'غير مطالب بالبصمة'
    :member.is_on_approved_leave
@@ -3799,7 +3863,7 @@ function renderAttendanceRows(){
   const stageButton='<button type="button" class="btn attendance-stage-btn" title="'+adminEscape(stageBusy?(english?'Processing...':'جارٍ تنفيذ الإجراء...'):disabledReason||(english?'Apply the next stage without changing the attendance date.':'تطبيق المرحلة التالية دون تغيير تاريخ البصمة'))+'" '+((disabledReason||stageBusy)?'disabled':'')+' onclick="advanceAttendanceDiscipline('+jsArg(member.discord_user_id)+')">'+(stageBusy?(english?'Processing...':'جارٍ التنفيذ...'):stageLabel)+'</button>';
   return '<tr><td><div class="attendance-name">'+adminEscape(member.display_name||member.username||'عضو')+'</div><div class="attendance-meta"><code>'+adminEscape(member.discord_user_id)+'</code></div></td>'+
    '<td>'+todayTag+'</td><td>'+adminEscape(last)+'</td><td>'+absence+'</td>'+
-   '<td><span dir="ltr"><b>'+adminEscape(member.last_seven_days||0)+'</b> / 7</span></td>'+
+   '<td><bdi dir="ltr" style="unicode-bidi:isolate">'+adminEscape(lastSevenAttendanceDays)+' / 7</bdi></td>'+
    '<td><b>'+adminEscape(member.current_streak_days||0)+'</b> يوم</td>'+
    '<td><b>'+adminEscape(member.total_days||0)+'</b> يوم</td>'+
    '<td>'+stageButton+'</td><td>'+attendanceWarningBadge(member)+'</td></tr>';
@@ -3809,13 +3873,97 @@ function renderAttendanceRows(){
 function openAttendanceSettingsModal(){
  if(!currentCanManageWarnings){toast('لا تملك صلاحية إدارة إعفاءات البصمة.');return;}
  attendanceExemptionSelection=new Set(attendanceData.members.filter(member=>member.is_swat_member&&member.is_attendance_exempt).map(member=>String(member.discord_user_id)));
+ const ownerTools=document.getElementById('attendanceOwnerDayTools');
+ if(ownerTools)ownerTools.hidden=!attendanceData.owner_attendance_controls;
+ if(attendanceData.owner_attendance_controls){renderAttendanceOwnerDayMembers();renderAttendanceOwnerDayRows();}
  document.getElementById('attendanceSettingsModalBack')?.classList.add('open');
  renderAttendanceExemptionRows();
  setTimeout(()=>document.getElementById('attendanceExemptionSearch')?.focus(),40);
 }
 function closeAttendanceSettingsModal(){
- if(attendanceExemptionSaveBusy)return;
+ if(attendanceExemptionSaveBusy||attendanceDayOverrideBusy)return;
  document.getElementById('attendanceSettingsModalBack')?.classList.remove('open');
+}
+function renderAttendanceOwnerDayMembers(){
+ const select=document.getElementById('attendanceOwnerDayMember');if(!select)return;
+ const previous=select.value;
+ const members=attendanceData.members.filter(member=>member.is_swat_member&&!member.is_owner);
+ select.innerHTML='<option value="">اختر عضوًا...</option>'+members.map(member=>'<option value="'+adminEscape(member.discord_user_id)+'">'+adminEscape(member.display_name||member.username||'عضو')+' — '+adminEscape(member.discord_user_id)+'</option>').join('');
+ if(members.some(member=>String(member.discord_user_id)===previous))select.value=previous;
+}
+function renderAttendanceOwnerDayRows(){
+ const container=document.getElementById('attendanceOwnerDayRows');if(!container)return;
+ if(!attendanceData.owner_attendance_controls){container.innerHTML='<div class="empty">هذه الإعدادات خاصة بمالك السيرفر.</div>';return;}
+ const id=String(document.getElementById('attendanceOwnerDayMember')?.value||'');
+ const member=attendanceData.members.find(row=>String(row.discord_user_id)===id);
+ if(!member){container.innerHTML='<div class="empty">اختر عضوًا لعرض الأيام.</div>';const daysInput=document.getElementById('attendanceOwnerAbsenceDays');if(daysInput)daysInput.value='0';const bypassInput=document.getElementById('attendanceOwnerAbsenceBypassCooldown');if(bypassInput)bypassInput.checked=false;const countStatus=document.getElementById('attendanceOwnerAbsenceCountStatus');if(countStatus)countStatus.textContent='اختر عضوًا لعرض العداد الحالي.';return;}
+ const entries=Array.isArray(member.attendance_day_entries)?member.attendance_day_entries:[];
+ container.innerHTML=entries.map(entry=>{
+  const actual=entry.actual_present?'موجود في السجل':'غير موجود في السجل';
+  const disabled=!entry.eligible;
+  const options=[['actual','استخدم السجل الحقيقي'],['present','تسجيل حضور يدوي'],['absent','تسجيل غياب يدوي']];
+  return '<div class="attendance-admin-item" style="align-items:center"><div><div class="attendance-admin-name">'+adminEscape(entry.attendance_date)+'</div><div class="attendance-admin-meta">'+adminEscape(actual)+(disabled?' • قبل انضمام العضو إلى S.W.A.T.':'')+'</div></div><select class="attendance-owner-day-status" data-date="'+adminEscape(entry.attendance_date)+'" '+(disabled?'disabled':'')+'>'+options.map(([value,label])=>'<option value="'+value+'" '+(entry.override_status===value?'selected':'')+'>'+label+'</option>').join('')+'</select></div>';
+ }).join('')||'<div class="empty">لا توجد أيام متاحة للتعديل.</div>';
+ const status=document.getElementById('attendanceOwnerDayStatus');
+ if(status)status.textContent='أيام حضور فعالة أو معتمدة كحضور خلال آخر 7 أيام: \u2066'+Math.max(0,Number(member.last_seven_days)||0)+' / 7\u2069. تعديل الأيام يعيد تقييم الإجراء التأديبي خلال دقيقة.';
+ const daysInput=document.getElementById('attendanceOwnerAbsenceDays');
+ if(daysInput)daysInput.value=String(Math.max(0,Math.floor(Number(member.display_days_since_last??member.days_since_last)||0)));
+ const bypassInput=document.getElementById('attendanceOwnerAbsenceBypassCooldown');
+ if(bypassInput)bypassInput.checked=member.absence_count_override_bypass_cooldown===true;
+ const countStatus=document.getElementById('attendanceOwnerAbsenceCountStatus');
+ if(countStatus)countStatus.textContent='العداد الحالي: '+Math.max(0,Math.floor(Number(member.display_days_since_last??member.days_since_last)||0))+' يوم. ضبطه على 20 اليوم يجعله 21 عند منتصف الليل بتوقيت الرياض.';
+}
+async function saveAttendanceAbsenceCountOverride(){
+ if(!attendanceData.owner_attendance_controls||attendanceDayOverrideBusy)return;
+ const id=String(document.getElementById('attendanceOwnerDayMember')?.value||'');
+ const member=attendanceData.members.find(row=>String(row.discord_user_id)===id);
+ const days=Number(document.getElementById('attendanceOwnerAbsenceDays')?.value);
+ const bypass=document.getElementById('attendanceOwnerAbsenceBypassCooldown')?.checked===true;
+ const button=document.getElementById('attendanceOwnerAbsenceCountSaveButton');
+ const status=document.getElementById('attendanceOwnerAbsenceCountStatus');
+ if(!member){if(status)status.textContent='اختر عضوًا أولًا.';return;}
+ if(!Number.isInteger(days)||days<0||days>90){if(status)status.textContent='أدخل عددًا صحيحًا من 0 إلى 90.';return;}
+ const english=currentPortalLanguage()==='en';
+ const confirmation=english
+  ?`Set ${member.display_name||member.username||id}'s absence counter to ${days} today in Riyadh time? Today will be recorded as an administrative absence; no real attendance stamp will be created.${bypass?' The next stage may bypass the seven-day cooldown.':''}`
+  :'تأكيد ضبط عداد الغياب للعضو '+(member.display_name||member.username||id)+' إلى '+days+' يومًا اليوم بتوقيت الرياض؟ سيُسجّل اليوم غيابًا إداريًا دون إنشاء بصمة فعلية.'+(bypass?' وستتجاوز المرحلة التالية مهلة السبعة أيام لهذا التصحيح.':'');
+ if(!confirm(confirmation))return;
+ attendanceDayOverrideBusy=true;if(button)button.disabled=true;if(status)status.textContent='جارٍ حفظ تصحيح عداد الغياب...';
+ try{
+  const response=await fetch('/api/warnings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save_attendance_absence_count_override',discord_user_id:id,absence_days:days,bypass_disciplinary_cooldown:bypass})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.ok)throw new Error(data.error||'تعذّر حفظ عداد الغياب.');
+  if(status)status.textContent='تم ضبط العداد إلى '+data.absence_days+' يومًا بتاريخ '+data.effective_date+' بتوقيت الرياض. سيزيد عند منتصف الليل، ويعيد النظام تقييم المرحلة خلال دقيقة.';
+  toast('تم حفظ عداد الغياب.');
+  await renderAttendance();
+  renderAttendanceOwnerDayMembers();
+  const select=document.getElementById('attendanceOwnerDayMember');if(select)select.value=id;
+  renderAttendanceOwnerDayRows();
+ }catch(error){if(status)status.textContent=error.message||'تعذّر حفظ عداد الغياب.';toast(error.message||'تعذّر حفظ عداد الغياب.');}
+ finally{attendanceDayOverrideBusy=false;if(button)button.disabled=false;}
+}
+async function saveAttendanceDayOverrides(){
+ if(!attendanceData.owner_attendance_controls||attendanceDayOverrideBusy)return;
+ const id=String(document.getElementById('attendanceOwnerDayMember')?.value||'');
+ const member=attendanceData.members.find(row=>String(row.discord_user_id)===id);
+ const button=document.getElementById('attendanceOwnerDaySaveButton');
+ const status=document.getElementById('attendanceOwnerDayStatus');
+ if(!member){if(status)status.textContent='اختر عضوًا أولًا.';return;}
+ const days=[...document.querySelectorAll('.attendance-owner-day-status')].map(select=>({attendance_date:String(select.dataset.date||''),status:String(select.value||'actual')}));
+ if(days.length!==7){if(status)status.textContent='تعذّر تحميل الأيام السبعة كاملة؛ حدّث سجل البصمة ثم أعد المحاولة.';return;}
+ attendanceDayOverrideBusy=true;if(button)button.disabled=true;if(status)status.textContent='جارٍ حفظ تصحيح أيام البصمة...';
+ try{
+  const response=await fetch('/api/warnings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save_attendance_day_overrides',discord_user_id:id,days})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'تعذّر حفظ تصحيح الأيام.');
+  if(status)status.textContent='تم الحفظ. سيعيد النظام تقييم المرحلة تلقائيًا خلال دقيقة.';
+  toast('تم تصحيح سجل آخر 7 أيام.');
+  await renderAttendance();
+  renderAttendanceOwnerDayMembers();
+  const select=document.getElementById('attendanceOwnerDayMember');if(select)select.value=id;
+  renderAttendanceOwnerDayRows();
+ }catch(error){if(status)status.textContent=error.message||'تعذّر حفظ تصحيح الأيام.';toast(error.message||'تعذّر حفظ تصحيح الأيام.');}
+ finally{attendanceDayOverrideBusy=false;if(button)button.disabled=false;}
 }
 function renderAttendanceExemptionRows(){
  const container=document.getElementById('attendanceExemptionRows');if(!container)return;
@@ -4449,6 +4597,338 @@ async function voidWarningAction(actionId){
  }catch(error){toast(error.message||'تعذّر إلغاء الإجراء.');}
 }
 
+const DEFAULT_MESSAGE_CARD_DESIGN={
+ photo:{x:327,y:148,width:403,height:494,zoom:1,cropX:0,cropY:0},
+ name:{x:1200,y:319,size:80,color:"#f1f3f4",fontFamily:"Arial",align:"center"}
+};
+const MESSAGE_CARD_TEMPLATE_DEFS={
+ dismissal:{urlKey:"dismissalTemplateUrl",designKey:"dismissalCardDesign",title:"تصميم رسالة الفصل",label:"FIRED",savedLabel:"قالب FIRED محفوظ",emptyLabel:"لا يوجد قالب FIRED محفوظ",required:true},
+ warning1:{urlKey:"warning1TemplateUrl",designKey:"warning1CardDesign",title:"تصميم رسالة الإنذار الأول",label:"WARNING 1",savedLabel:"قالب Warning 1 محفوظ",emptyLabel:"لا يوجد قالب Warning 1 محفوظ",required:false},
+ warning2:{urlKey:"warning2TemplateUrl",designKey:"warning2CardDesign",title:"تصميم رسالة الإنذار الثاني",label:"WARNING 2",savedLabel:"قالب Warning 2 محفوظ",emptyLabel:"لا يوجد قالب Warning 2 محفوظ",required:false}
+};
+const messageCardAssets={
+ dismissal:{design:normalizeMessageCardDesign(DEFAULT_MESSAGE_CARD_DESIGN),url:"",image:null,loading:null},
+ warning1:{design:normalizeMessageCardDesign(DEFAULT_MESSAGE_CARD_DESIGN),url:"",image:null,loading:null},
+ warning2:{design:normalizeMessageCardDesign(DEFAULT_MESSAGE_CARD_DESIGN),url:"",image:null,loading:null}
+};
+let activeMessageCardType="dismissal";
+let messageCardSettingsLoaded=false;
+let dismissalCardDragging=null;
+let dismissalPreviewMember=null;
+let messageCardPreviewSelectionRevision=0;
+let messageCardPreviewRenderRevision=0;
+
+function normalizeMessageCardDesign(value){
+ const source=value&&typeof value==="object"?value:{};
+ const rawPhoto=source.photo&&typeof source.photo==="object"?source.photo:{};
+ const rawName=source.name&&typeof source.name==="object"?source.name:{};
+ const clamp=(input,fallback,min,max)=>{const number=Number(input);return Number.isFinite(number)?Math.max(min,Math.min(max,number)):fallback;};
+ const x=clamp(rawPhoto.x,327,0,1612),y=clamp(rawPhoto.y,148,0,881);
+ const photo={x,y,width:clamp(rawPhoto.width,403,60,1672-x),height:clamp(rawPhoto.height,494,60,941-y),zoom:clamp(rawPhoto.zoom,1,.5,3),cropX:clamp(rawPhoto.cropX,0,-100,100),cropY:clamp(rawPhoto.cropY,0,-100,100)};
+ const name={x:clamp(rawName.x,1200,0,1672),y:clamp(rawName.y,319,0,941),size:clamp(rawName.size,80,12,120),color:/^#[0-9a-f]{6}$/i.test(rawName.color)?rawName.color:"#f1f3f4",fontFamily:["Arial","Tahoma","Impact","Georgia","Trebuchet MS"].includes(rawName.fontFamily)?rawName.fontFamily:"Arial",align:["left","center","right"].includes(rawName.align)?rawName.align:"center"};
+ return {photo,name};
+}
+function detectTransparentResignationAperture(canvas){
+ const width=canvas.width,height=canvas.height,total=width*height;
+ const pixels=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,width,height).data;
+ const visited=new Uint8Array(total),queue=new Int32Array(total),alphaThreshold=20;
+ const minimumArea=Math.max(12000,Math.floor(total*.008));
+ let best=null,bestArea=0;
+ for(let start=0;start<total;start++){
+  if(visited[start]||pixels[start*4+3]>alphaThreshold)continue;
+  let head=0,tail=1,minX=width,minY=height,maxX=-1,maxY=-1,touchesEdge=false;
+  queue[0]=start;visited[start]=1;
+  while(head<tail){
+   const index=queue[head++],x=index%width,y=(index-x)/width;
+   if(x===0||y===0||x===width-1||y===height-1)touchesEdge=true;
+   if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
+   if(x>0){const next=index-1;if(!visited[next]&&pixels[next*4+3]<=alphaThreshold){visited[next]=1;queue[tail++]=next;}}
+   if(x+1<width){const next=index+1;if(!visited[next]&&pixels[next*4+3]<=alphaThreshold){visited[next]=1;queue[tail++]=next;}}
+   if(y>0){const next=index-width;if(!visited[next]&&pixels[next*4+3]<=alphaThreshold){visited[next]=1;queue[tail++]=next;}}
+   if(y+1<height){const next=index+width;if(!visited[next]&&pixels[next*4+3]<=alphaThreshold){visited[next]=1;queue[tail++]=next;}}
+  }
+  const boxWidth=maxX-minX+1,boxHeight=maxY-minY+1,ratio=boxWidth/boxHeight;
+  if(!touchesEdge&&tail>=minimumArea&&boxWidth>=90&&boxHeight>=90&&ratio>=.35&&ratio<=1.7&&tail/(boxWidth*boxHeight)>=.22&&tail>bestArea){
+   bestArea=tail;best={x:minX,y:minY,width:boxWidth,height:boxHeight};
+  }
+ }
+ return best?{...best,detected:true}:{x:327,y:148,width:403,height:494,detected:false};
+}
+function currentMessageCardAsset(){return messageCardAssets[activeMessageCardType]||messageCardAssets.dismissal;}
+function currentMessageCardDefinition(){return MESSAGE_CARD_TEMPLATE_DEFS[activeMessageCardType]||MESSAGE_CARD_TEMPLATE_DEFS.dismissal;}
+async function loadMessageCardSettings(force=false){
+ if(messageCardSettingsLoaded&&!force)return;
+ const response=await fetch('/api/admin/settings',{credentials:'same-origin',cache:'no-store'});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||'تعذّر تحميل إعدادات قوالب الرسائل.');
+ for(const [type,definition] of Object.entries(MESSAGE_CARD_TEMPLATE_DEFS)){
+  const asset=messageCardAssets[type];
+  const nextUrl=typeof data.settings?.[definition.urlKey]==='string'?data.settings[definition.urlKey]:'';
+  asset.design=normalizeMessageCardDesign(data.settings?.[definition.designKey]||asset.design);
+  if(nextUrl!==asset.url){asset.url=nextUrl;asset.image=null;asset.loading=null;}
+ }
+ messageCardSettingsLoaded=true;
+}
+function loadMessageCardTemplateImage(type=activeMessageCardType){
+ const asset=messageCardAssets[type],definition=MESSAGE_CARD_TEMPLATE_DEFS[type];
+ if(!asset||!definition)return Promise.reject(new Error('نوع قالب الرسالة غير معروف.'));
+ if(asset.image?.complete&&asset.image.naturalWidth)return Promise.resolve(asset.image);
+ if(asset.loading)return asset.loading;
+ if(!asset.url)return Promise.reject(new Error('ارفع قالب '+definition.label+' أولًا من محرر الرسالة.'));
+ asset.loading=new Promise((resolve,reject)=>{
+  const image=new Image();image.crossOrigin='anonymous';image.referrerPolicy='no-referrer';
+  image.onload=()=>{asset.image=image;asset.loading=null;resolve(image);};
+  image.onerror=()=>{asset.loading=null;reject(new Error('تعذّر تحميل قالب '+definition.label+' من التخزين.'));};
+  image.src=asset.url;
+ });
+ return asset.loading;
+}
+function loadMessageCardPhoto(url){
+ return new Promise((resolve,reject)=>{
+  const image=new Image();image.crossOrigin='anonymous';image.referrerPolicy='no-referrer';
+  image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('تعذّر تحميل صورة العضو للمعاينة.'));
+  image.src=url;
+ });
+}
+function drawMessageCard(context,template,avatar,name,design){
+ const photo=design.photo;
+ context.clearRect(0,0,1672,941);
+ if(avatar){
+  const iw=avatar.naturalWidth||avatar.width,ih=avatar.naturalHeight||avatar.height;
+  const base=Math.max(photo.width/iw,photo.height/ih)*photo.zoom;
+  const dw=iw*base,dh=ih*base;
+  const dx=photo.x+(photo.width-dw)/2+(photo.cropX/100)*photo.width;
+  const dy=photo.y+(photo.height-dh)/2+(photo.cropY/100)*photo.height;
+  context.save();context.beginPath();context.rect(photo.x,photo.y,photo.width,photo.height);context.clip();context.drawImage(avatar,dx,dy,dw,dh);context.restore();
+ }else{context.fillStyle="#090b0f";context.fillRect(photo.x,photo.y,photo.width,photo.height);}
+ context.drawImage(template,0,0,1672,941);
+ const layer=design.name;
+ context.save();context.textAlign=layer.align||"center";context.textBaseline="middle";
+ context.font="800 "+layer.size+"px '"+layer.fontFamily+"'";
+ context.fillStyle=layer.color;context.strokeStyle="rgba(0,0,0,.88)";context.lineWidth=Math.max(2,layer.size*.035);
+ context.shadowColor="rgba(0,0,0,.95)";context.shadowBlur=5;context.shadowOffsetX=1;context.shadowOffsetY=2;
+ let label=String(name||'S.W.A.T. MEMBER').replace(/[\r\n]+/g,' ').trim(),original=label,maxWidth=520;
+ while(label.length>3&&context.measureText(label).width>maxWidth)label=label.slice(0,-1);
+ if(label!==original)label+='…';
+ context.strokeText(label,layer.x,layer.y,maxWidth);context.fillText(label,layer.x,layer.y,maxWidth);context.restore();
+}
+async function drawMessageCardCanvas(canvas,memberName,avatarUrl,type=activeMessageCardType){
+ const template=await loadMessageCardTemplateImage(type);
+ const asset=messageCardAssets[type];
+ const avatar=avatarUrl?await loadMessageCardPhoto(avatarUrl):null;
+ drawMessageCard(canvas.getContext('2d'),template,avatar,memberName,asset.design);
+}
+async function loadMessageCardPreviewMembers(){
+ const select=document.getElementById('dismissalPreviewMember');if(!select)return;
+ let members=Array.isArray(warningData?.members)?warningData.members:[];
+ if(!members.length){
+  const response=await fetch('/api/warnings',{credentials:'same-origin',cache:'no-store'}),data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'تعذّر تحميل قائمة الأعضاء للمعاينة.');
+  members=Array.isArray(data.members)?data.members:[];
+ }
+ members=members.filter(member=>member&&/^\d{15,22}$/.test(String(member.discord_user_id||''))&&member.is_active===true&&member.is_banned!==true);
+ if(typeof warningData==='object'&&warningData)warningData.members=members;
+ select.innerHTML='<option value="">اختر عضوًا للمعاينة...</option>'+members.map(member=>{
+  const id=adminEscape(String(member.discord_user_id)),name=String(member.display_name||member.username||'عضو');
+  return '<option value="'+id+'">'+adminEscape(name)+' — '+id+'</option>';
+ }).join('');
+ const preferred=members.find(member=>String(member.discord_user_id)!==String(currentUserId))||members[0]||null;
+ if(preferred){select.value=String(preferred.discord_user_id);await selectMessageCardPreviewMember(preferred.discord_user_id);}
+ else{dismissalPreviewMember=null;select.value='';const nameInput=document.getElementById('dismissalPreviewName');if(nameInput)nameInput.value='S.W.A.T. MEMBER';await drawMessageCardEditorPreview();}
+}
+async function selectMessageCardPreviewMember(memberId){
+ const revision=++messageCardPreviewSelectionRevision;
+ const cached=(warningData.members||[]).find(member=>String(member.discord_user_id)===String(memberId)&&member.is_active===true&&member.is_banned!==true)||null;
+ dismissalPreviewMember=cached?{...cached}:null;
+ const nameInput=document.getElementById('dismissalPreviewName');
+ const cachedName=String(cached?.display_name||cached?.username||'S.W.A.T. MEMBER');
+ if(nameInput)nameInput.value=cachedName;
+ if(!cached){await drawMessageCardEditorPreview();return;}
+ const status=document.getElementById('dismissalCardEditorStatus');
+ if(status)status.textContent='جارٍ جلب صورة واسم العضو الحاليين من Discord...';
+ await drawMessageCardEditorPreview();
+ try{
+  const response=await fetch('/api/warnings?dismissal_card_member=1&discord_user_id='+encodeURIComponent(memberId),{credentials:'same-origin',cache:'no-store'});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.member)throw new Error(data.error||'تعذّر جلب بيانات العضو الحية من Discord.');
+  if(revision!==messageCardPreviewSelectionRevision)return;
+  const liveName=String(data.member.name||cachedName);
+  dismissalPreviewMember={...cached,display_name:liveName,avatar_url:data.member.avatar_url||null};
+  if(nameInput&&nameInput.value===cachedName)nameInput.value=liveName;
+  await drawMessageCardEditorPreview();
+ }catch(error){
+  if(revision!==messageCardPreviewSelectionRevision)return;
+  if(status)status.textContent=(error.message||'تعذّر تحديث صورة العضو من Discord.')+' • تظهر البيانات المحفوظة للمعاينة مؤقتًا.';
+ }
+}
+async function drawMessageCardEditorPreview(){
+ const canvas=document.getElementById('dismissalCardEditorCanvas');if(!canvas)return;
+ const revision=++messageCardPreviewRenderRevision;
+ const stage=document.createElement('canvas');stage.width=1672;stage.height=941;
+ const member=dismissalPreviewMember?{...dismissalPreviewMember}:null;
+ const name=String(document.getElementById('dismissalPreviewName')?.value||member?.display_name||'S.W.A.T. MEMBER');
+ try{
+  const asset=currentMessageCardAsset();
+  if(!asset.url){
+   const ctx=canvas.getContext('2d');ctx.clearRect(0,0,1672,941);
+   const status=document.getElementById('dismissalCardEditorStatus');
+   if(status)status.textContent='ارفع قالب '+currentMessageCardDefinition().label+' لبدء المعاينة.';
+   return;
+  }
+  await drawMessageCardCanvas(stage,name,member?.avatar_url||'');
+  if(revision!==messageCardPreviewRenderRevision)return;
+  const context=canvas.getContext('2d');
+  context.clearRect(0,0,1672,941);context.drawImage(stage,0,0);
+  const status=document.getElementById('dismissalCardEditorStatus');
+  if(status)status.textContent=member?'المعاينة تستخدم أحدث صورة واسم تم جلبهما من Discord؛ عند الإرسال سيُستخدم حساب العضو المستهدف.':'اختر عضوًا من قائمة المعاينة لعرض صورته.';
+ }catch(error){
+  if(revision!==messageCardPreviewRenderRevision)return;
+  const status=document.getElementById('dismissalCardEditorStatus');
+  if(status)status.textContent=error.message||'تعذّرت معاينة قالب الرسالة.';
+ }
+}
+function syncDismissalCardControls(){
+ const layer=document.getElementById('dismissalCardLayer')?.value||'photo',isPhoto=layer==='photo',settings=currentMessageCardAsset().design[layer];
+ const x=document.getElementById('dismissalCardX'),y=document.getElementById('dismissalCardY');
+ const xLabel=document.querySelector('label[for="dismissalCardX"]'),yLabel=document.querySelector('label[for="dismissalCardY"]');
+ if(isPhoto){
+  x.min='-100';x.max='100';y.min='-100';y.max='100';
+  if(xLabel)xLabel.textContent='تحريك الصورة يمين / شمال داخل الإطار';
+  if(yLabel)yLabel.textContent='تحريك الصورة فوق / تحت داخل الإطار';
+  x.value=Math.round(settings.cropX);y.value=Math.round(settings.cropY);
+  document.getElementById('dismissalCardXValue').textContent=Math.round(settings.cropX)+'%';
+  document.getElementById('dismissalCardYValue').textContent=Math.round(settings.cropY)+'%';
+ }else{
+  x.min='0';x.max='1672';y.min='0';y.max='941';
+  if(xLabel)xLabel.textContent='الموضع الأفقي للاسم';
+  if(yLabel)yLabel.textContent='الموضع الرأسي للاسم';
+  x.value=Math.round(settings.x);y.value=Math.round(settings.y);
+  document.getElementById('dismissalCardXValue').textContent=Math.round(settings.x);
+  document.getElementById('dismissalCardYValue').textContent=Math.round(settings.y);
+ }
+ document.getElementById('dismissalPhotoZoomWrap').hidden=!isPhoto;document.getElementById('dismissalNameSizeWrap').hidden=isPhoto;document.getElementById('dismissalNameColorWrap').hidden=isPhoto;document.getElementById('dismissalNameFontWrap').hidden=isPhoto;
+ if(isPhoto){document.getElementById('dismissalPhotoZoom').value=Math.round(settings.zoom*100);document.getElementById('dismissalPhotoZoomValue').textContent=Math.round(settings.zoom*100)+'%';}
+ else{document.getElementById('dismissalNameSize').value=settings.size;document.getElementById('dismissalNameSizeValue').textContent=settings.size+' px';document.getElementById('dismissalNameColor').value=settings.color;document.getElementById('dismissalNameFont').value=settings.fontFamily;}
+}
+function updateDismissalCardControl(key,value){
+ const layer=document.getElementById('dismissalCardLayer')?.value||'photo',settings=currentMessageCardAsset().design[layer],number=Number(value);
+ if(key==='color'||key==='fontFamily')settings[key]=String(value);
+ else if(layer==='photo'&&key==='x')settings.cropX=Math.max(-100,Math.min(100,number));
+ else if(layer==='photo'&&key==='y')settings.cropY=Math.max(-100,Math.min(100,number));
+ else settings[key]=number/(key==='zoom'?100:1);
+ syncDismissalCardControls();drawMessageCardEditorPreview();
+}
+async function openMessageTemplateChooser(){
+ if(!currentCanAdmin||!currentCanManageWarnings){toast('إعداد قوالب الرسائل متاح لمدير الموقع فقط.');return;}
+ const chooser=document.getElementById('messageTemplateChooserModalBack');if(!chooser)return;
+ chooser.classList.add('open');
+ try{
+  await loadMessageCardSettings(true);
+  const statusKeys={dismissal:'messageTemplateChoiceDismissal',warning1:'messageTemplateChoiceWarning1',warning2:'messageTemplateChoiceWarning2'};
+  for(const [type,id] of Object.entries(statusKeys)){
+   const node=document.getElementById(id),asset=messageCardAssets[type],definition=MESSAGE_CARD_TEMPLATE_DEFS[type];
+   if(node)node.textContent=asset.url?'✓ '+definition.savedLabel:'لم يتم رفع القالب بعد';
+  }
+ }catch(error){toast(error.message||'تعذّر تحميل حالة القوالب.');}
+}
+function closeMessageTemplateChooser(){document.getElementById('messageTemplateChooserModalBack')?.classList.remove('open');}
+function backToMessageTemplateChooser(){closeDismissalCardEditor();openMessageTemplateChooser();}
+function openDismissalCardEditor(){return openMessageTemplateChooser();}
+async function openMessageTemplateEditor(type){
+ if(!MESSAGE_CARD_TEMPLATE_DEFS[type]){toast('نوع الرسالة المحدد غير معروف.');return;}
+ if(!currentCanAdmin||!currentCanManageWarnings){toast('إعداد قوالب الرسائل متاح لمدير الموقع فقط.');return;}
+ activeMessageCardType=type;
+ closeMessageTemplateChooser();
+ const modal=document.getElementById('dismissalCardEditorModalBack');if(!modal)return;
+ modal.classList.add('open');
+ const definition=currentMessageCardDefinition(),asset=currentMessageCardAsset();
+ const title=document.getElementById('dismissalCardEditorTitle'),subtitle=document.getElementById('messageTemplateEditorSubtitle');
+ if(title)title.textContent=definition.title;
+ if(subtitle)subtitle.textContent='ارفع قالب PNG الشفاف الخاص بـ '+definition.label+'، ثم اضبط موضع صورة العضو واسمه واحفظ هذا القالب وحده.';
+ const saved=document.getElementById('dismissalTemplateSavedStatus');
+ const status=document.getElementById('dismissalCardEditorStatus');
+ if(status)status.textContent='جارٍ تحميل القالب والإعدادات...';
+ const fileInput=document.getElementById('dismissalTemplateFile');if(fileInput)fileInput.value='';
+ try{
+  await loadMessageCardSettings(true);
+  if(saved)saved.textContent=asset.url?'✅ '+definition.savedLabel+'. يمكنك رفع قالب جديد لاستبداله.':definition.emptyLabel+'.';
+  await loadMessageCardPreviewMembers();
+  syncDismissalCardControls();
+  await drawMessageCardEditorPreview();
+ }catch(error){if(status)status.textContent=error.message||'تعذّر فتح محرر القالب.';toast(error.message||'تعذّر فتح محرر القالب.');}
+ const canvas=document.getElementById('dismissalCardEditorCanvas');
+ if(canvas&&!canvas.dataset.dragBound){
+  canvas.dataset.dragBound='1';
+  canvas.addEventListener('pointerdown',event=>{const rect=canvas.getBoundingClientRect();dismissalCardDragging={x:event.clientX,y:event.clientY,sx:1672/rect.width,sy:941/rect.height};canvas.setPointerCapture(event.pointerId);});
+  canvas.addEventListener('pointermove',event=>{
+   if(!dismissalCardDragging)return;
+   const dx=(event.clientX-dismissalCardDragging.x)*dismissalCardDragging.sx,dy=(event.clientY-dismissalCardDragging.y)*dismissalCardDragging.sy;
+   dismissalCardDragging.x=event.clientX;dismissalCardDragging.y=event.clientY;
+   const layer=document.getElementById('dismissalCardLayer')?.value||'photo',photo=currentMessageCardAsset().design.photo;
+   if(layer==='photo'){photo.cropX=Math.max(-100,Math.min(100,photo.cropX+(dx/photo.width)*100));photo.cropY=Math.max(-100,Math.min(100,photo.cropY+(dy/photo.height)*100));}
+   else{const name=currentMessageCardAsset().design.name;name.x=Math.max(0,Math.min(1672,name.x+dx));name.y=Math.max(0,Math.min(941,name.y+dy));}
+   syncDismissalCardControls();drawMessageCardEditorPreview();
+  });
+  canvas.addEventListener('pointerup',()=>{dismissalCardDragging=null;});canvas.addEventListener('pointercancel',()=>{dismissalCardDragging=null;});
+ }
+}
+function closeDismissalCardEditor(){dismissalCardDragging=null;document.getElementById('dismissalCardEditorModalBack')?.classList.remove('open');}
+async function handleDismissalTemplateUpload(){
+ const file=document.getElementById('dismissalTemplateFile')?.files?.[0];if(!file)return;
+ const type=activeMessageCardType,asset=currentMessageCardAsset(),definition=currentMessageCardDefinition();
+ const status=document.getElementById('dismissalCardEditorStatus');if(status)status.textContent='جارٍ تجهيز قالب '+definition.label+' ورفعه...';
+ try{
+  if(file.type!=='image/png')throw new Error('ارفع القالب بصيغة PNG حتى نحافظ على شفافية فتحة الصورة.');
+  if(file.size>12*1024*1024)throw new Error('حجم القالب أكبر من الحد المسموح.');
+  const bitmap=await createImageBitmap(file),canvas=document.createElement('canvas');canvas.width=1672;canvas.height=941;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.clearRect(0,0,1672,941);ctx.drawImage(bitmap,0,0,1672,941);bitmap.close?.();
+  const aperture=detectTransparentResignationAperture(canvas),{detected,...photoArea}=aperture;
+  asset.design.photo={...asset.design.photo,...photoArea};
+  const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('تعذّر تجهيز صورة القالب.')),'image/webp',.9));
+  if(blob.size>2*1024*1024)throw new Error('القالب بعد الضغط أكبر من 2MB.');
+  const bytes=new Uint8Array(await blob.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  const response=await fetch('/api/admin/media',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({contentType:'image/webp',base64:btoa(binary)})});
+  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'فشل رفع قالب الرسالة.');
+  asset.url=data.url;asset.image=null;asset.loading=null;
+  await loadMessageCardTemplateImage(type);
+  await drawMessageCardEditorPreview();
+  const savedStatusNode=document.getElementById('dismissalTemplateSavedStatus');if(savedStatusNode)savedStatusNode.textContent='✅ تم رفع '+definition.label+'. اضغط «حفظ التصميم» لتثبيت القالب والإعدادات.';
+  if(status)status.textContent=detected?'تم اكتشاف فتحة الصورة الشفافة تلقائيًا ('+aperture.width+' × '+aperture.height+').':'لم أكتشف فتحة شفافة بوضوح؛ ضُبطت مساحة الصورة مبدئيًا، ويمكنك تحريكها وتغيير حجمها من عناصر التحكم.';
+ }catch(error){if(status)status.textContent=error.message||'تعذّر رفع قالب الرسالة.';toast(error.message||'تعذّر رفع قالب الرسالة.');}
+}
+async function saveDismissalCardDesign(){
+ if(!currentCanAdmin||!currentCanManageWarnings)return;
+ const asset=currentMessageCardAsset(),definition=currentMessageCardDefinition();
+ const button=document.getElementById('dismissalCardSaveButton'),status=document.getElementById('dismissalCardEditorStatus');if(button)button.disabled=true;
+ try{
+  if(!asset.url)throw new Error('ارفع قالب '+definition.label+' أولًا قبل حفظ التصميم.');
+  const settings={
+   [definition.designKey]:normalizeMessageCardDesign(asset.design),
+   [definition.urlKey]:asset.url
+  };
+  const response=await fetch('/api/admin/settings',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings})});
+  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'تعذّر حفظ إعدادات قالب الرسالة.');
+  asset.design=normalizeMessageCardDesign(settings[definition.designKey]);
+  messageCardSettingsLoaded=false;
+  if(status)status.textContent='تم حفظ '+definition.label+' وإعداداته بنجاح.';
+  toast('تم حفظ '+definition.label+'.');
+ }catch(error){if(status)status.textContent=error.message||'تعذّر حفظ التصميم.';toast(error.message||'تعذّر حفظ التصميم.');}
+ finally{if(button)button.disabled=false;}
+}
+async function createMessageCardDataUrl(discordUserId,type,required=false){
+ await loadMessageCardSettings(true);
+ const asset=messageCardAssets[type],definition=MESSAGE_CARD_TEMPLATE_DEFS[type];
+ if(!asset?.url){if(required)throw new Error(definition?.emptyLabel||'لا يوجد قالب محفوظ.');return null;}
+ const response=await fetch('/api/warnings?dismissal_card_member=1&discord_user_id='+encodeURIComponent(discordUserId),{credentials:'same-origin',cache:'no-store'});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||!data.member)throw new Error(data.error||'تعذّر جلب صورة واسم العضو من Discord.');
+ const canvas=document.createElement('canvas');canvas.width=1672;canvas.height=941;
+ await drawMessageCardCanvas(canvas,data.member.name,data.member.avatar_url,type);
+ const imageData=canvas.toDataURL('image/png');
+ if(imageData.length>4200000)throw new Error('حجم بطاقة '+definition.label+' كبير جدًا. استبدل القالب بملف أصغر.');
+ return imageData;
+}
+
 async function submitWarningAction(action){
  if(!currentCanManageWarnings)return;
  const id=warningTargetId(),level=Number(document.getElementById('warningLevelSelect')?.value||1);
@@ -4467,12 +4947,17 @@ async function submitWarningAction(action){
   ?'هل أنت متأكد من '+label+'؟\n\nالسبب: '+reason
   :'Are you sure you want to '+labelEnglish+'?\n\nReason: '+reason;
  if(!confirm(confirmation))return;
- const buttons=['warningIssueButton','warningDismissButton'].map(id=>document.getElementById(id)).filter(Boolean);
+ const buttons=['warningIssueButton','warningDismissButton','warningResumeButton'].map(id=>document.getElementById(id)).filter(Boolean);
  buttons.forEach(b=>b.disabled=true);
- const status=document.getElementById('warningActionStatus');if(status)status.textContent='جارٍ تحديث الرتب ومحاولة إرسال الخاص ونشر السجل الرسمي...';
+ const status=document.getElementById('warningActionStatus');if(status)status.textContent=action==='dismiss'?'جارٍ تجهيز بطاقة FIRED ثم تنفيذ قرار الفصل...':'جارٍ تجهيز البطاقة ثم تنفيذ الإجراء...';
  try{
-  const response=await fetch('/api/warnings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,discord_user_id:id,warning_level:level,reason,details,request_id:crypto.randomUUID()})});
+  const cardType=action==='dismiss'?'dismissal':level===1?'warning1':'warning2';
+  const imageData=await createMessageCardDataUrl(id,cardType,action==='dismiss');
+  const payload={action,discord_user_id:id,warning_level:level,reason,details,request_id:crypto.randomUUID(),...(imageData?{image_data:imageData,card_type:cardType}:{})};
+  const response=await fetch('/api/warnings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const data=await response.json().catch(()=>({}));
+  if(response.status===409)await renderWarnings();
+  if(data.pending_action){warningData.actions=[...warningData.actions.filter(item=>String(item.discord_user_id)!==id||item.status!=='pending'),data.pending_action];refreshWarningForm();}
   if(!response.ok||!data.ok)throw new Error(data.error||'تعذّر تنفيذ الإجراء التأديبي.');
   const actionText=action==='dismiss'?'تم فصل العضو':'تم إصدار '+warningLevelLabel(level);
   const dmText=data.dm_status==='failed'?' تعذّر إرسال الرسالة الخاصة، لكن هذا لا يمنع تسجيل الإجراء.':data.dm_status==='skipped'?' لم تُرسل رسالة خاصة احترامًا لتفضيل العضو.':' وتم إرسال الإشعار الخاص.';
@@ -4486,6 +4971,29 @@ async function submitWarningAction(action){
   await renderWarnings();
  }catch(error){if(status)status.textContent=error.message||'تعذّر إتمام الإجراء.';toast(error.message||'فشل تنفيذ الإجراء.');}
  finally{refreshWarningForm();}
+}
+
+async function resumePendingWarningAction(){
+ if(!currentCanManageWarnings)return;
+ const targetId=warningTargetId(),pending=warningData.actions.find(item=>String(item.discord_user_id)===targetId&&item.status==='pending');
+ if(!targetId||!pending?.id){toast('لا يوجد إجراء معلّق صالح لاستكماله.');return}
+ const label=pending.action_type==='dismissal'?'طلب الفصل':pending.action_type==='warning'?warningLevelLabel(pending.warning_level):'الإجراء التأديبي';
+ const confirmation=currentPortalLanguage()==='ar'
+  ?'سيطابق النظام رتبة Discord ورسائل الطلب السابق، ويكمل تسجيله دون إعادة إرسال ما يجده موجودًا. هل تريد استكمال '+label+'؟'
+  :'The system will check Discord roles and prior messages, then resume this action without resending items it finds. Resume '+label+'?';
+ if(!confirm(confirmation))return;
+ const button=document.getElementById('warningResumeButton'),status=document.getElementById('warningActionStatus');
+ if(button){button.disabled=true;button.textContent='جارٍ مطابقة الإجراء...'}
+ if(status)status.textContent='جارٍ التحقق من الرتبة والرسائل السابقة في Discord...';
+ try{
+  const response=await fetch('/api/warnings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'resume_pending',action_id:pending.id,discord_user_id:targetId})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.ok)throw new Error(data.error||'تعذّر استكمال الإجراء المعلّق.');
+  if(status)status.textContent=data.message||'تم استكمال الإجراء السابق وتحديث سجل العضو.';
+  toast(data.message||'تم استكمال الإجراء المعلّق بنجاح.');
+  await renderWarnings();
+ }catch(error){if(status)status.textContent=error.message||'تعذّر استكمال الإجراء المعلّق.';toast(error.message||'تعذّر استكمال الإجراء المعلّق.');}
+ finally{refreshWarningForm()}
 }
 
 function fmtAdminDate(v){if(!v)return 'لم يسجل بعد';try{return new Date(v).toLocaleString(document.documentElement.lang==='ar'?'ar-SA':'en-US',{dateStyle:'medium',timeStyle:'short'})}catch{return '—'}}
@@ -5267,7 +5775,7 @@ async function removeSiteGalleryImage(index){
 
 let portalAuthState='pending';
 function setSiteImageSrc(selector,url){
- const image=document.querySelector(selector),source=typeof url==='string'&&url.trim()?url:'/swat-redline-logo.svg';
+ const image=document.querySelector(selector),source=typeof url==='string'&&url.trim()?url:'/redline-command-identity.png';
  if(image&&image.getAttribute('src')!==source)image.src=source;
 }
 function applyVisibleSiteLogos(){
@@ -6925,6 +7433,8 @@ async function initAuth(){
       const node=document.getElementById(id);
       if(node)node.style.display=currentCanAdmin?'flex':'none';
     });
+    const cardEditorButton=document.getElementById('dismissalCardEditorButton');
+    if(cardEditorButton)cardEditorButton.style.display=currentCanAdmin&&currentCanManageWarnings?'inline-flex':'none';
     const warningsNav=document.getElementById('warningsNav');
     if(warningsNav)warningsNav.style.display=currentCanAdmin&&currentCanManageWarnings?'flex':'none';
     const attentionAlertsNav=document.getElementById('attentionAlertsNav');
@@ -7346,6 +7856,7 @@ Object.assign(PORTAL_TRANSLATIONS, {
  "آخر بصمة":"Last Stamp",
  "من آخر بصمة":"Since Last Stamp",
  "آخر 7 أيام":"Last 7 Days",
+ "حضور آخر 7 أيام":"Attendance in Last 7 Days",
  "الالتزام المتواصل":"Current Streak",
  "إجمالي أيام الحضور":"Total Attendance Days",
  "تقديم المرحلة":"Advance Stage",
@@ -8133,6 +8644,7 @@ const DEFAULT_DESIGN={
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const state={data:null,department:"swat",selectedId:"",search:"",design:JSON.parse(JSON.stringify(DEFAULT_DESIGN)),templateUrl:"",templateImage:null,photoImage:null,dragging:false,dragField:"",busy:false};
+document.getElementById("page-assignments")?.setAttribute("data-redline-swat-core-workspace-ready","1");
 let departmentDataPromise=null;
 function status(message,type=""){const el=$("redlineCardStatus");if(el){el.textContent=message||"";el.className="redline-status "+type;}}
 function deptStatus(message,type=""){const el=$("redlineDeptStatus");if(el){el.textContent=message||"";el.className="redline-status "+type;}}
@@ -8155,36 +8667,49 @@ function activeDepartmentMembers(department){
 function renderTabs(){
  document.querySelectorAll("#redlineDepartmentTabs [data-dept]").forEach(btn=>btn.classList.toggle("active",btn.dataset.dept===state.department));
 }
+function syncUnitCardOrderData(data){
+ const members=Array.isArray(data?.members)?data.members:[];
+ const previousIds=unitCardOrderIds.map(String),preserveOrder=unitCardOrderDirty;
+ assignmentData={
+  members:members.map(member=>({
+   ...member,
+   assignment:member.departments?.swat?.status==="assigned"?{
+    ...member.departments.swat,
+    rank_role_id:member.departments.swat.rank_role_ids?.[0]||null,
+    rank_role_name:member.departments.swat.rank_role_names?.[0]||null
+   }:null,
+   live_name:member.display_name||member.username||""
+  })),
+  roles:data.rolesByDepartment?.swat||[],
+  discordRoles:data.discordRoles||[],
+  callsigns:data.callsignsByDepartment?.swat||[],
+  bot:data.bot||{can_manage_roles:false,top_role:""}
+ };
+ const defaultOrder=getDefaultUnitCardOrder();
+ if(preserveOrder){
+  const eligible=new Set(defaultOrder),kept=previousIds.filter((id,index)=>eligible.has(id)&&previousIds.indexOf(id)===index),keptSet=new Set(kept);
+  unitCardOrderIds=[...kept,...defaultOrder.filter(id=>!keptSet.has(id))];
+ }else{
+  unitCardOrderIds=defaultOrder;
+  unitCardOrderDirty=false;
+ }
+ window.redlineAssignmentDataLoaded=true;
+ renderUnitCardOrder();
+}
 function loadDepartmentData(){
  if(departmentDataPromise)return departmentDataPromise;
  const request=(async()=>{
   try{
   const result=await api("GET");
   state.data=result;
+   if(typeof window.renderDedicatedDiscordRolesPage==="function")window.renderDedicatedDiscordRolesPage();
   const members=result.members||[];
   const countDept=department=>members.filter(member=>getAssignment(member,department)).length;
   if($("assignmentTotal"))$("assignmentTotal").textContent=String(members.length);
   if($("assignmentAssigned"))$("assignmentAssigned").textContent=String(countDept("swat"));
   if($("assignmentUnassigned"))$("assignmentUnassigned").textContent=String(countDept("sheriff"));
   if($("assignmentInGuild"))$("assignmentInGuild").textContent=String(countDept("fbi"));
-  assignmentData={
-   members:members.map(member=>({
-    ...member,
-    assignment:member.departments?.swat?.status==="assigned"?{
-     ...member.departments.swat,
-     rank_role_id:member.departments.swat.rank_role_ids?.[0]||null,
-     rank_role_name:member.departments.swat.rank_role_names?.[0]||null
-    }:null,
-    live_name:member.display_name||member.username||""
-   })),
-   roles:result.rolesByDepartment?.swat||[],
-   discordRoles:result.discordRoles||[],
-   callsigns:result.callsignsByDepartment?.swat||[],
-   bot:result.bot||{can_manage_roles:false,top_role:""}
-  };
-  unitCardOrderIds=getDefaultUnitCardOrder();
-  unitCardOrderDirty=false;
-  renderUnitCardOrder();
+   syncUnitCardOrderData(result);
   state.design={...JSON.parse(JSON.stringify(DEFAULT_DESIGN)),...(result.cardDesign||{})};
   for(const key of Object.keys(DEFAULT_DESIGN))if(key!=="avatar")state.design[key]={...DEFAULT_DESIGN[key],...(result.cardDesign?.[key]||{})};
   state.design.avatar={...DEFAULT_DESIGN.avatar,...(result.cardDesign?.avatar||{})};
@@ -8254,7 +8779,8 @@ function renderWorkspace(){
  const assignment=selected?.departments?.[dept]||null;
  const cityRanks=state.data.cityRanksByDepartment?.[dept]||[];
  const callsigns=state.data.callsignsByDepartment?.[dept]||[];
- const roles=state.data.rolesByDepartment?.[dept]||[];
+ const departmentRoles=state.data.rolesByDepartment?.[dept]||[];
+ const selectedRoleIds=new Set((assignment?.rank_role_ids||[]).map(String));
  const usedCalls=new Set(callsigns.filter(c=>c.used_by&&c.used_by!==state.selectedId).map(c=>c.callsign));
  const options=memberList.map(m=>({value:m.discord_user_id,label:(m.display_name||m.username||m.discord_user_id)+" • "+m.discord_user_id}));
  const callOptions=callsigns.map(c=>({value:c.callsign,label:c.callsign+(c.used_by&&c.used_by!==state.selectedId?" — محجوز لعضو آخر":" — متاح"),disabled:Boolean(c.used_by&&c.used_by!==state.selectedId)})); 
@@ -8270,17 +8796,10 @@ function renderWorkspace(){
      '<div class="redline-field"><label for="redlineDeptCallsign">كود النداء الخاص بالقطاع</label>'+selectHtml("redlineDeptCallsign",callOptions,assignment?.callsign,"بدون كود نداء")+'</div>'+
      '<div class="redline-field"><label for="redlineDeptPrefix">بادئة أكواد النداء</label><input id="redlineDeptPrefix" class="redline-control" maxlength="20" value="'+esc(selectedPrefix.trim())+'" placeholder="مثال: C أو SH أو FBI"></div>'+
     '</div>'+
-    '<div class="redline-field"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><label>رتب Discord الخاصة بقطاع '+esc(DEPTS[dept])+'</label><span class="tag gray">'+roles.length+' رتبة متاحة</span></div>'+
-     '<div class="redline-role-grid" id="redlineDeptRoleOptions">'+roles.map(role=>{
-      const checked=(assignment?.rank_role_ids||[]).includes(String(role.id));
-      const disabled=!role.assignable;
-      return '<label class="redline-role-option"><input type="checkbox" value="'+esc(role.id)+'" '+(checked?"checked ":"")+(disabled?"disabled":"")+'><span>'+esc(role.name)+(disabled?'<small>غير متاحة: '+esc(role.unavailable_reason||"صلاحية/ترتيب")+'</small>':"")+'</span></label>';
-     }).join("")+'</div>'+
-     (!roles.length?'<div class="redline-warning">لم يتم العثور تلقائيًا على رتب هذا القطاع في Discord. تأكد أن أسماء الرتب تحتوي على SWAT أو Sheriff أو FBI حسب القطاع.</div>':"")+
-    '</div>'+
-    '<div class="redline-actions"><button class="btn primary" id="redlineSaveDept" onclick="redlineSaveDepartment()">حفظ التعيين ومزامنة Discord</button><button class="btn danger" id="redlineRemoveDept" onclick="redlineRemoveDepartment()" '+(!assignment?"disabled":"")+'>إنهاء تعيين هذا القطاع فقط</button></div>'+
+    '<div class="redline-field"><label>رتب Discord المرتبطة بهذا التعيين ('+departmentRoles.filter(role=>role.assignable).length+' متاحة)</label><div id="redlineDeptRoleOptions">'+(departmentRoles.length?departmentRoles.map(role=>'<label class="redline-role-option"><input type="checkbox" value="'+esc(role.id)+'" '+(selectedRoleIds.has(String(role.id))?'checked ':'')+(!role.assignable?'disabled ':'')+'><span>'+esc(role.name)+(role.assignable?'':'<small>غير متاحة: '+esc(role.unavailable_reason||'صلاحية البوت أو ترتيب الرتبة')+'</small>')+'</span></label>').join(""):'<div class="redline-muted" style="grid-column:1/-1">لا توجد رتب لهذا القطاع في Discord. تأكد من اسم الرتبة، ثم حدّث البيانات.</div>')+'</div></div>'+
+    '<div class="redline-actions"><button class="btn primary" id="redlineSaveDept" onclick="redlineSaveDepartment()">حفظ التعيين وإشعار العضو</button><button class="btn danger" id="redlineRemoveDept" onclick="redlineRemoveDepartment()" '+(!assignment?"disabled":"")+'>إنهاء تعيين هذا القطاع فقط</button></div>'+
     '<div id="redlineDeptStatus" class="redline-status"></div>'+
-    '<div class="redline-muted">التعيين قد يجمع بين SWAT وSheriff وFBI في نفس الوقت. زر إنهاء التعيين يزيل رتب القطاع الحالي فقط ويترك القطاعات الأخرى والرتب الإدارية كما هي.</div>'+
+    '<div class="redline-muted">يُحفظ التعيين في سجل القطاع ويُرسل إشعار للعضو، مع بقاء تعييناته في القطاعات الأخرى كما هي.</div>'+
    '</div>'+
   '</div>'+
   '<div class="panel">'+
@@ -8297,11 +8816,308 @@ function renderWorkspace(){
   '</div>'+
  '</div>'+
  '<div class="panel" style="margin-top:14px"><div class="panelhead"><div><h3>أفراد دليل '+esc(DEPTS[dept])+'</h3><span class="sub">كل أعضاء الدليل ظاهرون هنا، سواء تم تعيينهم في هذا القطاع أم لا</span></div><span class="tag gray">'+memberList.length+' عضو بالدليل</span></div>'+
- '<div class="panelbody"><div class="redline-field" style="max-width:420px;margin-bottom:10px"><label for="redlineDeptSearch">بحث بالاسم أو Discord ID</label><input id="redlineDeptSearch" class="redline-control" placeholder="اكتب اسم العضو أو رقمه" oninput="redlineFilterDepartmentRows()"></div><div class="redline-table-wrap"><table class="redline-table"><thead><tr><th>العضو</th><th>حالة التعيين</th><th>City Rank</th><th>Call Sign</th><th>Discord Roles</th><th>الإجراء</th></tr></thead><tbody id="redlineDeptRows">'+renderDepartmentRows(dept)+'</tbody></table></div></div></div>';
+ '<div class="panelbody"><div class="redline-field" style="max-width:420px;margin-bottom:10px"><label for="redlineDeptSearch">بحث بالاسم أو Discord ID</label><input id="redlineDeptSearch" class="redline-control" placeholder="اكتب اسم العضو أو رقمه" oninput="redlineFilterDepartmentRows()"></div><div class="redline-table-wrap"><table class="redline-table"><thead><tr><th>العضو</th><th>حالة التعيين</th><th>City Rank</th><th>Call Sign</th><th>الإجراء</th></tr></thead><tbody id="redlineDeptRows">'+renderDepartmentRows(dept)+'</tbody></table></div></div></div>';
  const select=$("redlineDeptMember");
  if(select)select.addEventListener("change",()=>chooseMember(select.value));
  window.dispatchEvent(new Event("redline:department-workspace-rendered"));
 }
+let swatCoreAssignmentModal=null,swatCoreSettingsModal=null,swatCoreAssignmentBody=null,swatCoreSettingsBody=null,swatCoreSettingsButton=null,swatCoreSettingsDepartment="swat",swatCoreSettingsStatus="",swatCoreSettingsStatusError=false,swatCoreSettingsBusy=false;
+function closeSwatCoreModal(modal){if(!modal)return;modal.hidden=true;modal.setAttribute("aria-hidden","true");document.body.classList.remove("swat-core-modal-open");}
+function openSwatCoreAssignmentModal(){
+ if(state.department!=="swat"||!swatCoreAssignmentModal)return;
+ const dialog=swatCoreAssignmentModal.querySelector(".swat-core-dialog");
+ dialog?.classList.remove("redline-fbi-assignment","redline-sheriff-assignment");
+ const kicker=swatCoreAssignmentModal.querySelector(".swat-core-kicker"),title=$("swatCoreAssignmentTitle"),subtitle=swatCoreAssignmentModal.querySelector(".swat-core-modal-head p");
+ if(kicker)kicker.textContent="S.W.A.T • PERSONNEL";
+ if(title)title.textContent="إدارة تعيين S.W.A.T";
+ if(subtitle)subtitle.textContent="اختر City Rank وكود النداء، ثم احفظ التعيين لإشعار العضو.";
+ const status=swatCoreAssignmentBody?.querySelector("#redlineDeptStatus");
+ if(status){status.textContent="";status.className="redline-status";}
+ swatCoreAssignmentModal.hidden=false;swatCoreAssignmentModal.setAttribute("aria-hidden","false");document.body.classList.add("swat-core-modal-open");swatCoreAssignmentModal.querySelector(".swat-core-close")?.focus();
+}
+function closeSwatCoreAssignmentModal(){closeSwatCoreModal(swatCoreAssignmentModal);}
+window.closeSwatAssignmentExperienceModal=closeSwatCoreAssignmentModal;
+function openCoreDepartmentAssignmentModal(){
+ const dept=String(state.department||"");
+ if(dept==="swat"){openSwatCoreAssignmentModal();return;}
+ if(dept!=="sheriff"&&dept!=="fbi")return;
+ const ui=ensureSwatCoreWorkspace(),root=ui?.root;
+ if(!root||!swatCoreAssignmentModal||!swatCoreAssignmentBody)return;
+ const layout=Array.prototype.find.call(root.children,node=>node.classList?.contains("redline-dept-layout"));
+ const editor=layout?.querySelector("#redlineDeptMember")?.closest(".panel");
+ if(!editor)return;
+ if(!document.getElementById("redlineCoreSectorAssignmentStyle")){
+  const style=document.createElement("style");style.id="redlineCoreSectorAssignmentStyle";
+  style.textContent="#swatCoreAssignmentModal .swat-core-dialog.redline-fbi-assignment{border-color:#397ab9;background:linear-gradient(145deg,#142235,#0b111b)}#swatCoreAssignmentModal .swat-core-dialog.redline-fbi-assignment .swat-core-modal-head{border-bottom-color:#294d70;background:linear-gradient(120deg,#172b42,#111722)}#swatCoreAssignmentModal .swat-core-dialog.redline-fbi-assignment .swat-core-kicker{color:#65a9eb}#swatCoreAssignmentModal .swat-core-dialog.redline-fbi-assignment .swat-core-selected-member{border-color:#315e88;background:linear-gradient(110deg,#14253a,#121720)}#swatCoreAssignmentModal .swat-core-dialog.redline-fbi-assignment .swat-core-selected-member img,#swatCoreAssignmentModal .swat-core-dialog.redline-fbi-assignment .swat-core-selected-avatar{border-color:#397ab9;color:#8fc8ff}#swatCoreAssignmentModal .swat-core-dialog.redline-sheriff-assignment{border-color:#967632;background:linear-gradient(145deg,#211f19,#0b111b)}#swatCoreAssignmentModal .swat-core-dialog.redline-sheriff-assignment .swat-core-modal-head{border-bottom-color:#66552c;background:linear-gradient(120deg,#302919,#111722)}#swatCoreAssignmentModal .swat-core-dialog.redline-sheriff-assignment .swat-core-kicker{color:#e4bd5d}#swatCoreAssignmentModal .swat-core-dialog.redline-sheriff-assignment .swat-core-selected-member{border-color:#76643c;background:linear-gradient(110deg,#282317,#121720)}#swatCoreAssignmentModal .swat-core-dialog.redline-sheriff-assignment .swat-core-selected-member img,#swatCoreAssignmentModal .swat-core-dialog.redline-sheriff-assignment .swat-core-selected-avatar{border-color:#967632;color:#f0d38a}";
+  document.head.appendChild(style);
+ }
+ const departmentName=dept==="fbi"?"FBI":"SHERIFF",member=memberById(state.selectedId),memberName=member?.display_name||member?.username||member?.discord_user_id||"العضو المحدد",assigned=member?.departments?.[dept]?.status==="assigned";
+ const dialog=swatCoreAssignmentModal.querySelector(".swat-core-dialog"),kicker=swatCoreAssignmentModal.querySelector(".swat-core-kicker"),title=$("swatCoreAssignmentTitle"),subtitle=swatCoreAssignmentModal.querySelector(".swat-core-modal-head p");
+ dialog?.classList.remove("redline-fbi-assignment","redline-sheriff-assignment");dialog?.classList.add(dept==="fbi"?"redline-fbi-assignment":"redline-sheriff-assignment");
+ if(kicker)kicker.textContent=departmentName+" • PERSONNEL";
+ if(title)title.textContent="إدارة تعيين "+departmentName;
+ if(subtitle)subtitle.textContent="اختر City Rank وكود النداء الخاص بهذا القطاع، ثم احفظ التعيين وإشعار العضو.";
+ const summary=document.createElement("div");summary.className="swat-core-selected-member";summary.innerHTML=(member?.avatar_url?'<img src="'+esc(member.avatar_url)+'" alt="">':'<span class="swat-core-selected-avatar">'+esc(String(memberName).slice(0,1).toUpperCase())+'</span>')+'<div><small>PERSONNEL RECORD</small><strong>'+esc(memberName)+'</strong><span>'+esc(member?.username?"@"+member.username:member?.discord_user_id||"")+'</span></div><b class="'+(assigned?"assigned":"unassigned")+'">'+(assigned?"مُعيّن في "+departmentName:"غير معيّن")+'</b>';
+ const editorHead=editor.querySelector(".panelhead");if(editorHead)editorHead.remove();
+ swatCoreAssignmentBody.replaceChildren(summary,editor);
+ ["redlineDeptMember","redlineDeptPrefix"].forEach(id=>{const field=editor.querySelector("#"+id)?.closest(".redline-field");if(field)field.hidden=true;});
+ editor.querySelectorAll(".redline-muted").forEach(note=>{if(/Discord|رتب Discord/i.test(note.textContent||""))note.hidden=true;});
+ const remove=editor.querySelector("#redlineRemoveDept"),save=editor.querySelector("#redlineSaveDept");
+ if(remove)remove.textContent="إنهاء تعيين هذا الشخص من قطاع "+departmentName;
+ if(save)save.textContent="حفظ التعيين وإشعار العضو";
+ swatCoreAssignmentModal.hidden=false;swatCoreAssignmentModal.setAttribute("aria-hidden","false");document.body.classList.add("swat-core-modal-open");swatCoreAssignmentModal.querySelector(".swat-core-close")?.focus();
+}
+function swatCoreCodePreview(prefix,number){const clean=String(prefix||"").trim();return clean?clean+(clean.endsWith("-")?"":" ")+String(number||1):"—";}
+function swatCoreRankUsage(key,department=swatCoreSettingsDepartment){return (state.data?.members||[]).filter(member=>{const assignment=member.departments?.[department];return assignment?.status==="assigned"&&String(assignment.city_rank_key||"")===String(key);}).length;}
+function setSwatCoreSettingsStatus(message,isError=false){swatCoreSettingsStatus=String(message||"");swatCoreSettingsStatusError=Boolean(isError);const node=swatCoreSettingsBody?.querySelector("#swatCoreSettingsStatus");if(node){node.textContent=swatCoreSettingsStatus;node.classList.toggle("error",swatCoreSettingsStatusError);}}
+function renderSwatCoreSettings(department=state.department){
+ if(!swatCoreSettingsBody)return;
+ const dept=["swat","sheriff","fbi"].includes(department)?department:"swat";swatCoreSettingsDepartment=dept;
+ if(!document.getElementById("redlineCoreSectorSettingsStyle")){
+  const style=document.createElement("style");style.id="redlineCoreSectorSettingsStyle";
+  style.textContent="#swatCoreSettingsModal .swat-core-dialog.redline-fbi-settings{border-color:#397ab9;background:linear-gradient(145deg,#142235,#0b111b)}#swatCoreSettingsModal .swat-core-dialog.redline-fbi-settings .swat-core-modal-head{border-bottom-color:#294d70;background:linear-gradient(120deg,#172b42,#111722)}#swatCoreSettingsModal .swat-core-dialog.redline-fbi-settings .swat-core-kicker{color:#65a9eb}#swatCoreSettingsModal .swat-core-dialog.redline-fbi-settings .swat-core-catalog-section{border-color:#31577e;background:linear-gradient(145deg,#14253a,#0c1420)}#swatCoreSettingsModal .swat-core-dialog.redline-fbi-settings .swat-core-button.primary{border-color:#397ab9;background:linear-gradient(135deg,#2467a5,#194771)}#swatCoreSettingsModal .swat-core-dialog.redline-sheriff-settings{border-color:#967632;background:linear-gradient(145deg,#211f19,#0b111b)}#swatCoreSettingsModal .swat-core-dialog.redline-sheriff-settings .swat-core-modal-head{border-bottom-color:#66552c;background:linear-gradient(120deg,#302919,#111722)}#swatCoreSettingsModal .swat-core-dialog.redline-sheriff-settings .swat-core-kicker{color:#e4bd5d}#swatCoreSettingsModal .swat-core-dialog.redline-sheriff-settings .swat-core-catalog-section{border-color:#76643c;background:linear-gradient(145deg,#282317,#0c1420)}#swatCoreSettingsModal .swat-core-dialog.redline-sheriff-settings .swat-core-button.primary{border-color:#967632;background:linear-gradient(135deg,#a17d2b,#6e541c)}#swatCoreSettingsModal .swat-core-dialog.redline-sheriff-settings .swat-core-settings-field input{border-color:#76643c}";
+  document.head.appendChild(style);
+ }
+ const data=state.data;
+ if(!data){swatCoreSettingsBody.innerHTML='<div class="swat-core-settings-empty">جارٍ تحميل بيانات كتالوج '+(dept==='swat'?'S.W.A.T':dept.toUpperCase())+'...</div>';return;}
+ const departmentName=dept==='swat'?'S.W.A.T':dept.toUpperCase(),manual=dept==='sheriff';
+ const callsigns=data.callsignsByDepartment?.[dept]||[],cityRanks=data.cityRanksByDepartment?.[dept]||[];
+ const prefix=String(data.prefixes?.[dept]?.prefix||(dept==='swat'?'Alpha':dept==='fbi'?'FBI':'')).trim(),next=Number(data.prefixes?.[dept]?.next_number||1);
+ const codeRows=callsigns.length?callsigns.map(item=>{const used=Boolean(item.used_by);return '<div class="swat-core-catalog-row"><div class="swat-core-catalog-main"><span class="swat-core-catalog-icon">#</span><div><strong>'+esc(item.callsign)+'</strong><small>'+(used?'محجوز لعضو في '+departmentName:'متاح للتعيين')+'</small></div></div><div class="swat-core-catalog-tools"><span class="swat-core-catalog-badge '+(used?'used':'available')+'">'+(used?'محجوز':'متاح')+'</span><button type="button" class="swat-core-delete" data-swat-core-delete-call="'+esc(item.callsign)+'" '+(used?'disabled title="لا يمكن حذف كود مستخدم في تعيين حالي"':'')+'>حذف</button></div></div>';}).join(""):'<div class="swat-core-settings-empty">لا توجد أكواد نداء بعد.</div>';
+ const rankRows=cityRanks.length?cityRanks.map(rank=>{const used=swatCoreRankUsage(rank.key,dept);return '<div class="swat-core-catalog-row"><div class="swat-core-catalog-main"><span class="swat-core-catalog-icon rank">◆</span><div><strong>'+esc(rank.label)+'</strong><small>'+(used?used+' تعيين يستخدم هذه الرتبة':'غير مستخدمة في تعيين حالي')+'</small></div></div><div class="swat-core-catalog-tools"><button type="button" class="swat-core-delete" data-swat-core-delete-rank="'+esc(rank.key)+'">حذف</button></div></div>';}).join(""):'<div class="swat-core-settings-empty">لا توجد City Rank مضافة. يمكنك كتابة اسم رتبة وإضافتها يدويًا.</div>';
+ const callsignControls=manual?'<div class="swat-core-rank-add"><label class="swat-core-settings-field"><span>Badge / Call Sign جديد</span><input id="swatCoreManualCallsign" type="text" maxlength="40" autocomplete="off" placeholder="اكتب كود النداء يدويًا" dir="auto"></label><button type="button" class="swat-core-button primary" data-swat-core-action="add-manual-call">＋ إضافة كود النداء</button></div>':'<div class="swat-core-prefix-row"><label class="swat-core-settings-field"><span>بادئة كود النداء</span><input id="swatCorePrefix" type="text" maxlength="20" autocomplete="off" value="'+esc(prefix)+'" placeholder="Alpha أو FBI أو أي بادئة" dir="ltr"></label><div class="swat-core-next-code"><span>الكود التالي</span><strong id="swatCoreNextPreview">'+esc(swatCoreCodePreview(prefix,next))+'</strong></div></div><div class="swat-core-settings-actions"><button type="button" class="swat-core-button" data-swat-core-action="save-prefix">حفظ البادئة</button><button type="button" class="swat-core-button primary" data-swat-core-action="add-call">＋ إنشاء كود النداء التالي</button></div>';
+ const settingsDialog=swatCoreSettingsModal?.querySelector('.swat-core-dialog'),settingsTitle=$('swatCoreSettingsTitle'),settingsSubtitle=swatCoreSettingsModal?.querySelector('.swat-core-modal-head p');
+ settingsDialog?.classList.remove('redline-fbi-settings','redline-sheriff-settings');if(dept==='fbi'||dept==='sheriff')settingsDialog?.classList.add('redline-'+dept+'-settings');
+ if(settingsTitle)settingsTitle.textContent='إعدادات '+departmentName;
+ if(settingsSubtitle)settingsSubtitle.textContent=manual?'إدارة كتالوج Sheriff اليدوي وCity Rank الخاصين بهذا القطاع.':'إدارة بادئة وأكواد النداء وCity Rank الخاصة بقطاع '+departmentName+'.';
+ swatCoreSettingsBody.innerHTML='<div class="swat-core-settings-grid">'+
+  '<section class="swat-core-catalog-section"><div class="swat-core-catalog-heading"><div><span class="swat-core-kicker">CALL SIGN</span><h3>'+(manual?'إدارة Badge / Call Sign':'إدارة أكواد النداء')+'</h3><p>'+(manual?'أضف كود الشريف يدويًا بالاسم الذي تريده، واحذف الأكواد غير المستخدمة.':'اختر البادئة التي تريدها، وسيُستخدم رقم التسلسل التالي عند الإضافة.')+'</p></div><span class="swat-core-count">'+callsigns.length+' كود</span></div>'+callsignControls+
+   '<div class="swat-core-list-heading"><strong>الأكواد المسجلة</strong><span>الأكواد المحجوزة لا يمكن حذفها</span></div><div class="swat-core-catalog-list">'+codeRows+'</div></section>'+
+  '<section class="swat-core-catalog-section"><div class="swat-core-catalog-heading"><div><span class="swat-core-kicker">CITY RANK</span><h3>إدارة City Rank</h3><p>أضف رتبة جديدة أو احذف رتبة قديمة من كتالوج '+departmentName+'.</p></div><span class="swat-core-count">'+cityRanks.length+' رتبة</span></div>'+
+   '<div class="swat-core-rank-add"><label class="swat-core-settings-field"><span>اسم City Rank الجديدة</span><input id="swatCoreNewRank" type="text" maxlength="80" autocomplete="off" placeholder="اكتب اسم الرتبة"></label><button type="button" class="swat-core-button primary" data-swat-core-action="add-rank">＋ إضافة City Rank</button></div>'+
+   '<div class="swat-core-list-heading"><strong>رتب '+departmentName+' المسجلة</strong><span>حذف رتبة مستخدمة يزيلها من تعييناتها فقط</span></div><div class="swat-core-catalog-list">'+rankRows+'</div></section>'+
+  '</div><div id="swatCoreSettingsStatus" class="swat-core-settings-status'+(swatCoreSettingsStatusError?' error':'')+'" aria-live="polite">'+esc(swatCoreSettingsStatus)+'</div>';
+ const prefixInput=swatCoreSettingsBody.querySelector("#swatCorePrefix"),preview=swatCoreSettingsBody.querySelector("#swatCoreNextPreview");
+ if(prefixInput&&preview)prefixInput.addEventListener("input",()=>{preview.textContent=swatCoreCodePreview(prefixInput.value,next);});
+}
+async function openCoreDepartmentSettings(department=state.department){
+ const dept=["swat","sheriff","fbi"].includes(department)?department:"swat";
+ const ui=ensureSwatCoreWorkspace();if(!ui||!swatCoreSettingsModal)return false;
+ if(state.department!==dept)return false;
+ swatCoreSettingsDepartment=dept;swatCoreSettingsStatus="";swatCoreSettingsStatusError=false;
+ renderSwatCoreSettings(dept);
+ swatCoreSettingsModal.hidden=false;swatCoreSettingsModal.setAttribute("aria-hidden","false");document.body.classList.add("swat-core-modal-open");
+ if(!state.data){setSwatCoreSettingsStatus("جارٍ تحميل بيانات القطاع...");const result=await loadDepartmentData();if(!result){setSwatCoreSettingsStatus("تعذّر تحميل بيانات القطاع. حدّث البيانات وحاول مرة أخرى.",true);return false;}renderSwatCoreSettings(dept);}
+ swatCoreSettingsModal.querySelector(".swat-core-close")?.focus();return true;
+}
+window.openRedlineDepartmentSettings=openCoreDepartmentSettings;
+async function handleSwatCoreSettingsClick(event){
+ const button=event.target.closest?.("[data-swat-core-action],[data-swat-core-delete-call],[data-swat-core-delete-rank]");
+ if(!button||button.disabled||swatCoreSettingsBusy)return;
+ const action=button.getAttribute("data-swat-core-action"),deleteCall=button.getAttribute("data-swat-core-delete-call"),deleteRank=button.getAttribute("data-swat-core-delete-rank");
+ const department=swatCoreSettingsDepartment,departmentName=department==='swat'?'S.W.A.T':department.toUpperCase();
+ const refreshSettings=async()=>{await loadDepartmentData();renderSwatCoreSettings(department);};
+ try{
+  if(action==="add-manual-call"){
+   const callsign=String(swatCoreSettingsBody.querySelector("#swatCoreManualCallsign")?.value||"").trim();
+   if(!callsign){setSwatCoreSettingsStatus("اكتب Badge / Call Sign أولًا.",true);return;}
+   swatCoreSettingsBusy=true;button.disabled=true;setSwatCoreSettingsStatus("جارٍ إضافة كود النداء...");
+   await api("POST",{action:"add_department_custom_callsign",department,callsign});
+   swatCoreSettingsStatus="تمت إضافة "+callsign+" إلى كتالوج "+departmentName+".";swatCoreSettingsStatusError=false;await refreshSettings();return;
+  }
+  if(action==="save-prefix"||action==="add-call"){
+   const prefix=String(swatCoreSettingsBody.querySelector("#swatCorePrefix")?.value||"").trim();
+   if(!prefix){setSwatCoreSettingsStatus("اكتب بادئة كود النداء أولًا.",true);return;}
+   swatCoreSettingsBusy=true;button.disabled=true;
+   if(action==="save-prefix"){
+    setSwatCoreSettingsStatus("جارٍ حفظ البادئة...");
+    await api("POST",{action:"set_department_call_prefix",department,prefix});
+    swatCoreSettingsStatus="تم حفظ البادئة. رقم التسلسل التالي محفوظ.";swatCoreSettingsStatusError=false;
+   }else{
+    setSwatCoreSettingsStatus("جارٍ حفظ البادئة وإنشاء الكود التالي...");
+    await api("POST",{action:"set_department_call_prefix",department,prefix});
+    const created=await api("POST",{action:"add_department_callsign",department,prefix});
+    swatCoreSettingsStatus="تم إنشاء كود النداء "+String(created.callsign||"")+".";swatCoreSettingsStatusError=false;
+   }
+   await refreshSettings();return;
+  }
+  if(action==="add-rank"){
+   const label=String(swatCoreSettingsBody.querySelector("#swatCoreNewRank")?.value||"").trim();
+   if(!label){setSwatCoreSettingsStatus("اكتب اسم City Rank أولًا.",true);return;}
+   swatCoreSettingsBusy=true;button.disabled=true;setSwatCoreSettingsStatus("جارٍ إضافة City Rank...");
+   await api("POST",{action:"add_department_city_rank",department,label});
+   swatCoreSettingsStatus="تمت إضافة City Rank: "+label;swatCoreSettingsStatusError=false;await refreshSettings();return;
+  }
+  if(deleteCall){
+   if(!window.confirm("حذف كود النداء "+deleteCall+" من كتالوج "+departmentName+"؟"))return;
+   swatCoreSettingsBusy=true;button.disabled=true;setSwatCoreSettingsStatus("جارٍ حذف كود النداء...");
+   await api("POST",{action:"delete_department_callsign",department,callsign:deleteCall});
+   swatCoreSettingsStatus="تم حذف كود النداء "+deleteCall+".";swatCoreSettingsStatusError=false;await refreshSettings();return;
+  }
+  if(deleteRank){
+   const rank=(state.data?.cityRanksByDepartment?.[department]||[]).find(item=>String(item.key)===String(deleteRank));
+   const used=swatCoreRankUsage(deleteRank,department),warning=used?" هذه الرتبة مستخدمة في "+used+" تعيين. سيتم إفراغ City Rank من هذه التعيينات مع الحفاظ على الأعضاء وبقية بيانات التعيين.":"";
+   if(!window.confirm("حذف City Rank «"+String(rank?.label||"")+"» من كتالوج "+departmentName+"؟"+warning))return;
+   swatCoreSettingsBusy=true;button.disabled=true;setSwatCoreSettingsStatus("جارٍ حذف City Rank...");
+   await api("POST",{action:"delete_department_city_rank",department,rank_key:deleteRank});
+   swatCoreSettingsStatus="تم حذف City Rank من الكتالوج.";swatCoreSettingsStatusError=false;await refreshSettings();return;
+  }
+ }catch(error){setSwatCoreSettingsStatus(error?.message||"تعذّر تنفيذ العملية.",true);}
+ finally{swatCoreSettingsBusy=false;if(button.isConnected)button.disabled=false;}
+}
+function ensureSwatCoreWorkspace(){
+ const page=$("page-assignments"),root=$("redlineDepartmentWorkspace"),header=page?.querySelector(".sectionhead");
+ if(!page||!root)return null;
+  if(!document.getElementById("swatCoreAppointmentStyle")){const appointmentStyle=document.createElement("style");appointmentStyle.id="swatCoreAppointmentStyle";appointmentStyle.textContent=`#swatCoreAssignmentModal .swat-core-dialog{width:min(760px,100%);max-height:min(92vh,900px);border-color:#8b2939;background:linear-gradient(145deg,#1a1a1c,#0b1018)}#swatCoreAssignmentModal .swat-core-modal-head{border-bottom-color:#54232b;background:linear-gradient(120deg,#2b171c,#121722)}#swatCoreAssignmentModal .swat-core-modal-head h2{margin:5px 0;color:#f7f0dc;font-size:21px}#swatCoreAssignmentModal .swat-core-modal-head p{margin:5px 0 0;color:#d5aab0;font-size:11px;line-height:1.7}#swatCoreAssignmentModal .swat-core-kicker{color:#f04b60;font-size:9px;font-weight:900;letter-spacing:.16em}#swatCoreAssignmentModal .swat-core-modal-body{display:grid;gap:12px;padding:16px 18px 19px}#swatCoreAssignmentModal .swat-core-selected-member{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #5c2630;border-radius:11px;background:linear-gradient(110deg,#24151a,#121720)}#swatCoreAssignmentModal .swat-core-selected-member img,#swatCoreAssignmentModal .swat-core-selected-avatar{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border:1px solid #8b2939;border-radius:50%;object-fit:cover;background:#181a1d;color:#ff7482;font-size:16px;font-weight:900}#swatCoreAssignmentModal .swat-core-selected-member div{display:grid;gap:3px;min-width:0;flex:1}#swatCoreAssignmentModal .swat-core-selected-member small{color:#f05b6d;font-size:8px;font-weight:900;letter-spacing:.13em}#swatCoreAssignmentModal .swat-core-selected-member strong{color:#f5f3ec;font-size:13px;overflow-wrap:anywhere}#swatCoreAssignmentModal .swat-core-selected-member span{color:#a7a9ad;font-size:10px;direction:ltr;text-align:right}#swatCoreAssignmentModal .swat-core-selected-member>b{padding:6px 9px;border:1px solid #78323e;border-radius:999px;background:#331820;color:#ff8792;font-size:9px;white-space:nowrap}#swatCoreAssignmentModal .swat-core-selected-member>b.assigned{border-color:#326e54;background:#163326;color:#9be2bd}#swatCoreAssignmentModal #swatCoreAssignmentBody>.panel{border:0;background:transparent;box-shadow:none}#swatCoreAssignmentModal #swatCoreAssignmentBody .panelbody{padding:0;display:grid;gap:12px;border:1px solid #54232b;border-radius:12px;background:linear-gradient(145deg,#171419,#101117)}#swatCoreAssignmentModal #swatCoreAssignmentBody .redline-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}#swatCoreAssignmentModal #swatCoreAssignmentBody .redline-form-grid>.redline-field{padding:12px;border:1px solid #5c2630;border-radius:10px;background:#151719}#swatCoreAssignmentModal #swatCoreAssignmentBody .redline-form-grid label{color:#e5c9ce;font-size:10px;font-weight:850}#swatCoreAssignmentModal #swatCoreAssignmentBody .redline-control{min-height:43px;border-color:#7b3542;background:#0c121b;color:#f5f3ec}#swatCoreAssignmentModal #swatCoreAssignmentBody .redline-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:2px}#swatCoreAssignmentModal #swatCoreAssignmentBody .redline-actions .btn{min-height:42px}#swatCoreAssignmentModal #swatCoreAssignmentBody #redlineSaveDept{border-color:#c52d43;background:linear-gradient(120deg,#b91d35,#ef4055);color:#fff8df}#swatCoreAssignmentModal #swatCoreAssignmentBody #redlineRemoveDept{border-color:#70303a;background:#34181e;color:#f4b1b8}#swatCoreAssignmentModal #swatCoreAssignmentBody .redline-muted{display:none!important}#swatCoreAssignmentModal #swatCoreAssignmentBody #redlineDeptStatus{margin:0;padding:9px 11px;border:1px solid #54232b;border-radius:9px;background:#151116;color:#f1ced2;font-size:11px}@media(max-width:720px){#swatCoreAssignmentModal .swat-core-modal-body{padding:12px}#swatCoreAssignmentModal #swatCoreAssignmentBody .redline-form-grid,#swatCoreAssignmentModal #swatCoreAssignmentBody .redline-actions{grid-template-columns:1fr}#swatCoreAssignmentModal .swat-core-selected-member{align-items:flex-start;flex-wrap:wrap}}`;document.head.appendChild(appointmentStyle);}
+ if(!document.getElementById("swatCoreWorkspaceStyles")){
+  const style=document.createElement("style");style.id="swatCoreWorkspaceStyles";style.textContent=`
+  #page-assignments.redline-swat-core-workspace .redline-dept-tabs,#page-assignments.redline-swat-core-workspace .assignment-summary,#page-assignments.redline-swat-core-workspace #assignmentBotNotice,#page-assignments.redline-swat-core-workspace #assignmentSyncNotice,#page-assignments.redline-swat-core-workspace #redlineDepartmentNotice,#page-assignments.redline-swat-core-workspace #legacyAssignmentMarkup,#page-assignments.redline-swat-core-workspace #openRedlineCardManagerButton{display:none!important}
+  #page-assignments.redline-swat-core-workspace #redlineDepartmentWorkspace{display:grid;gap:14px}
+  #page-assignments.redline-swat-core-workspace .swat-core-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+  #page-assignments.redline-swat-core-workspace .swat-core-stat{padding:15px 16px;border:1px solid #2e3a4b;border-radius:12px;background:linear-gradient(145deg,#172235,#0c121d);box-shadow:0 8px 20px #0003;display:grid;gap:8px}
+  #page-assignments.redline-swat-core-workspace .swat-core-stat span{color:#9eacbf;font-size:11px;font-weight:700}
+  #page-assignments.redline-swat-core-workspace .swat-core-stat strong{color:#f5f7fb;font-size:25px;line-height:1.1;font-weight:950}
+  #page-assignments.redline-swat-core-workspace #redlineDepartmentWorkspace>.panel{margin:0!important}
+  #page-assignments.redline-swat-core-workspace #redlineDepartmentWorkspace .redline-table-wrap{overflow-x:auto;border:1px solid #28374a;border-radius:12px;background:#0d1521}
+  #page-assignments.redline-swat-core-workspace #redlineDepartmentWorkspace .redline-table{width:100%;min-width:690px;border-collapse:separate;border-spacing:0}
+  #page-assignments.redline-swat-core-workspace #redlineDepartmentWorkspace .redline-table thead th{padding:14px 13px;background:linear-gradient(180deg,#1b2a3e,#152235);color:#c6d0df;font-size:11px;font-weight:850;white-space:nowrap;border-bottom:1px solid #35465e}
+  #page-assignments.redline-swat-core-workspace #redlineDepartmentWorkspace .redline-table tbody tr{background:#101a29}
+  #page-assignments.redline-swat-core-workspace #redlineDepartmentWorkspace .redline-table tbody tr:nth-child(even){background:#141f30}
+  #page-assignments.redline-swat-core-workspace #redlineDepartmentWorkspace .redline-table tbody td{padding:12px 13px;border-bottom:1px solid #27364a;color:#e9edf4;font-size:12px;vertical-align:middle}
+  .swat-core-member{display:flex;align-items:center;gap:11px;min-width:190px}.swat-core-member img{width:39px;height:39px;flex:0 0 39px;border-radius:50%;object-fit:cover;border:1px solid #45556d;background:#111b2a}.swat-core-member-info{display:grid;gap:4px;min-width:0}.swat-core-member-info strong{font-size:12px;font-weight:900;overflow-wrap:anywhere}.swat-core-member-info small{color:#8e9cb0;font-size:10px;direction:ltr;text-align:right}
+  .swat-core-status{display:inline-flex;padding:6px 10px;border:1px solid #3b4a5d;border-radius:999px;background:#172235;font-size:10px;font-weight:850;white-space:nowrap}.swat-core-status.assigned{border-color:#326e54;background:#163326;color:#9be2bd}.swat-core-status.unassigned{border-color:#705b32;background:#302713;color:#edc779}.swat-core-status.inactive{border-color:#713d42;background:#351b20;color:#ffaaaa}
+  .swat-core-callsign{display:inline-flex;min-width:65px;justify-content:center;padding:7px 10px;border:1px solid #34455d;border-radius:8px;background:#0c1522;color:#f1c36f;font:800 11px/1.2 ui-monospace,Consolas,monospace;direction:ltr}
+  .swat-core-action{min-width:120px;padding:9px 13px;border:1px solid #ba3443;border-radius:9px;background:linear-gradient(135deg,#a52c3b,#651b27);color:#fff;font-size:11px;font-weight:900;cursor:pointer}.swat-core-action:disabled{opacity:.45;cursor:not-allowed}
+  .swat-core-settings-button{margin-inline-start:8px}
+  #page-assignments:not(.redline-department-core-workspace) #swatCoreSettingsButton{display:none!important}
+  #page-assignments.redline-department-core-workspace #swatCoreSettingsButton{display:inline-flex!important}
+  #page-assignments[data-redline-unified-department-workspace="1"] #sheriffDepartmentSettingsButton,#page-assignments[data-redline-unified-department-workspace="1"] #fbiDepartmentSettingsButton{display:none!important}
+  #page-assignments.redline-department-core-workspace #redlineDepartmentWorkspace{display:grid;gap:14px}
+  #page-assignments.redline-department-core-workspace #redlineDepartmentWorkspace .redline-dept-layout{display:none!important}
+  #page-assignments.redline-department-core-workspace .swat-core-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+  #page-assignments.redline-department-core-workspace .swat-core-stat{padding:15px 16px;border:1px solid #2e3a4b;border-radius:12px;background:linear-gradient(145deg,#172235,#0c121d);box-shadow:0 8px 20px #0003;display:grid;gap:8px}
+  #page-assignments.redline-department-core-workspace .swat-core-stat span{color:#9eacbf;font-size:11px;font-weight:700}
+  #page-assignments.redline-department-core-workspace .swat-core-stat strong{color:#f5f7fb;font-size:25px;line-height:1.1;font-weight:950}
+  #page-assignments.redline-department-core-workspace #redlineDepartmentWorkspace>.panel{margin:0!important}
+  #page-assignments.redline-department-core-workspace #redlineDepartmentWorkspace .redline-table-wrap{overflow-x:auto;border:1px solid #28374a;border-radius:12px;background:#0d1521}
+  #page-assignments.redline-department-core-workspace #redlineDepartmentWorkspace .redline-table{width:100%;min-width:690px;border-collapse:separate;border-spacing:0}
+  #page-assignments.redline-department-core-workspace #redlineDepartmentWorkspace .redline-table thead th{padding:14px 13px;background:linear-gradient(180deg,#1b2a3e,#152235);color:#c6d0df;font-size:11px;font-weight:850;white-space:nowrap;border-bottom:1px solid #35465e}
+  #page-assignments.redline-department-core-workspace #redlineDepartmentWorkspace .redline-table tbody tr{background:#101a29}
+  #page-assignments.redline-department-core-workspace #redlineDepartmentWorkspace .redline-table tbody tr:nth-child(even){background:#141f30}
+  #page-assignments.redline-department-core-workspace #redlineDepartmentWorkspace .redline-table tbody td{padding:12px 13px;border-bottom:1px solid #27364a;color:#e9edf4;font-size:12px;vertical-align:middle}
+  #page-assignments.redline-department-core-workspace #redlineFbiStats{display:none!important}
+  #page-assignments.redline-fbi-core-workspace .swat-core-action{border-color:#4282c4;background:linear-gradient(135deg,#2465a2,#173c67)}
+  #page-assignments.redline-fbi-core-workspace .swat-core-callsign{border-color:#3b6593;background:#101d2e;color:#a9d2ff}
+  #page-assignments.redline-sheriff-core-workspace .swat-core-action{border-color:#b18b36;background:linear-gradient(135deg,#a78024,#654d19)}
+  #page-assignments.redline-sheriff-core-workspace .swat-core-callsign{border-color:#6b572a;background:#211d14;color:#f0d38a}
+  @media(max-width:700px){#page-assignments.redline-department-core-workspace .swat-core-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .swat-core-modal{position:fixed;inset:0;z-index:15000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,5,10,.84);backdrop-filter:blur(9px)}.swat-core-modal[hidden]{display:none!important}.swat-core-dialog{width:min(920px,100%);max-height:min(94vh,1100px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #45546b;border-radius:16px;background:linear-gradient(145deg,#172235,#0b111b);box-shadow:0 25px 90px #000b;color:#f4f6fa}.swat-core-dialog.swat-core-settings-dialog{width:min(1080px,100%)}.swat-core-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;padding:18px 21px;border-bottom:1px solid #2c3b50}.swat-core-modal-head h2{margin:0;color:#fff;font-size:20px}.swat-core-modal-head p{margin:6px 0 0;color:#9eacc0;font-size:11px;line-height:1.7}.swat-core-close{width:38px;height:38px;border:1px solid #45536a;border-radius:9px;background:#131d2c;color:#fff;font-size:17px;cursor:pointer}.swat-core-modal-body{overflow:auto;padding:18px}.swat-core-modal-body>.panel{margin:0!important}
+  .swat-core-settings-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.9fr);gap:14px;align-items:start}.swat-core-catalog-section{min-width:0;padding:17px;border:1px solid #34445a;border-radius:13px;background:linear-gradient(145deg,#152033,#0c1420)}.swat-core-catalog-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}.swat-core-kicker{color:#e34c5b;font-size:9px;font-weight:950;letter-spacing:.16em}.swat-core-catalog-heading h3{margin:5px 0;color:#f5f7fb;font-size:16px}.swat-core-catalog-heading p{margin:0;color:#9aa9bd;font-size:11px;line-height:1.6}.swat-core-count{flex:none;padding:6px 9px;border:1px solid #3b4a60;border-radius:8px;background:#101927;color:#d7deea;font-size:10px;font-weight:800}.swat-core-prefix-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,.55fr);gap:10px;align-items:end}.swat-core-settings-field{display:grid;gap:7px;min-width:0;color:#cbd4e1;font-size:11px;font-weight:800}.swat-core-settings-field input{width:100%;height:42px;padding:0 12px;border:1px solid #43546c;border-radius:9px;background:#0b1421;color:#f4f6fa;font:700 13px/1.2 ui-monospace,Consolas,monospace;outline:none}.swat-core-settings-field input:focus{border-color:#d43b4a;box-shadow:0 0 0 3px #d43b4a22}.swat-core-next-code{display:grid;gap:5px;min-width:0;padding:8px 11px;border:1px solid #624748;border-radius:9px;background:#24191d}.swat-core-next-code span{color:#b79b9c;font-size:9px;font-weight:750}.swat-core-next-code strong{overflow-wrap:anywhere;color:#ffd9a0;font:900 13px/1.3 ui-monospace,Consolas,monospace;direction:ltr;text-align:left}.swat-core-settings-actions,.swat-core-rank-add{display:flex;gap:8px;align-items:end;margin-top:11px}.swat-core-button{min-height:38px;padding:9px 12px;border:1px solid #44546b;border-radius:9px;background:#1a2739;color:#e8edf5;font-size:11px;font-weight:850;cursor:pointer}.swat-core-button.primary{border-color:#a83443;background:linear-gradient(135deg,#b52d40,#7e1d2d);color:#fff}.swat-core-button:disabled,.swat-core-delete:disabled{opacity:.45;cursor:not-allowed}.swat-core-list-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:16px 0 8px;padding-top:13px;border-top:1px solid #2c3a4d}.swat-core-list-heading strong{color:#e9edf4;font-size:11px}.swat-core-list-heading span{color:#8898ad;font-size:9px;text-align:end}.swat-core-catalog-list{display:grid;gap:6px;max-height:36vh;overflow:auto;padding-inline-end:3px}.swat-core-catalog-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:8px 9px;border:1px solid #29394c;border-radius:9px;background:#101a28}.swat-core-catalog-main,.swat-core-catalog-tools{display:flex;align-items:center;gap:9px;min-width:0}.swat-core-catalog-main>div{display:grid;gap:3px;min-width:0}.swat-core-catalog-main strong{color:#f0f3f8;font-size:11px;overflow-wrap:anywhere}.swat-core-catalog-main small{color:#8f9eb1;font-size:9px}.swat-core-catalog-icon{display:grid;place-items:center;flex:none;width:27px;height:27px;border:1px solid #695236;border-radius:8px;background:#241d14;color:#f1c375;font:900 13px/1 ui-monospace,Consolas,monospace}.swat-core-catalog-icon.rank{border-color:#40536d;background:#172438;color:#aac6f5}.swat-core-catalog-badge{padding:5px 7px;border:1px solid #345b45;border-radius:20px;background:#172b20;color:#a7e1b8;font-size:9px;font-weight:850;white-space:nowrap}.swat-core-catalog-badge.used{border-color:#66502f;background:#2b2214;color:#f1cc82}.swat-core-delete{min-height:29px;padding:5px 9px;border:1px solid #7f3540;border-radius:7px;background:#341a20;color:#ffb0b8;font-size:10px;font-weight:850;cursor:pointer}.swat-core-settings-empty{padding:13px;border:1px dashed #35465d;border-radius:9px;color:#91a0b5;font-size:10px;text-align:center}.swat-core-settings-status{margin-top:12px;padding:9px 11px;border:1px solid #345c46;border-radius:9px;background:#14271d;color:#b2e4c0;font-size:10px;min-height:36px}.swat-core-settings-status:empty{display:none}.swat-core-settings-status.error{border-color:#773b43;background:#2b171c;color:#ffb1b8}
+  @media(max-width:760px){.swat-core-settings-grid{grid-template-columns:1fr}.swat-core-settings-actions,.swat-core-rank-add{flex-wrap:wrap}.swat-core-settings-actions button,.swat-core-rank-add>.swat-core-button{flex:1}.swat-core-prefix-row{grid-template-columns:1fr}.swat-core-catalog-list{max-height:30vh}}
+  @media(max-width:700px){#page-assignments.redline-swat-core-workspace .swat-core-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.swat-core-dialog{max-height:96vh}.swat-core-modal{padding:8px}.swat-core-modal-body{padding:10px}}
+  `;document.head.appendChild(style);
+ }
+ if(!swatCoreAssignmentModal){
+  swatCoreAssignmentModal=document.createElement("div");swatCoreAssignmentModal.id="swatCoreAssignmentModal";swatCoreAssignmentModal.className="swat-core-modal";swatCoreAssignmentModal.hidden=true;swatCoreAssignmentModal.setAttribute("aria-hidden","true");
+  swatCoreAssignmentModal.innerHTML='<section class="swat-core-dialog" role="dialog" aria-modal="true" aria-labelledby="swatCoreAssignmentTitle"><header class="swat-core-modal-head"><div><span class="swat-core-kicker">S.W.A.T • PERSONNEL</span><h2 id="swatCoreAssignmentTitle">إدارة تعيين S.W.A.T</h2><p>اختر City Rank وكود النداء، ثم احفظ التعيين لإشعار العضو.</p></div><button class="swat-core-close" type="button" aria-label="إغلاق">✕</button></header><div class="swat-core-modal-body" id="swatCoreAssignmentBody"></div></section>';
+  document.body.appendChild(swatCoreAssignmentModal);swatCoreAssignmentBody=swatCoreAssignmentModal.querySelector("#swatCoreAssignmentBody");
+  swatCoreAssignmentModal.querySelector(".swat-core-close").addEventListener("click",closeSwatCoreAssignmentModal);swatCoreAssignmentModal.addEventListener("click",event=>{if(event.target===swatCoreAssignmentModal)closeSwatCoreAssignmentModal();});
+ }
+ if(!swatCoreSettingsModal){
+  swatCoreSettingsModal=document.createElement("div");swatCoreSettingsModal.id="swatCoreSettingsModal";swatCoreSettingsModal.className="swat-core-modal";swatCoreSettingsModal.hidden=true;swatCoreSettingsModal.setAttribute("aria-hidden","true");
+  swatCoreSettingsModal.innerHTML='<section class="swat-core-dialog swat-core-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="swatCoreSettingsTitle"><header class="swat-core-modal-head"><div><h2 id="swatCoreSettingsTitle">إعدادات S.W.A.T</h2><p>إدارة بادئة وأكواد النداء وCity Rank الخاصة بقطاع S.W.A.T.</p></div><button class="swat-core-close" type="button" aria-label="إغلاق">✕</button></header><div class="swat-core-modal-body" id="swatCoreSettingsBody"></div></section>';
+  document.body.appendChild(swatCoreSettingsModal);swatCoreSettingsBody=swatCoreSettingsModal.querySelector("#swatCoreSettingsBody");
+  swatCoreSettingsModal.querySelector(".swat-core-close").addEventListener("click",()=>closeSwatCoreModal(swatCoreSettingsModal));swatCoreSettingsModal.addEventListener("click",event=>{if(event.target===swatCoreSettingsModal)closeSwatCoreModal(swatCoreSettingsModal);});
+  swatCoreSettingsBody.addEventListener("click",handleSwatCoreSettingsClick);
+ }
+ if(!swatCoreSettingsButton&&header){
+  swatCoreSettingsButton=document.createElement("button");swatCoreSettingsButton.id="swatCoreSettingsButton";swatCoreSettingsButton.type="button";swatCoreSettingsButton.className="btn swat-core-settings-button";swatCoreSettingsButton.textContent="⚙ إعدادات S.W.A.T";swatCoreSettingsButton.hidden=true;
+  const actions=header.lastElementChild,refreshButton=actions?.querySelector('button[onclick="renderAssignments()"]');if(actions&&refreshButton)actions.insertBefore(swatCoreSettingsButton,refreshButton);else if(actions)actions.appendChild(swatCoreSettingsButton);
+  swatCoreSettingsButton.addEventListener("click",()=>{openCoreDepartmentSettings(state.department);});
+ }
+ if(!root.dataset.swatCoreClickBound){root.addEventListener("click",event=>{const button=event.target.closest?.("[data-swat-core-edit]");if(!button||button.disabled)return;window.redlineEditMember?.(button.getAttribute("data-swat-core-edit"));});root.dataset.swatCoreClickBound="1";}
+ if(!document.documentElement.dataset.redlineCoreDepartmentEditBound){document.addEventListener("click",event=>{const dept=state.department;if(dept!=="sheriff"&&dept!=="fbi")return;const attribute=dept==="sheriff"?"data-sheriff-edit":"data-fbi-edit",button=event.target.closest?.("["+attribute+"]");if(!button||button.disabled||!root.contains(button))return;event.preventDefault();event.stopPropagation();state.selectedId=String(button.getAttribute(attribute)||"");renderWorkspace();renderCardMemberList();redrawCard();openCoreDepartmentAssignmentModal();},true);document.documentElement.dataset.redlineCoreDepartmentEditBound="1";}
+ if(!document.documentElement.dataset.swatCoreEscapeBound){document.addEventListener("keydown",event=>{if(event.key==="Escape"){closeSwatCoreAssignmentModal();closeSwatCoreModal(swatCoreSettingsModal);}});document.documentElement.dataset.swatCoreEscapeBound="1";}
+ return {page,root};
+}
+ function renderUnifiedDepartmentWorkspace(page,root,dept){
+  const data=state.data,members=Array.isArray(data?.members)?data.members:[];
+  const layout=Array.prototype.find.call(root.children,node=>node.classList?.contains("redline-dept-layout"));
+  const roster=Array.prototype.find.call(root.children,node=>node.classList?.contains("panel")&&node.querySelector("#redlineDeptRows"));
+  if(!data||!layout||!roster)return;
+  const callsigns=data.callsignsByDepartment?.[dept]||[],cityRanks=data.cityRanksByDepartment?.[dept]||[];
+  const label=dept==="fbi"?"FBI":"SHERIFF",assigned=members.filter(member=>member.departments?.[dept]?.status==="assigned").length;
+  const stats=document.createElement("div");stats.className="swat-core-stats";
+  stats.innerHTML='<div class="swat-core-stat"><span>إجمالي أفراد الدليل</span><strong>'+members.length+'</strong></div><div class="swat-core-stat"><span>تعيينات '+label+'</span><strong>'+assigned+'</strong></div><div class="swat-core-stat"><span>بدون تعيين '+label+'</span><strong>'+Math.max(0,members.length-assigned)+'</strong></div><div class="swat-core-stat"><span>أكواد النداء المسجلة</span><strong>'+callsigns.length+'</strong></div>';
+  const heading=roster.querySelector(".panelhead h3"),sub=roster.querySelector(".panelhead .sub"),tag=roster.querySelector(".panelhead .tag");
+  if(heading)heading.textContent="سجل أفراد "+label;if(sub)sub.textContent="عرض جميع أعضاء الدليل مع تعيين "+label+" وإمكانية بدء التعيين أو تعديله.";if(tag)tag.textContent=members.length+" فرد";
+  roster.querySelector("#redlineDeptSearch")?.closest(".redline-field")?.remove();
+  const tbody=roster.querySelector("#redlineDeptRows"),table=tbody?.closest("table");
+  if(table?.querySelector("thead"))table.querySelector("thead").innerHTML="<tr><th>العضو</th><th>حالة التعيين</th><th>City Rank</th><th>Call Sign</th><th>الإجراء</th></tr>";
+  if(tbody)tbody.innerHTML=members.map(member=>{
+   const assignment=member.departments?.[dept]?.status==="assigned"?member.departments[dept]:null;
+   const city=assignment?.city_rank_key?(cityRanks.find(rank=>String(rank.key)===String(assignment.city_rank_key))?.label||assignment.city_rank_label||"لا شيء"):"لا شيء";
+   const callsign=assignment?.callsign||"لا شيء",banned=member.is_banned===true,inactive=member.is_active===false;
+   const status=banned?"محظور":inactive?"موقوف":assignment?"مُعيّن":"غير معيّن",statusClass=banned||inactive?"inactive":assignment?"assigned":"unassigned";
+   const name=member.display_name||member.username||member.discord_user_id,avatar=member.avatar_url?'<img src="'+esc(member.avatar_url)+'" alt="" loading="lazy">':"";
+   const editAttribute=dept==="fbi"?"data-fbi-edit":"data-sheriff-edit";
+   const action=banned||inactive?'<button type="button" class="swat-core-action" disabled>الحساب '+(banned?"محظور":"موقوف")+'</button>':'<button type="button" class="swat-core-action" '+editAttribute+'="'+esc(member.discord_user_id)+'">'+(assignment?"تعديل التعيين":"بدء التعيين")+'</button>';
+   return '<tr><td><div class="swat-core-member">'+avatar+'<div class="swat-core-member-info"><strong>'+esc(name)+'</strong><small>'+esc(member.username?"@"+member.username:member.discord_user_id)+'</small></div></div></td><td><span class="swat-core-status '+statusClass+'">'+status+'</span></td><td>'+esc(city)+'</td><td><span class="swat-core-callsign">'+esc(callsign)+'</span></td><td>'+action+'</td></tr>';
+  }).join("")||'<tr><td colspan="5" class="redline-muted">لا يوجد أعضاء في الدليل حاليًا.</td></tr>';
+  root.replaceChildren(stats,roster,layout);
+ }
+ const renderWorkspaceBeforeSwatCore=renderWorkspace;
+renderWorkspace=function(){
+ renderWorkspaceBeforeSwatCore();
+ const ui=ensureSwatCoreWorkspace();if(!ui)return;
+ const page=ui.page,root=ui.root;
+  const dept=state.department;
+  if(dept!=="swat"){
+   page.classList.remove("redline-swat-core-workspace");const sectorWorkspace=dept==="fbi"||dept==="sheriff";
+   if(swatCoreSettingsButton){swatCoreSettingsButton.hidden=!sectorWorkspace;swatCoreSettingsButton.textContent="⚙ إعدادات "+(dept==="sheriff"?"SHERIFF":dept==="fbi"?"FBI":"S.W.A.T");swatCoreSettingsButton.style.removeProperty("display");}
+  closeSwatCoreAssignmentModal();
+  if(swatCoreSettingsDepartment!==dept){closeSwatCoreModal(swatCoreSettingsModal);swatCoreSettingsBody?.replaceChildren();}
+   swatCoreAssignmentBody?.replaceChildren();
+   if(dept!=="fbi"&&dept!=="sheriff"){
+    page.classList.remove("redline-department-core-workspace","redline-fbi-core-workspace","redline-sheriff-core-workspace");delete page.dataset.redlineUnifiedDepartmentWorkspace;return;
+   }
+   page.classList.add("redline-department-core-workspace");page.classList.toggle("redline-fbi-core-workspace",dept==="fbi");page.classList.toggle("redline-sheriff-core-workspace",dept==="sheriff");page.dataset.redlineUnifiedDepartmentWorkspace="1";
+   const pageTitle=page.querySelector(".sectionhead h2"),pageSubtitle=page.querySelector(".sectionhead .sub");
+   if(pageTitle)pageTitle.textContent=dept==="fbi"?"تعيينات FBI":"تعيينات SHERIFF";
+   if(pageSubtitle)pageSubtitle.textContent=dept==="fbi"?"إدارة أعضاء FBI وCity Rank وCall Sign الخاصة بالقطاع.":"إدارة تعيينات الشريف وCity Rank وBadge / Call Sign الخاصة بالشريف فقط.";
+   renderUnifiedDepartmentWorkspace(page,root,dept);window.dispatchEvent(new Event("redline:department-workspace-rendered"));return;
+ }
+  page.classList.add("redline-department-core-workspace","redline-swat-core-workspace");page.classList.remove("redline-fbi-core-workspace","redline-sheriff-core-workspace");page.dataset.redlineUnifiedDepartmentWorkspace="0";if(swatCoreSettingsButton){swatCoreSettingsButton.hidden=false;swatCoreSettingsButton.textContent="⚙ إعدادات S.W.A.T";swatCoreSettingsButton.style.removeProperty("display");}
+  const pageTitle=page.querySelector(".sectionhead h2"),pageSubtitle=page.querySelector(".sectionhead .sub");if(pageTitle)pageTitle.textContent="تعيينات S.W.A.T";if(pageSubtitle)pageSubtitle.textContent="إدارة أعضاء القطاع وCity Rank وأكواد النداء وبطاقات SWAT UNITS.";
+ const layout=Array.prototype.find.call(root.children,node=>node.classList?.contains("redline-dept-layout"));
+ const panels=layout?Array.prototype.filter.call(layout.children,node=>node.classList?.contains("panel")):[];
+ const editor=panels[0]||null,catalog=panels[1]||null;
+ const roster=Array.prototype.find.call(root.children,node=>node.classList?.contains("panel")&&node.querySelector("#redlineDeptRows"));
+ if(!state.data||!editor||!catalog||!roster)return;
+  const member=memberById(state.selectedId),memberName=member?.display_name||member?.username||member?.discord_user_id||"العضو المحدد";
+  const memberSummary=document.createElement("div");memberSummary.className="swat-core-selected-member";memberSummary.innerHTML=(member?.avatar_url?'<img src="'+esc(member.avatar_url)+'" alt="">':'<span class="swat-core-selected-avatar">'+esc(String(memberName).slice(0,1).toUpperCase())+'</span>')+'<div><small>PERSONNEL RECORD</small><strong>'+esc(memberName)+'</strong><span>'+esc(member?.username?"@"+member.username:member?.discord_user_id||"")+'</span></div><b class="'+(member?.departments?.swat?.status==="assigned"?"assigned":"unassigned")+'">'+(member?.departments?.swat?.status==="assigned"?"مُعيّن في S.W.A.T":"غير معيّن")+'</b>';
+  const editorHead=editor.querySelector(".panelhead");if(editorHead)editorHead.remove();
+  swatCoreAssignmentBody.replaceChildren(memberSummary,editor);catalog.remove();renderSwatCoreSettings();
+ ["redlineDeptMember","redlineDeptPrefix"].forEach(id=>{const field=editor.querySelector("#"+id)?.closest(".redline-field");if(field)field.hidden=true;});
+  const members=Array.isArray(state.data.members)?state.data.members:[],callsigns=state.data.callsignsByDepartment?.swat||[],cityRanks=state.data.cityRanksByDepartment?.swat||[];
+ const assigned=members.filter(member=>member.departments?.swat?.status==="assigned").length;
+  const stats=document.createElement("div");stats.className="swat-core-stats";stats.innerHTML='<div class="swat-core-stat"><span>إجمالي أفراد الدليل</span><strong>'+members.length+'</strong></div><div class="swat-core-stat"><span>تعيينات S.W.A.T</span><strong>'+assigned+'</strong></div><div class="swat-core-stat"><span>بدون تعيين S.W.A.T</span><strong>'+Math.max(0,members.length-assigned)+'</strong></div><div class="swat-core-stat"><span>أكواد النداء المسجلة</span><strong>'+callsigns.length+'</strong></div>';
+ const heading=roster.querySelector(".panelhead h3"),sub=roster.querySelector(".panelhead .sub"),tag=roster.querySelector(".panelhead .tag");
+ if(heading)heading.textContent="سجل أفراد S.W.A.T";if(sub)sub.textContent="عرض جميع أعضاء الدليل مع تعيين S.W.A.T وإمكانية بدء التعيين أو تعديله.";if(tag)tag.textContent=members.length+" فرد";
+ const search=roster.querySelector("#redlineDeptSearch");if(search)search.closest(".redline-field")?.remove();
+ const tbody=roster.querySelector("#redlineDeptRows"),table=tbody?.closest("table");if(table?.querySelector("thead"))table.querySelector("thead").innerHTML="<tr><th>العضو</th><th>حالة التعيين</th><th>City Rank</th><th>Call Sign</th><th>الإجراء</th></tr>";
+ if(tbody)tbody.innerHTML=members.map(member=>{
+  const assignment=member.departments?.swat?.status==="assigned"?member.departments.swat:null;
+  const city=assignment?.city_rank_key?(cityRanks.find(rank=>String(rank.key)===String(assignment.city_rank_key))?.label||assignment.city_rank_label||"لا شيء"):"لا شيء";
+  const callsign=assignment?.callsign||"لا شيء",banned=member.is_banned===true,inactive=member.is_active===false;
+  const status=banned?"محظور":inactive?"موقوف":assignment?"مُعيّن":"غير معيّن",statusClass=banned||inactive?"inactive":assignment?"assigned":"unassigned";
+  const name=member.display_name||member.username||member.discord_user_id,avatar=member.avatar_url?'<img src="'+esc(member.avatar_url)+'" alt="" loading="lazy">':"";
+  const action=banned||inactive?'<button type="button" class="swat-core-action" disabled>الحساب '+(banned?"محظور":"موقوف")+'</button>':'<button type="button" class="swat-core-action" data-swat-core-edit="'+esc(member.discord_user_id)+'">'+(assignment?"تعديل التعيين":"بدء التعيين")+'</button>';
+  return '<tr><td><div class="swat-core-member">'+avatar+'<div class="swat-core-member-info"><strong>'+esc(name)+'</strong><small>'+esc(member.username?"@"+member.username:member.discord_user_id)+'</small></div></div></td><td><span class="swat-core-status '+statusClass+'">'+status+'</span></td><td>'+esc(city)+'</td><td><span class="swat-core-callsign">'+esc(callsign)+'</span></td><td>'+action+'</td></tr>';
+ }).join("")||'<tr><td colspan="5" class="redline-muted">لا يوجد أعضاء في الدليل حاليًا.</td></tr>';
+ root.replaceChildren(stats,roster);
+ window.dispatchEvent(new Event("redline:department-workspace-rendered"));
+};
 function renderDepartmentRows(dept){
  const q=state.search.toLowerCase();
  return (state.data?.members||[]).filter(m=>{
@@ -8316,27 +9132,31 @@ function renderDepartmentRows(dept){
    '<td><span class="tag '+statusClass+'">'+status+'</span></td>'+
    '<td>'+esc(a?(rankLabel(dept,a.city_rank_key)||"لا شيء"):"لا شيء")+'</td>'+
    '<td><span class="redline-pill">'+esc(a?.callsign||"لا شيء")+'</span></td>'+
-   '<td>'+esc((a?.rank_role_names||[]).join("، ")||"لا شيء")+'</td>'+
    '<td><button class="btn" '+(!active?'disabled title="الحساب موقوف أو محظور"':'onclick="redlineEditMember(\''+esc(m.discord_user_id)+'\')"')+'>'+actionLabel+'</button></td></tr>';
- }).join("")||'<tr><td colspan="6" class="redline-muted">لا يوجد أعضاء في دليل الأفراد.</td></tr>';
+ }).join("")||'<tr><td colspan="5" class="redline-muted">لا يوجد أعضاء في دليل الأفراد.</td></tr>';
 }
 function redlineFilterDepartmentRows(){state.search=$("redlineDeptSearch")?.value||"";const rows=$("redlineDeptRows");if(rows)rows.innerHTML=renderDepartmentRows(state.department);}
-function redlineEditMember(id){state.selectedId=String(id);renderWorkspace();renderCardMemberList();redrawCard();}
+function redlineEditMember(id){state.selectedId=String(id);renderWorkspace();renderCardMemberList();redrawCard();openCoreDepartmentAssignmentModal();}
 async function sendDeptSave(action){
  const id=state.selectedId,dept=state.department;if(!id||!DEPTS[dept]){deptStatus("اختر عضوًا أولًا.","error");return;}
- const rankRoleIds=[...document.querySelectorAll("#redlineDeptRoleOptions input:checked")].map(input=>input.value);
  const cityRankKey=$("redlineDeptCityRank")?.value||"";
  const callsign=$("redlineDeptCallsign")?.value||null;
+ const rankRoleIds=action==="save_department_assignment"?Array.from(document.querySelectorAll("#redlineDeptRoleOptions input:checked")).map(input=>String(input.value)).sort():[];
  if(action==="save_department_assignment"&&!cityRankKey){deptStatus("اختر City Rank لهذا القطاع.","error");return;}
- if(action==="save_department_assignment"&&dept!=="sheriff"&&!rankRoleIds.length){deptStatus("اختر رتبة Discord واحدة على الأقل.","error");return;}
  const saveButton=$("redlineSaveDept");if(saveButton)saveButton.disabled=true;
  const removeButton=$("redlineRemoveDept");if(removeButton)removeButton.disabled=true;
- deptStatus(dept==="sheriff"&&!rankRoleIds.length?"جارٍ حفظ تعيين الشريف دون تغيير رتب Discord...":"جارٍ حفظ التعيين ومزامنة Discord...");
+ deptStatus("جارٍ حفظ تعيين القطاع...");
  try{
-  const result=await api("POST",{action,department:dept,discord_user_id:id,rank_role_ids:rankRoleIds,city_rank_key:cityRankKey,callsign});
-  deptStatus(action==="remove_department_assignment"?"تم إنهاء تعيين القطاع المحدد فقط.":dept==="sheriff"&&!rankRoleIds.length?"تم حفظ تعيين الشريف دون تغيير رتب Discord.":"تم حفظ التعيين ومزامنة رتب Discord.","success");
-  await loadDepartmentData();
-  state.selectedId=id;renderWorkspace();renderCardMemberList();redrawCard();
+   const result=await api("POST",{action,department:dept,discord_user_id:id,city_rank_key:cityRankKey,callsign,rank_role_ids:rankRoleIds});
+   const refreshed=await loadDepartmentData();
+   if(!refreshed){
+    state.selectedId=id;
+    deptStatus(action==="remove_department_assignment"?"تم إنهاء التعيين، لكن تعذّر تحديث القائمة. اضغط تحديث البيانات لإعادة المحاولة.":"تم حفظ التعيين، لكن تعذّر تحديث القائمة. اضغط تحديث البيانات لإعادة المحاولة.","error");
+    return;
+   }
+   state.selectedId=id;renderWorkspace();renderCardMemberList();redrawCard();closeSwatCoreAssignmentModal();
+  const successMessage=action==="remove_department_assignment"?"تم إنهاء تعيين القطاع المحدد فقط.":result.dm_status==="sent"?"تم حفظ التعيين وإرسال إشعار للعضو.":result.dm_status==="failed"?"تم حفظ التعيين، لكن تعذّر إرسال الإشعار.":"تم حفظ التعيين؛ إشعارات العضو متوقفة.";
+  deptStatus(successMessage,"success");
   if(typeof loadAuditLog==="function")loadAuditLog();
  }catch(error){deptStatus(error.message||"تعذّر حفظ التعيين.","error");}
  finally{if(saveButton)saveButton.disabled=false;if(removeButton)removeButton.disabled=false;}
@@ -8413,9 +9233,11 @@ function cardFieldText(member,key){
   if(key==="name")return member?.display_name||member?.username||"NAME";
   const dept=key.startsWith("swat_")?"swat":key.startsWith("sheriff_")?"sheriff":"fbi";
   const assignment=getAssignment(member,dept);
-   if(!assignment)return "لا شيء";
-   if(key.endsWith("_callsign"))return assignment.callsign||"لا شيء";
-   return rankLabel(dept,assignment.city_rank_key)||"لا شيء";
+   if(!assignment)return "";
+   if(key.endsWith("_callsign")){const callsign=String(assignment.callsign||"").trim();return callsign==="لا شيء"?"":callsign;}
+   if(!assignment.city_rank_key)return "";
+   const cityRank=String(rankLabel(dept,assignment.city_rank_key)||"").trim();
+   return cityRank==="لا شيء"?"":cityRank;
 }async function redrawCard(){
  const canvas=$("redlineUnitCardCanvas");if(!canvas)return;
  const ctx=canvas.getContext("2d");const member=memberById($("redlineCardMember")?.value||state.selectedId);
@@ -8444,7 +9266,7 @@ function cardFieldText(member,key){
  if(member){
   for(const key of Object.keys(FIELDS)){
    const p=state.design[key];if(!p)continue;
-   const text=cardFieldText(member,key);
+   const text=cardFieldText(member,key);if(!text)continue;
    ctx.save();ctx.translate(Number(p.x),Number(p.y));ctx.rotate(Number(p.rotation||0)*Math.PI/180);
    ctx.textAlign="center";ctx.textBaseline="middle";
    const size=Number(p.size)||20;
@@ -8888,13 +9710,16 @@ window.redlineSaveCardDesign=redlineSaveCardDesign;
 window.redlineUploadCardTemplate=redlineUploadCardTemplate;
 window.redlinePublishOneCard=redlinePublishOneCard;
 window.redlinePublishAllCards=redlinePublishAllCards;
+window.redlineDepartmentState=state;
+window.getRedlineDepartmentData=()=>state.data;
+window.redlineRenderUnitCardOrder=renderUnitCardOrder;
+window.updateRedlineDepartmentData=data=>{if(!data||!Array.isArray(data.members))return null;state.data=data;syncUnitCardOrderData(data);if(state.selectedId&&!memberById(state.selectedId))state.selectedId="";renderWorkspace();renderCardMemberList();redrawCard();return data;};
+window.loadDepartmentData=loadDepartmentData;
 const photoInput=$("redlineCardPhotoFile");
-bindDesigner();
+if($("redlineCardControls")&&$("redlineCardField")&&$("redlineUnitCardCanvas"))bindDesigner();
 $("redlineCardMember")?.addEventListener("change",redrawCard);
 // The assignment page controller is declared in the earlier portal script.
 // Expose this IIFE-owned loader so the global navigation controller can call it.
-window.redlineDepartmentState=state;
-window.loadDepartmentData=loadDepartmentData;
 renderAssignments();
 })();
 </script>
@@ -9371,4 +10196,28 @@ if(page&&page.classList.contains("active"))returnLeaveHubHome();
 if($("resignationAdminPanel"))$("resignationAdminPanel").hidden=!isManager();
 })();
 </script></script>
+<style id="disciplinary-card-editor-layout">
+#dismissalCardEditorModalBack{padding:clamp(10px,1.2vw,22px)!important}
+#dismissalCardEditorModalBack .modal{width:min(1900px,calc(100vw - 36px))!important;max-width:none!important;max-height:calc(100vh - 28px)!important;display:flex;flex-direction:column;overflow:hidden;padding:clamp(14px,1.5vw,28px)!important}
+#dismissalCardEditorModalBack .modalhead{flex:0 0 auto;gap:14px}
+#dismissalCardEditorModalBack .message-card-editor-layout{display:grid;grid-template-columns:minmax(400px,.78fr) minmax(0,1.6fr);gap:18px;align-items:start;flex:1 1 auto;min-height:0;overflow:auto}
+#dismissalCardEditorModalBack .message-card-editor-layout>.formgrid{grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:12px;min-width:0}
+#dismissalCardEditorModalBack .message-card-editor-layout>.formgrid>.field.full{grid-column:1/-1}
+#dismissalCardEditorModalBack .message-card-editor-preview{min-width:0;position:sticky;top:0}
+#dismissalCardEditorModalBack #dismissalCardEditorCanvas{max-height:calc(100vh - 240px);object-fit:contain}
+#dismissalCardEditorModalBack .modalactions{flex:0 0 auto;position:sticky;bottom:-15px;z-index:2}
+@media(max-width:1100px){
+ #dismissalCardEditorModalBack .modal{width:calc(100vw - 20px)!important;max-height:calc(100vh - 20px)!important}
+ #dismissalCardEditorModalBack .message-card-editor-layout{grid-template-columns:minmax(0,1fr)}
+ #dismissalCardEditorModalBack .message-card-editor-preview{position:static}
+ #dismissalCardEditorModalBack #dismissalCardEditorCanvas{max-height:55vh}
+}
+@media(max-width:640px){
+ #dismissalCardEditorModalBack .modalhead{align-items:flex-start;flex-direction:column}
+ #dismissalCardEditorModalBack .message-card-editor-layout>.formgrid{grid-template-columns:minmax(0,1fr)}
+ #dismissalCardEditorModalBack .message-card-editor-layout>.formgrid>.field.full{grid-column:auto}
+ #dismissalCardEditorModalBack #dismissalCardEditorCanvas{max-height:44vh}
+ #dismissalCardEditorModalBack .modalactions .btn{flex:1}
+}
+</style>
 </body></html>

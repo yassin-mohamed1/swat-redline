@@ -121,10 +121,7 @@ function updateMessageEditorCopy(html) {
 
 async function fetchStaticAsset(request, env) {
   const url = new URL(request.url);
-  const assetRequest = url.pathname === "/favicon.ico"
-    ? new Request(new URL("/swat-redline-logo.svg", url), request)
-    : request;
-  const response = await env.ASSETS.fetch(assetRequest);
+  const response = await env.ASSETS.fetch(request);
   const contentType = response.headers.get("content-type") || "";
   if (!response.ok || !contentType.toLowerCase().includes("text/html")) return response;
 

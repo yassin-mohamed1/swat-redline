@@ -739,10 +739,14 @@ async function handleAssignmentPost(url,key,token,guildId,user,body,res) {
 }
 
 
+function departmentRoleName(value) {
+  return String(value || "").normalize("NFKC").normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
 const DEPARTMENT_DEFINITIONS = {
   swat: { label: "S.W.A.T", color: 0xD92735, test: role => Boolean(assignmentRankKey(role.name)) },
-  sheriff: { label: "SHERIFF", color: 0xD7A52C, test: role => /sheriff|شريف|الشريف/i.test(String(role.name||"")) },
-  fbi: { label: "FBI", color: 0x3267C8, test: role => /\bfbi\b/i.test(String(role.name||"")) }
+  sheriff: { label: "SHERIFF", color: 0xD7A52C, test: role => /sheriff|شريف|الشريف/i.test(departmentRoleName(role.name)) },
+  fbi: { label: "FBI", color: 0x3267C8, test: role => /f\s*\.?\s*b\s*\.?\s*i/i.test(departmentRoleName(role.name)) }
 };
 const DEPARTMENT_ORDER = ["swat","sheriff","fbi"];
 
@@ -835,7 +839,7 @@ async function listDepartmentAssignments(url,key,token,guildId,user) {
   };
 }
 
-function departmentAssignmentEmbed({assigned,department,name,rankNames,callsign,actor,reference}) {
+function departmentAssignmentEmbed({assigned,department,name,cityRank,callsign,actor,reference}) {
   const definition=DEPARTMENT_DEFINITIONS[department]||DEPARTMENT_DEFINITIONS.swat;
   return {
     color:assigned?definition.color:0x737B87,
@@ -847,7 +851,7 @@ function departmentAssignmentEmbed({assigned,department,name,rankNames,callsign,
     fields:[
       {name:"العضو",value:String(name||"Discord member").slice(0,180),inline:true},
       {name:"القطاع",value:definition.label,inline:true},
-      {name:assigned?"رتب القطاع":"الحالة",value:assigned?(rankNames.join("، ").slice(0,100)||"لم تتم إضافة رتبة Discord"):"تم إنهاء التعيين",inline:true},
+      {name:assigned?"City Rank":"الحالة",value:assigned?(String(cityRank||"لا توجد رتبة مدينة").slice(0,100)):"تم إنهاء التعيين",inline:true},
       {name:"كود النداء",value:assigned?(callsign||"لا يوجد"):"تم إلغاء الكود",inline:true},
       {name:"صدر بواسطة",value:String(actor||"REDLINE Command").slice(0,120),inline:true},
       {name:"الرقم المرجعي",value:reference,inline:false}
@@ -867,18 +871,9 @@ async function handleSaveDepartmentAssignment(url,key,token,guildId,user,body,re
   const profile=(await profileResponse.json())[0]||null;
   if(!profile)return send(res,404,{error:"هذا العضو غير موجود في دليل الأفراد."});
   if(profile.is_active===false||profile.is_banned)return send(res,409,{error:"لا يمكن تعيين حساب موقوف أو محظور."});
-  const guild=await assignmentGuildContext(token,guildId);
-  const permittedRoles=departmentRoles(guild,department,user,guildId);
-  const requestedIds=action==="assign"?(Array.isArray(body.rank_role_ids)?body.rank_role_ids.map(String):[]):[];
-  if(action==="assign"&&(
-    (department!=="sheriff"&&department!=="fbi"&&!requestedIds.length)||
-    requestedIds.length>20||
-    new Set(requestedIds).size!==requestedIds.length
-  ))
-    return send(res,400,{error:"اختر رتبة Discord واحدة على الأقل لهذا القطاع، وبحد أقصى 20 رتبة مختلفة."});
-  const targetRoles=requestedIds.map(id=>permittedRoles.find(role=>String(role.id)===id));
-  if(action==="assign"&&targetRoles.some(role=>!role||!role.assignable))
-    return send(res,409,{error:"إحدى الرتب المختارة غير متاحة للقطاع أو أعلى من رتبة البوت."});
+  const requestedRoleIds=action==="assign"?(Array.isArray(body.rank_role_ids)?body.rank_role_ids.map(String):[]):[];
+  if(requestedRoleIds.length>20||new Set(requestedRoleIds).size!==requestedRoleIds.length)
+    return send(res,400,{error:"اختر حتى 20 رتبة Discord مختلفة لهذا القطاع."});
   const cityRankKey=action==="assign"?String(body.city_rank_key||""):"";
   let cityRank=null;
   if(action==="assign"){
@@ -896,44 +891,65 @@ async function handleSaveDepartmentAssignment(url,key,token,guildId,user,body,re
     if(!conflict.ok)return send(res,503,{error:"تعذّر التحقق من حجز كود النداء."});
     if((await conflict.json()).length)return send(res,409,{error:"كود النداء "+callsign+" محجوز لعضو آخر داخل هذا القطاع.",code:"CALLSIGN_ALREADY_ASSIGNED"});
   }
-  const previousResponse=await supabase(url,key,"staff_department_assignments?discord_user_id=eq."+targetId+"&department=eq."+department+"&select=discord_user_id,rank_role_ids,rank_role_names,callsign,status&limit=1");
+  const previousResponse=await supabase(url,key,"staff_department_assignments?discord_user_id=eq."+targetId+"&department=eq."+department+"&select=discord_user_id,status,rank_role_ids,rank_role_names&limit=1");
   if(!previousResponse.ok)return send(res,503,{error:"تعذّرت قراءة تعيين القطاع السابق."});
   const previous=departmentAssignmentNormalize((await previousResponse.json())[0]||null);
   let member;
   try{member=await assignmentDiscord(token,"/guilds/"+guildId+"/members/"+targetId);}
   catch(error){return send(res,error.status||502,{error:error.status===404?"العضو غير موجود حاليًا في سيرفر Discord.":error.message||"تعذّر جلب بيانات العضو من Discord."});}
-  const displayName=assignmentMemberName(member,profile.display_name||"Discord member");
-  const avatar=assignmentAvatar(member,guildId)||profile.avatar_url||null;
-  const originalRoles=(member.roles||[]).map(String);
-  const previousRoleIds=previous?.status==="assigned"?previous.rank_role_ids:[];
-  const [otherDepartmentsResponse,adminAssignmentResponse]=await Promise.all([
-    supabase(url,key,"staff_department_assignments?discord_user_id=eq."+targetId+"&department=neq."+department+"&status=eq.assigned&select=rank_role_ids"),
+  const guild=await assignmentGuildContext(token,guildId);
+  const protectedRoleIds=user?.isOwner?[]:[process.env.DISCORD_WEBSITE_ADMIN_ROLE_ID];
+  const departmentRoleOptions=departmentRoles(guild,department,user,guildId);
+  const previousRoleIds=previous?.status==="assigned"?previous.rank_role_ids.map(String):[];
+  const originalRoleIds=(member.roles||[]).map(String);
+  const requestedRoles=requestedRoleIds.map(id=>departmentRoleOptions.find(role=>String(role.id)===id));
+  const invalidRequestedRole=requestedRoles.some((role,index)=>
+    !role||(!role.assignable&&!(previousRoleIds.includes(requestedRoleIds[index])&&originalRoleIds.includes(requestedRoleIds[index])))
+  );
+  if(invalidRequestedRole)
+    return send(res,403,{error:"إحدى الرتب المختارة لا تنتمي إلى هذا القطاع أو أن البوت لا يستطيع تعيينها. حدّث البيانات وتحقق من ترتيب رتبة البوت."});
+  const [otherDepartmentRolesResponse,adminRolesResponse]=await Promise.all([
+    supabase(url,key,"staff_department_assignments?discord_user_id=eq."+targetId+"&status=eq.assigned&department=neq."+department+"&select=rank_role_ids"),
     supabase(url,key,"staff_admin_role_assignments?discord_user_id=eq."+targetId+"&select=role_ids&limit=1")
   ]);
-  if(!otherDepartmentsResponse.ok||!adminAssignmentResponse.ok)return send(res,503,{error:"تعذّر التحقق من الرتب المستخدمة في التعيينات الأخرى."});
-  const otherDepartments=await otherDepartmentsResponse.json();
-  const adminAssignment=(await adminAssignmentResponse.json())[0]||null;
+  if(!otherDepartmentRolesResponse.ok||!adminRolesResponse.ok)
+    return send(res,503,{error:"تعذّر التحقق من الرتب التي يجب الحفاظ عليها من القطاعات الأخرى."});
+  const otherDepartmentRows=await otherDepartmentRolesResponse.json();
+  const adminRoleRows=await adminRolesResponse.json();
   const retainedRoleIds=new Set([
-    ...otherDepartments.flatMap(row=>Array.isArray(row.rank_role_ids)?row.rank_role_ids.map(String):[]),
-    ...(Array.isArray(adminAssignment?.role_ids)?adminAssignment.role_ids.map(String):[])
+    ...otherDepartmentRows.flatMap(row=>Array.isArray(row.rank_role_ids)?row.rank_role_ids.map(String):[]),
+    ...(Array.isArray(adminRoleRows[0]?.role_ids)?adminRoleRows[0].role_ids.map(String):[])
   ]);
-  const removablePreviousRoleIds=previousRoleIds.filter(id=>!retainedRoleIds.has(String(id)));
-  const nextRoles=new Set(originalRoles.filter(id=>!removablePreviousRoleIds.includes(id)));
-  for(const role of targetRoles)nextRoles.add(String(role.id));
-  const desiredRoles=[...nextRoles];
-  const roleChanged=originalRoles.join(",")!==desiredRoles.join(",");
-  if(roleChanged&&!guild.canManageRoles)
-    return send(res,409,{error:"البوت لا يمتلك صلاحية Manage Roles اللازمة لتحديث رتب Discord."});
-  if(roleChanged){
-    try{await assignmentDiscord(token,"/guilds/"+guildId+"/members/"+targetId,{method:"PATCH",body:JSON.stringify({roles:desiredRoles})});}
-    catch(error){return send(res,error.status||502,{error:"تعذّرت مزامنة رتب Discord لهذا القطاع: "+(error.message||"unknown")});}
+  const manageableRoles=assignmentRankList(guild.roles,Number(guild.botTop.position),guildId,guild.canManageRoles,protectedRoleIds);
+  const roleIdsToRemove=previousRoleIds.filter(id=>
+    !requestedRoleIds.includes(id)&&!retainedRoleIds.has(id)&&originalRoleIds.includes(id)
+  );
+  const blockedRole=roleIdsToRemove.find(id=>!manageableRoles.find(role=>String(role.id)===id)?.assignable);
+  if(blockedRole)
+    return send(res,409,{error:"لا يستطيع البوت إزالة رتبة القطاع الحالية. ارفع رتبة البوت فوقها أولًا أو أزلها يدويًا."});
+  const desiredRoleSet=new Set(originalRoleIds.filter(id=>!roleIdsToRemove.includes(id)));
+  requestedRoleIds.forEach(id=>desiredRoleSet.add(id));
+  const desiredRoleIds=[...desiredRoleSet];
+  const rolesChanged=originalRoleIds.length!==desiredRoleIds.length||originalRoleIds.some((id,index)=>id!==desiredRoleIds[index]);
+  if(department==="swat"&&action==="assign"&&previous?.status!=="assigned"){
+    const eligibilityAt=new Date().toISOString();
+    const eligibilityReset=await supabase(url,key,"staff_profiles?discord_user_id=eq."+targetId,{
+      method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({attendance_restarted_at:eligibilityAt})
+    });
+    if(!eligibilityReset.ok)return send(res,503,{error:"تعذّر تسجيل بداية متابعة البصمة للعضو؛ لم يتم تنفيذ التعيين."});
   }
+  if(rolesChanged){
+    try{await assignmentDiscord(token,"/guilds/"+guildId+"/members/"+targetId,{method:"PATCH",body:JSON.stringify({roles:desiredRoleIds})});}
+    catch(error){return send(res,error.status||502,{error:"تعذّرت مزامنة رتب Discord: "+(error.message||"unknown")});}
+  }
+  const displayName=assignmentMemberName(member,profile.display_name||"Discord member");
+  const avatar=assignmentAvatar(member,guildId)||profile.avatar_url||null;
   const reference=crypto.randomUUID();
   const assignmentRow={
     discord_user_id:targetId,department,display_name:displayName,
     username:member.user?.username||profile.username||"",avatar_url:avatar||"",
-    rank_role_ids:action==="assign"?requestedIds:[],
-    rank_role_names:action==="assign"?targetRoles.map(role=>role.name):[],
+    rank_role_ids:requestedRoleIds,
+    rank_role_names:requestedRoles.map(role=>role.name),
     callsign,city_rank_key:action==="assign"?cityRankKey:null,
     status:action==="assign"?"assigned":"unassigned",
     assigned_by_discord_id:user.id,assigned_by_name:user.displayName||user.username||"Portal manager",
@@ -947,16 +963,16 @@ async function handleSaveDepartmentAssignment(url,key,token,guildId,user,body,re
     const rows=await saved.json().catch(()=>[]);
     if(!Array.isArray(rows)||!rows.length)throw new Error("لم تؤكد قاعدة البيانات حفظ تعيين القطاع.");
   }catch(error){
-    let rollbackFailed=false;
-    if(roleChanged)try{await assignmentDiscord(token,"/guilds/"+guildId+"/members/"+targetId,{method:"PATCH",body:JSON.stringify({roles:originalRoles})});}catch{rollbackFailed=true;}
+    if(rolesChanged)try{await assignmentDiscord(token,"/guilds/"+guildId+"/members/"+targetId,{method:"PATCH",body:JSON.stringify({roles:originalRoleIds})});}
+    catch(rollbackError){console.error("Department role rollback failed:",rollbackError?.code||rollbackError?.status||"unknown");}
     const duplicate=Number(error.status)===409||String(error.message||"").includes("staff_department_callsign_unique_idx");
-    return send(res,duplicate?409:502,{error:rollbackFailed?"فشل الحفظ وفشل التراجع عن رتب Discord. يلزم فحص العضو يدويًا.":duplicate?"كود النداء تم حجزه أثناء الحفظ. حدّث القائمة وحاول مرة أخرى.":"تعذّر حفظ التعيين؛ "+(rollbackFailed?"تعذّر التراجع عن رتب Discord.":"تم التراجع عن تغيير رتب Discord."),rollback_failed:rollbackFailed});
+    return send(res,duplicate?409:502,{error:duplicate?"كود النداء تم حجزه أثناء الحفظ. حدّث القائمة وحاول مرة أخرى.":"تعذّر حفظ التعيين؛ "+(error.message||"خطأ غير معروف")});
   }
   const auditEvent={actor_discord_id:user.id,actor_name:user.displayName||user.username,action:action==="remove"?"delete":previous?.status==="assigned"?"update":"create",
     entity_type:"staff_department_assignment",entity_id:targetId,
     details:{type:action==="remove"?"إنهاء تعيين قطاع":"تعيين قطاع",department,
       detail:action==="remove"?"تم إنهاء تعيين "+DEPARTMENT_DEFINITIONS[department].label+" للعضو "+displayName:
-        "تم تعيين "+displayName+" في "+DEPARTMENT_DEFINITIONS[department].label+" برتب "+targetRoles.map(role=>role.name).join("، ")+(callsign?" • "+callsign:""),
+        "تم تعيين "+displayName+" في "+DEPARTMENT_DEFINITIONS[department].label+(cityRank?.label?" • "+cityRank.label:"")+(callsign?" • "+callsign:""),
       target_discord_id:targetId,callsign,city_rank:cityRank?.label||null,reference}};
   try{
     const audit=await supabase(url,key,"audit_logs",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify(auditEvent)});
@@ -965,7 +981,7 @@ async function handleSaveDepartmentAssignment(url,key,token,guildId,user,body,re
   let dmStatus=profile.notifications_enabled===false?"skipped":"sent";
   if(dmStatus==="sent"){
     try{await assignmentSendDm(token,targetId,departmentAssignmentEmbed({assigned:action==="assign",department,name:displayName,
-      rankNames:action==="assign"?targetRoles.map(role=>role.name):[],callsign,actor:user.displayName||user.username,reference}));}
+      cityRank:action==="assign"?cityRank?.label:null,callsign,actor:user.displayName||user.username,reference}));}
     catch(error){dmStatus="failed";console.warn("Department appointment DM failed:",error?.code||error?.status||error?.message||"unknown");}
   }
   return send(res,200,{ok:true,department,action,callsign,city_rank:cityRank?.key||null,dm_status:dmStatus,reference});
@@ -1187,7 +1203,7 @@ async function handleSaveAdminRoles(url,key,token,guildId,user,body,res) {
   return send(res,200,{ok:true,role_names:persistedAdminRoleNames,retained_role_names:retainedPreviousAdminRoleIds.map(id=>guildRoleById.get(id)?.name||previousNameById.get(id)||id)});
 }
 
-async function handlePublishDepartmentCard(url,key,token,guildId,user,body,res,forceNew=false) {
+async function handlePublishDepartmentCard(url,key,token,guildId,user,body,res,forceNew=false,sendDm=true) {
   const targetId=String(body.discord_user_id||""),imageData=String(body.image_data||"");
   if(!/^\d{15,22}$/.test(targetId))return send(res,400,{error:"اختر عضوًا صحيحًا."});
   const match=imageData.match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/);
@@ -1229,8 +1245,10 @@ async function handlePublishDepartmentCard(url,key,token,guildId,user,body,res,f
     return send(res,502,{ok:false,message_sent:true,error:"تم إرسال البطاقة لكن تعذّر حفظ مرجع الرسالة في قاعدة البيانات. راجع الاتصال قبل إعادة المحاولة."});
   }
   let dm=null,dmError=null;
-  try{dm=await assignmentSendCardDm(token,targetId,bytes);}
-  catch(error){dmError=assignmentCardDmFailure(error);console.warn("Department card DM failed:",targetId,dmError.code,dmError.stage);}
+  if(sendDm){
+    try{dm=await assignmentSendCardDm(token,targetId,bytes);}
+    catch(error){dmError=assignmentCardDmFailure(error);console.warn("Department card DM failed:",targetId,dmError.code,dmError.stage);}
+  }
   return send(res,200,{ok:true,updated,created_new:!updated,message_id:String(message.id),channel_id:MEMBER_IDENTITIES_CHANNEL_ID,message_url:"https://discord.com/channels/"+guildId+"/"+MEMBER_IDENTITIES_CHANNEL_ID+"/"+message.id,dm_sent:Boolean(dm),dm_channel_id:dm?.channelId||null,dm_message_id:dm?.messageId||null,dm_error:dmError,departments:assignments.map(row=>row.department)});
 }
 
@@ -1969,6 +1987,8 @@ export default async function handler(req, res) {
         return await handlePublishDepartmentCard(url,key,process.env.DISCORD_BOT_TOKEN,process.env.DISCORD_GUILD_ID,user,body,res,false);
       if(body.action==="send_new_department_member_card")
         return await handlePublishDepartmentCard(url,key,process.env.DISCORD_BOT_TOKEN,process.env.DISCORD_GUILD_ID,user,body,res,true);
+      if(body.action==="publish_new_unit_card")
+        return await handlePublishDepartmentCard(url,key,process.env.DISCORD_BOT_TOKEN,process.env.DISCORD_GUILD_ID,user,body,res,true,true);
       if(body.action==="save_department_card_design")
         return await handleSaveDepartmentCardDesign(url,key,user,body,res);
       if(body.action==="save_department_card_template")
