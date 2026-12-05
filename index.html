@@ -9735,7 +9735,7 @@ renderAssignments();
  };
  const statusText=value=>({pending:"قيد المراجعة",approved:"مقبول",rejected:"مرفوض"})[String(value||"")]||String(value||"غير محدد");
  const statusColor=value=>({pending:"orange",approved:"green",rejected:"red"})[String(value||"")]||"gray";
- let myRequests=[],adminRequests=[],activePreview=null,settingsCache=null,loadBusy=false,adminLoadBusy=false;
+ let myRequests=[],adminRequests=[],activePreview=null,settingsCache=null,myLoadSequence=0,adminLoadSequence=0;
  const isManager=()=>{
   try{return Boolean((typeof currentCanManageWarnings!=="undefined"&&currentCanManageWarnings)||(typeof currentIsOwner!=="undefined"&&currentIsOwner));}
   catch{return false;}
@@ -9764,16 +9764,19 @@ renderAssignments();
   }).join("");
  }
  async function loadMyResignationRequests(){
-  if(loadBusy)return;loadBusy=true;
+  const sequence=++myLoadSequence;
   const root=$("myResignationRows");if(root)root.innerHTML='<tr><td colspan="5" class="resignation-empty">جارٍ تحميل طلبات الاستقالة...</td></tr>';
   try{
    const data=await requestJson("/api/warnings?my_resignation_requests=1");
-   myRequests=Array.isArray(data.requests)?data.requests:[];
+   if(sequence!==myLoadSequence)return;
+   if(!Array.isArray(data?.requests))throw new Error("تعذّر قراءة قائمة طلبات الاستقالة. حاول التحديث.");
+   myRequests=data.requests;
    renderMyRequests();setStatus("myResignationStatus","تم تحميل "+myRequests.length+" طلب استقالة.","success");
   }catch(error){
+   if(sequence!==myLoadSequence)return;
    if(root)root.innerHTML='<tr><td colspan="5" class="resignation-empty">'+esc(error.message)+'</td></tr>';
    setStatus("myResignationStatus",error.message,"error");
-  }finally{loadBusy=false;}
+  }
  }
  function publishedMessageUrl(row){
   if(!row.publication_channel_id||!row.publication_message_id)return "";
@@ -9806,21 +9809,23 @@ renderAssignments();
  }
  async function loadResignationAdminRequests(){
   if(!isManager()){const admin=$("resignationAdminPanel");if(admin)admin.hidden=true;return;}
-  if(adminLoadBusy)return;adminLoadBusy=true;
+  const sequence=++adminLoadSequence;
   const admin=$("resignationAdminPanel"),root=$("resignationAdminRows");
   if(admin)admin.hidden=false;if(root)root.innerHTML='<div class="resignation-empty">جارٍ تحميل طلبات الاستقالة للإدارة...</div>';
   try{
    const data=await requestJson("/api/warnings?resignation_requests=1");
-   adminRequests=Array.isArray(data.requests)?data.requests:[];
+   if(sequence!==adminLoadSequence)return;
+   if(!Array.isArray(data?.requests))throw new Error("تعذّر قراءة قائمة طلبات الاستقالة. حاول التحديث.");
+   adminRequests=data.requests;
    renderAdminRequests();setStatus("resignationAdminStatus","تم تحميل "+adminRequests.length+" طلب استقالة من الموقع وDiscord.","success");
   }catch(error){
+   if(sequence!==adminLoadSequence)return;
    if(root)root.innerHTML='<div class="resignation-empty">'+esc(error.message)+'</div>';
    setStatus("resignationAdminStatus",error.message,"error");
-  }finally{adminLoadBusy=false;}
+  }
  }
  async function loadPortalResignations(){
-  await loadMyResignationRequests();
-  if(isManager())await loadResignationAdminRequests();
+  await Promise.all([loadMyResignationRequests(),loadResignationAdminRequests()]);
  }
  async function submitPortalResignation(){
   const name=$("resignationMemberName"),reason=$("resignationReason"),button=$("resignationSubmitButton");
@@ -9830,9 +9835,10 @@ renderAssignments();
   if(button)button.disabled=true;
   setStatus("resignationSubmitStatus","جارٍ إرسال طلب الاستقالة إلى الإدارة...");
   try{
-   await postAction("submit_resignation_request",{member_name:memberName,reason:bodyReason});
+   const result=await postAction("submit_resignation_request",{member_name:memberName,reason:bodyReason});
+   if(result?.ok!==true||!result.request?.id)throw new Error("تعذّر تأكيد حفظ طلبك. راجع طلباتك قبل إعادة الإرسال.");
    if(reason)reason.value="";
-   setStatus("resignationSubmitStatus","تم تسجيل طلب الاستقالة بنجاح. سيظهر في طلباتك، وسيصل للإدارة للمراجعة.","success");
+   setStatus("resignationSubmitStatus","تم تسجيل طلبك وهو قيد المراجعة.","success");
    await loadPortalResignations();
   }catch(error){setStatus("resignationSubmitStatus",error.message,"error");}
   finally{if(button)button.disabled=false;}

@@ -1822,6 +1822,57 @@ async function appendAudit(cfg, user, action, subjectId, actionId, extra) {
   });
   if (!r.ok) console.error("Disciplinary audit append failed:", r.status);
 }
+async function listResignationRequests(cfg, res, discordUserId) {
+  const fields = "id,discord_user_id,display_name,member_name,reason,status,source,avatar_url,submitted_at,created_at,reviewed_by_name,review_note,reviewed_at,dm_status,publish_status,publication_channel_id,publication_message_id";
+  const query = new URLSearchParams({
+    select: discordUserId ? fields : fields + ",discord_message_url",
+    order: "created_at.desc,id.desc",
+    limit: discordUserId ? "100" : "500"
+  });
+  if (discordUserId) query.set("discord_user_id", "eq." + discordUserId);
+  const response = await db(cfg, "resignation_requests?" + query);
+  if (!response.ok) return json(res, 502, { error: "تعذّر تحميل طلبات الاستقالة." });
+  const requests = await response.json();
+  if (!Array.isArray(requests)) return json(res, 502, { error: "تعذّر قراءة قائمة طلبات الاستقالة." });
+  return json(res, 200, { requests });
+}
+
+async function submitResignationRequest(cfg, user, body, res) {
+  const memberName = typeof body.member_name === "string" ? body.member_name.trim().replace(/\s+/g, " ") : "";
+  const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+  if (memberName.length < 2 || memberName.length > 100 || reason.length < 3 || reason.length > 2000) {
+    return json(res, 400, { error: "اكتب الاسم العسكري من حرفين إلى 100 حرف وسبب الاستقالة من 3 إلى 2000 حرف." });
+  }
+  const query = new URLSearchParams({
+    discord_user_id: "eq." + user.id, select: "display_name,username,avatar_url,is_active,is_banned", limit: "1"
+  });
+  const profileResponse = await db(cfg, "staff_profiles?" + query);
+  if (!profileResponse.ok) return json(res, 503, { error: "تعذّر التحقق من ملف العضو." });
+  const [profile] = await profileResponse.json();
+  if (!profile?.is_active || profile.is_banned) return json(res, 403, { error: "يجب أن يكون حساب الموظف نشطًا." });
+  const member = await getGuildMemberOrNull(cfg, user.id);
+  if (!member) return json(res, 409, { error: "حسابك غير موجود حاليًا في سيرفر Discord." });
+  const insert = await db(cfg, "resignation_requests", {
+    method: "POST", headers: { Prefer: "return=representation" },
+    body: JSON.stringify({
+      discord_user_id: user.id, display_name: profile.display_name || profile.username || memberName,
+      member_name: memberName, reason, status: "pending", source: "website",
+      avatar_url: profile.avatar_url || discordAvatarUrl(member, cfg.guildId), submitted_at: new Date().toISOString()
+    })
+  });
+  if (insert.status === 409) return json(res, 409, { error: "عندك طلب استقالة قيد المراجعة بالفعل. هتلاقيه في طلباتك." });
+  if (!insert.ok) return json(res, 502, { error: "تعذّر تسجيل طلب الاستقالة." });
+  const [request] = await insert.json();
+  if (!request?.id) return json(res, 502, { error: "تعذّر تأكيد حفظ طلب الاستقالة." });
+  try {
+    await appendAttendanceAdminAudit(cfg, user, {
+      action: "create", entity_type: "resignation_request", entity_id: request.id,
+      details: { type: "تسجيل طلب استقالة", target_discord_id: user.id, source: "website" }
+    });
+  } catch (error) { console.error("Resignation request audit failed:", error?.status || "unknown"); }
+  return json(res, 201, { ok: true, request });
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -1872,6 +1923,21 @@ export default async function handler(req, res) {
       const response = await db(cfg, "attendance_leave_requests?" + q.toString());
       if (!response.ok) throw new Error("تعذّر تحميل طلبات إجازتك.");
       return json(res, 200, { requests: await response.json() });
+    }
+    if (req.method === "GET" && params.get("my_resignation_requests") === "1") {
+      await requireActiveStaff(cfg, user);
+      return await listResignationRequests(cfg, res, user.id);
+    }
+    if (req.method === "GET" && params.get("resignation_requests") === "1") {
+      await requireManager(cfg, user);
+      return await listResignationRequests(cfg, res);
+    }
+    if (req.method === "POST") {
+      const input = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return null; } })() : req.body;
+      if (input?.action === "submit_resignation_request") {
+        if (!requireSameOrigin(req, res)) return;
+        return await submitResignationRequest(cfg, user, input, res);
+      }
     }
     await requireManager(cfg, user);
     if (req.method === "GET" && new URL(req.url, "https://portal.invalid").searchParams.get("access") === "1") {
