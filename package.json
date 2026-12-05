@@ -5,6 +5,7 @@
   "scripts": {
     "build:cloudflare": "node scripts/build-cloudflare.mjs",
     "deploy:cloudflare": "node scripts/deploy-cloudflare.mjs",
+    "promote:production": "node scripts/promote-production.mjs",
     "preview:cloudflare": "wrangler preview"
   },
   "devDependencies": {

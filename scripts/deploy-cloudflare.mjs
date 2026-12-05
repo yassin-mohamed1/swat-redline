@@ -1,9 +1,8 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import path from "node:path";
 
-function capture(command, args, cwd = process.cwd()) {
-  return execFileSync(command, args, {
-    cwd,
+function capture(args) {
+  return execFileSync("git", args, {
+    cwd: process.cwd(),
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
   }).trim();
@@ -19,80 +18,37 @@ function run(command, args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-function normalizedPath(value) {
-  return path.resolve(value).replace(/[\\/]+$/, "").toLowerCase();
-}
-
-const branch = capture("git", ["branch", "--show-current"]);
-if (branch !== "main") {
+if (process.env.WORKERS_CI !== "1") {
   throw new Error(
-    `Cloudflare production deploy blocked: current branch is '${branch || "detached HEAD"}', not 'main'. ` +
-    "Merge the intended changes to the latest main before deploying."
+    "Cloudflare production deploy blocked: production deploys must come from the guarded production branch. " +
+    "Use 'npm run promote:production' from a clean, current main checkout."
   );
 }
 
-run("git", ["fetch", "origin", "main"]);
-const head = capture("git", ["rev-parse", "HEAD"]);
-const originMain = capture("git", ["rev-parse", "origin/main"]);
-if (head !== originMain) {
+const branch = process.env.WORKERS_CI_BRANCH || "";
+if (branch !== "production") {
   throw new Error(
-    "Cloudflare production deploy blocked: local main is not the latest origin/main. Pull the latest main and retry."
+    `Cloudflare production deploy blocked: Workers Builds selected '${branch || "unknown"}', not the production branch.`
   );
 }
 
-const currentPath = normalizedPath(process.cwd());
-const worktrees = capture("git", ["worktree", "list", "--porcelain"])
-  .split(/\r?\n\r?\n/)
-  .map((block) => {
-    const entry = {};
-    for (const line of block.split(/\r?\n/)) {
-      const splitAt = line.indexOf(" ");
-      if (splitAt < 0) continue;
-      entry[line.slice(0, splitAt)] = line.slice(splitAt + 1);
-    }
-    return entry;
-  })
-  .filter((entry) => entry.worktree && normalizedPath(entry.worktree) !== currentPath);
-
-const conflicts = [];
-for (const worktree of worktrees) {
-  let changes;
-  let commitsOutsideMain;
-  try {
-    changes = capture("git", ["status", "--porcelain", "--untracked-files=all"], worktree.worktree);
-    commitsOutsideMain = Number(capture(
-      "git",
-      ["rev-list", "--count", "origin/main..HEAD"],
-      worktree.worktree
-    ));
-  } catch (error) {
-    conflicts.push(`${worktree.worktree} (could not inspect safely)`);
-    continue;
-  }
-
-  if (changes || commitsOutsideMain > 0) {
-    const reasons = [];
-    if (changes) reasons.push("uncommitted changes");
-    if (commitsOutsideMain > 0) reasons.push(`${commitsOutsideMain} commit(s) not on origin/main`);
-    conflicts.push(`${worktree.worktree} (${reasons.join(", ")})`);
-  }
+const buildCommit = (process.env.WORKERS_CI_COMMIT_SHA || "").toLowerCase();
+if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
+  throw new Error("Cloudflare production deploy blocked: Workers Builds did not provide a valid commit SHA.");
 }
 
-if (conflicts.length) {
-  throw new Error(
-    "Cloudflare production deploy blocked: another local checkout has work that is not included in origin/main.\n" +
-    conflicts.map((item) => `- ${item}`).join("\n") +
-    "\nReview and preserve that work, then merge the intended changes to main before deploying."
-  );
-}
-
-const localChanges = capture("git", ["status", "--porcelain", "--untracked-files=all"]);
+const localChanges = capture(["status", "--porcelain", "--untracked-files=all"]);
 if (localChanges) {
+  throw new Error("Cloudflare production deploy blocked: the checked-out source contains uncommitted changes.");
+}
+
+run("git", ["fetch", "origin", "production"]);
+const head = capture(["rev-parse", "HEAD"]);
+const originProduction = capture(["rev-parse", "origin/production"]);
+if (head !== buildCommit || head !== originProduction) {
   throw new Error(
-    "Cloudflare production deploy blocked: the working tree has uncommitted changes. " +
-    "Commit the intended changes first."
+    "Cloudflare production deploy blocked: the build commit does not match the current production branch head."
   );
 }
 
-run("npm", ["run", "build:cloudflare"]);
 run("npm", ["exec", "--", "wrangler", "deploy"]);
