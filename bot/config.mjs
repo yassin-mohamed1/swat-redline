@@ -27,7 +27,6 @@ export function readConfig(env = process.env) {
     guildId: String(env.DISCORD_GUILD_ID || ""),
     managerRoleId: String(env.DISCORD_WARNING_MANAGER_ROLE_ID || ""),
     leaveRequestChannelId: String(env.LEAVE_REQUEST_CHANNEL_ID || ""),
-    resignationRequestChannelId: String(env.RESIGNATION_REQUEST_CHANNEL_ID || "1575682539564171324"),
     adminAlertsChannelId: String(env.DISCORD_ADMIN_ALERTS_CHANNEL_ID || ""),
     serverLogChannelId: String(env.DISCORD_LOG_CHANNEL_ID || ""),
     clearAdminAlertsHistoryOnStartup: String(env.ADMIN_ALERTS_CLEAR_HISTORY_ON_STARTUP || "").toLowerCase() === "true",
@@ -57,7 +56,6 @@ export function readConfig(env = process.env) {
   if (!snowflake(config.guildId)) missing.push("DISCORD_GUILD_ID");
   if (!snowflake(config.managerRoleId)) missing.push("DISCORD_WARNING_MANAGER_ROLE_ID");
   if (!snowflake(config.leaveRequestChannelId)) missing.push("LEAVE_REQUEST_CHANNEL_ID");
-  if (!snowflake(config.resignationRequestChannelId)) missing.push("RESIGNATION_REQUEST_CHANNEL_ID");
   if (!snowflake(config.adminAlertsChannelId)) missing.push("DISCORD_ADMIN_ALERTS_CHANNEL_ID");
   if (!/^https:\/\//i.test(config.supabaseUrl)) missing.push("SUPABASE_URL");
   if (!config.supabaseServiceRoleKey) missing.push("SUPABASE_SERVICE_ROLE_KEY");
