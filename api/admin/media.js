@@ -3,6 +3,8 @@ import { requireSameOrigin } from "../../lib/request-security.js";
 import { forwardAuditToDiscord } from "../../lib/audit-log.js";
 import { isWebsiteAdmin, requireActivePortalStaff } from "../../lib/portal-admin.js";
 
+export const config = { api: { bodyParser: { sizeLimit: "4mb" } } };
+
 function cookies(header = "") {
   const out = {};
   for (const part of header.split(";")) {
