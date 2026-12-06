@@ -191,7 +191,8 @@ function clean(value, max = 900) {
   const text = String(value ?? "—")
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/@everyone/gi, "＠everyone")
-    .replace(/@here/gi, "＠here")
+     .replace(/@here/gi, "＠here")
+    .replace(/\b\d{17,22}\b/g, "معرّف غير معروض")
     .replace(/\s+/g, " ")
     .trim();
   return text.length > max ? text.slice(0, max - 1) + "…" : text || "—";
@@ -199,22 +200,21 @@ function clean(value, max = 900) {
 
 function userLabel(value) {
   const user = value?.user || value;
-  if (!user) return "غير متاح";
-  const name = user.displayName || user.globalName || user.username || user.tag || "عضو";
-  return `${clean(name, 100)} (${clean(user.id || value?.id || "—", 24)})`;
+  if (!user || typeof user !== "object") return "عضو غير معروف";
+  const name = user.displayName || user.globalName || user.username || user.tag;
+  return name ? clean(name, 100) : "عضو غير معروف";
 }
 
 function channelLabel(value, fallbackId = "") {
   const id = value?.id || fallbackId;
-  if (!id) return "غير متاح";
-  return `#${clean(value?.name || "قناة", 80)} (${clean(id, 24)})`;
+  if (!id) return "قناة غير معروفة";
+  return value?.name ? "#" + clean(value.name, 80) : "قناة غير معروفة";
 }
 
 function entityLabel(value, fallbackId = "") {
   if (!value && !fallbackId) return "غير متاح";
-  const id = value?.id || fallbackId;
-  const name = value?.name || value?.username || value?.tag || value?.code || "عنصر";
-  return `${clean(name, 100)} (${clean(id || "—", 24)})`;
+  const name = value?.displayName || value?.globalName || value?.username || value?.tag || value?.name || value?.code;
+  return name ? clean(name, 100) : "عنصر غير معروف";
 }
 
 function auditValue(value) {
@@ -262,9 +262,13 @@ function payloadFromAuditEntry(entry, guild, eventKey) {
     auditChanges(entry),
     entry?.extra?.count != null ? `عدد العناصر: ${clean(entry.extra.count, 30)}` : ""
   ].filter(Boolean).join("\n");
+  const userTargetEvents = new Set(["memberJoin","memberLeave","memberNicknameUpdate","memberUpdate","memberRoleUpdate","kick","memberPrune","ban","unban","timeout","memberMove","memberDisconnect","botAdd","messageDeleteAudit","messageBulkDeleteAudit"]);
+  const cachedMember = userTargetEvents.has(eventKey) && targetId
+    ? guild?.members?.cache?.get(targetId) || guild?.client?.users?.cache?.get(targetId) || null
+    : null;
   return {
     guildId: String(guild?.id || ""),
-    target: entry?.target || null,
+    target: entry?.target || cachedMember,
     targetId,
     actor: entry?.executor || null,
     channel: extraChannel || null,
@@ -523,7 +527,7 @@ export class ServerLogDispatcher {
       targetId: newMessage.author?.id || newMessage.id,
       channel: newMessage.channel || null,
       channelId: newMessage.channelId || newMessage.channel?.id,
-      details: `معرّف الرسالة: ${clean(newMessage.id, 24)}. تم رصد تعديل دون حفظ محتوى الرسالة.`
+      details: `تم رصد تعديل رسالة دون حفظ محتواها.`
     });
   }
 
