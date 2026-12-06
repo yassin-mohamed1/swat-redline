@@ -304,7 +304,7 @@ function normalizeArabicDigits(value) {
 function isPortalLeaveRequest(text) {
   const value = String(text || "");
   if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+(?:نموذج|نص)|عايز\s+صيغة|لا\s+تسجل|من\s+غير\s+حفظ)/i.test(value)) return false;
-  const leaveTerm = /(?:إجاز(?:ة|ه|ات)|اجاز(?:ة|ه|ات)|leave)/i.test(value);
+  const leaveTerm = /(?:[إأا]جاز(?:ة|ه|ات)|[إأا]جازه|leave)/i.test(value);
   const requestIntent = /(?:عايز|عايزة|محتاج|محتاجة|قدم|قدّم|اقدم|أقدم|اعمل|اعملي|تعمل|سجل|ابعت|طلب|نفذ|submit|send|need|want)/i.test(value);
   return leaveTerm && requestIntent;
 }
@@ -314,12 +314,13 @@ function isLeaveClarificationQuestion(text) {
 }
 function parseLeaveRequestDetails(text, previous = {}) {
   const value = normalizeArabicDigits(text).trim();
-  const durationMatch = value.match(/(?:لمدة\\s*)?(\\d{1,3})\\s*(?:يوم(?:ًا)?|أيام|ايام|day(?:s)?)/i);
-  const durationDays = durationMatch ? Number(durationMatch[1]) : Number(previous.durationDays || 0);
+  const durationMatch = value.match(/(?:لمدة\s*)?(\d{1,3})\s*(?:يوم(?:ًا)?|أيام|ايام|day(?:s)?)/i);
+  const writtenSeventeen = /(?:سبعتاشر|سبعتشر|سبعطاشر|سبعتاش|سبعة\s+عشر|سبع\s+عشر)\s*(?:يوم|أيام|ايام)?/i.test(value);
+  const durationDays = durationMatch ? Number(durationMatch[1]) : writtenSeventeen ? 17 : Number(previous.durationDays || 0);
 
-  const nameLabel = /(?:اسمي(?:\\s+العسكري)?|الاسم(?:\\s+العسكري)?|اسم(?:ي)?(?:\\s+العسكري)?|ندائي|كول\\s*ساين|call\\s*sign|military\\s*name)\\s*[:：-]?\\s*/i;
+  const nameLabel = /(?:اسمي(?:\s+العسكري)?|الاسم(?:\s+العسكري)?|اسم(?:ي)?(?:\s+العسكري)?|ندائي|كول\s*ساين|call\s*sign|military\s*name)\s*[:：-]?\s*/i;
   const nameMatch = nameLabel.exec(value);
-  const reasonLabel = /(?:سبب\\s+(?:الإجازة|الاجازة)|السبب|سبب|عشان|علشان|بسبب|لأن|لان)\\s*[:：-]?\\s*/i;
+  const reasonLabel = /(?:سبب\s+(?:الإجازة|الاجازة)|السبب|سبب|عشان|علشان|بسبب|لأن|لان)\s*[:：-]?\s*/i;
   const reasonMatch = reasonLabel.exec(value);
 
   let militaryName = String(previous.militaryName || "").trim();
@@ -328,37 +329,34 @@ function parseLeaveRequestDetails(text, previous = {}) {
   if (nameMatch) {
     const nameStart = nameMatch.index + nameMatch[0].length;
     const nextReason = reasonMatch && reasonMatch.index >= nameStart ? reasonMatch.index : value.length;
-    militaryName = value.slice(nameStart, nextReason).split(/[،,؛;\\n]/)[0].trim();
+    militaryName = value.slice(nameStart, nextReason).split(/[،,؛;\n]/)[0].replace(/\b(?:بس|فقط)\s*$/i, "").trim();
   }
 
   if (reasonMatch) {
     const reasonStart = reasonMatch.index + reasonMatch[0].length;
     const nextName = nameMatch && nameMatch.index >= reasonStart ? nameMatch.index : value.length;
-    reason = value.slice(reasonStart, nextName).replace(/^[\\s:：،,؛;-]+|[\\s:：،,؛;-]+$/g, "").trim();
+    reason = value.slice(reasonStart, nextName).replace(/^[\s:：،,؛;-]+|[\s:：،,؛;-]+$/g, "").trim();
   }
 
-  // Also accept a compact natural sentence such as "عايز إجازة 17 يوم، السبب خاص، اسمي نينجا".
   if (!nameMatch && reasonMatch && !militaryName) {
     const prefix = value.slice(0, reasonMatch.index)
-      .replace(/(?:لمدة\\s*)?\\d{1,3}\\s*(?:يوم(?:ًا)?|أيام|ايام|day(?:s)?)/gi, " ")
-      .replace(/(?:عايز(?:ة)?|محتاج(?:ة)?|قدم|قدّم|أقدم|اقدم|اعمل|اعملي|طلب|إجاز(?:ة|ه)|اجاز(?:ة|ه))/gi, " ")
-      .replace(/^[\\s:：،,؛;-]+|[\\s:：،,؛;-]+$/g, "")
+      .replace(/(?:لمدة\s*)?\d{1,3}\s*(?:يوم(?:ًا)?|أيام|ايام|day(?:s)?)/gi, " ")
+      .replace(/(?:عايز(?:ة)?|محتاج(?:ة)?|قدم|قدّم|أقدم|اقدم|اعمل|اعملي|طلب|إجاز(?:ة|ه)|اجاز(?:ة|ه)|أجاز(?:ة|ه))/gi, " ")
+      .replace(/^[\s:：،,؛;-]+|[\s:：،,؛;-]+$/g, "")
       .trim();
     if (prefix.length >= 2 && prefix.length <= 100) militaryName = prefix;
   }
 
-  // A plain follow-up after a name was already captured is treated as the reason.
   if (!reasonMatch && !nameMatch && previous.militaryName && !previous.reason &&
       !isLeaveClarificationQuestion(value) &&
-      !/(?:إجاز(?:ة|ه)|اجاز(?:ة|ه)|عايز|محتاج|قدم|طلب)/i.test(value)) {
+      !/(?:إجاز(?:ة|ه)|أجاز(?:ة|ه)|اجاز(?:ة|ه)|عايز|محتاج|قدم|طلب)/i.test(value)) {
     reason = value;
   }
 
-  // Accept a name-only follow-up when the bot is explicitly waiting for the military name.
   if (!nameMatch && !reasonMatch && !previous.militaryName &&
       !isLeaveClarificationQuestion(value) && value.length >= 2 && value.length <= 100 &&
-      !/(?:إجاز(?:ة|ه)|اجاز(?:ة|ه)|عايز|محتاج|قدم|طلب|سبب)/i.test(value)) {
-    militaryName = value.replace(/^(?:أنا\\s+)?(?:اسمي\\s+)?/i, "").trim();
+      !/(?:إجاز(?:ة|ه)|أجاز(?:ة|ه)|اجاز(?:ة|ه)|عايز|محتاج|قدم|طلب|سبب)/i.test(value)) {
+    militaryName = value.replace(/^(?:أنا\s+)?(?:اسمي\s+)?/i, "").replace(/\b(?:بس|فقط)\s*$/i, "").trim();
   }
 
   const isTest = Boolean(previous.isTest || /(?:اختبار|تجربة|test)/i.test(value));
