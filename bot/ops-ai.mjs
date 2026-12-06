@@ -279,9 +279,11 @@ function isPortalDailyCommandCreateRequest(text) {
 }
 function isPortalResignationRequest(text) {
   const value = String(text || "");
-  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+(?:نموذج|نص)|عايز\s+صيغة|مش\s+عايز\s+استقيل|مش\s+استقالة\s+حقيقية|لا\s+تسجل|من\s+غير\s+حفظ)/i.test(value)) return false;
+  if (/(?:مجرد\\s+(?:اكتب|صياغة)|اكتب\\s+(?:نموذج|نص)|عايز\\s+صيغة|لا\\s+تسجل|من\\s+غير\\s+حفظ)/i.test(value)) return false;
   const asksToSubmit = /(?:قدّم|قدم|أقدم|اقدم|اعمل|اعملي|تعملي|تعمل|سجل|ابعت|ابعث|إرسال|ارسال|submit|send)/i.test(value);
-  return asksToSubmit && /(?:طلب\s+استقالة|استقالة|استقالتي|resignation)/i.test(value);
+  const asksForResignation = /(?:طلب\\s+استقالة|استقالة|استقالتي|resignation)/i.test(value);
+  // A clearly requested test submission remains actionable even when the user says it is not a real resignation.
+  return asksToSubmit && asksForResignation;
 }
 function parseDailyCommandContent(content) {
   const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
