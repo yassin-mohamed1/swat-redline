@@ -75,6 +75,83 @@ function extractChannelName(text) {
   return normalizeChannelName(raw);
 }
 
+function isPortalAnnouncementDraftRequest(text) {
+  const value = String(text || "");
+  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للكوبي|للنسخ\s+فقط|من غير\s+حفظ)/i.test(value)) return false;
+  const asksForAnnouncement = /(?:إعلان|اعلان|رسالة\s+تنبيه|تنبيه|announcement)/i.test(value);
+  const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|portal)/i.test(value);
+  return asksForAnnouncement && asksForPortal;
+}
+function announcementDraftTitle(content) {
+  const firstLine = String(content || "").split(/\r?\n/).map(line => line.replace(/^[#*_\s]+|[#*_\s]+$/g, "").trim()).find(Boolean) || "إعلان";
+  return ("OPS AI • " + firstLine).slice(0, 180);
+}
+async function saveAnnouncementDraftToPortal(interaction, config, content) {
+  const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
+  const key = String(config.supabaseServiceRoleKey || "");
+  if (!base || !key) throw new Error("اتصال حفظ مسودات الإعلانات في الموقع غير مُعد. لم تُحفظ المسودة.");
+  const text = String(content || "").trim();
+  if (!text || text.length > 4000) throw new Error("نص الإعلان فارغ أو أطول من الحد المسموح.");
+  const id = crypto.randomUUID();
+  const path = "messages/" + id + ".txt";
+  const headers = { apikey: key, Authorization: "Bearer " + key };
+  const upload = await fetch(base + "/storage/v1/object/swat-discord-messages/" + path, {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "text/plain; charset=utf-8", "x-upsert": "false" },
+    body: text,
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!upload.ok) {
+    const status = upload.status;
+    await upload.text().catch(() => "");
+    throw new Error("تعذر حفظ محتوى المسودة في تخزين الموقع (HTTP " + status + ").");
+  }
+  const title = announcementDraftTitle(text);
+  const row = {
+    id,
+    title,
+    storage_path: path,
+    content_preview: text.slice(0, 600),
+    content_chars: [...text].length,
+    content_bytes: new TextEncoder().encode(text).length,
+    images: [],
+    created_by_discord_id: String(interaction.user.id),
+    created_by_name: String(interaction.member?.displayName || interaction.user.globalName || interaction.user.username || "OPS AI")
+  };
+  const response = await fetch(base + "/rest/v1/discord_saved_messages", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify(row),
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!response.ok) {
+    await response.text().catch(() => "");
+    await fetch(base + "/storage/v1/object/swat-discord-messages", {
+      method: "DELETE",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ prefixes: [path] }),
+      signal: AbortSignal.timeout(10000)
+    }).catch(() => null);
+    throw new Error("تعذر تسجيل مسودة الإعلان في قوالب الموقع.");
+  }
+  const rows = await response.json();
+  const saved = rows[0];
+  if (!saved?.id) throw new Error("لم يؤكد الموقع حفظ مسودة الإعلان.");
+  await fetch(base + "/rest/v1/audit_logs", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({
+      actor_discord_id: String(interaction.user.id),
+      actor_name: row.created_by_name,
+      action: "create",
+      entity_type: "discord_saved_message",
+      entity_id: String(saved.id),
+      details: { type: "إنشاء مسودة إعلان من OPS AI", detail: "حفظ مسودة إعلان في قوالب الرسائل بالموقع دون إرسالها.", content_chars: row.content_chars }
+    }),
+    signal: AbortSignal.timeout(10000)
+  }).catch(error => console.warn("ops_ai_announcement_draft_audit_failed", error?.message || "unknown"));
+  return { id: String(saved.id), title, content: text };
+}
 function isOperationCreationRequest(text) {
   const value=String(text||"");
   if(/(?:مش عايز|لا أريد|لا تنشئ|ما تعملش|متعملش|don't create|do not create).{0,50}(?:عملية|operation)/i.test(value))return false;
@@ -227,6 +304,25 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const question=cleanText(interaction.fields.getTextInputValue("question"),2000).trim();
       if(!question)throw new Error("اكتب رسالتك أولًا.");
+      if(isPortalAnnouncementDraftRequest(question)){
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("حفظ مسودات الإعلانات في الموقع عبر OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.");
+        const settings=await getOpsAiSettings();
+        const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:hasWebsiteAdmin(interaction,roleId)};
+        const announcementMessages=[...session.messages,{role:"user",content:question}];
+        const content=await generateOpsAiReply({
+          messages:announcementMessages,
+          user,
+          settings,
+          taskInstruction:"اكتب نص الإعلان النهائي فقط، باللهجة المصرية الطبيعية وبصياغة مناسبة لإعلان Discord. لا تشرح ولا تقل إن المستخدم ينسخ النص. لا تخترع موعدًا أو رومًا؛ إذا لم يذكرهما المستخدم فاكتب [يُحدد الموعد] و[تُحدد الروم]."
+        });
+        const saved=await saveAnnouncementDraftToPortal(interaction,config,content);
+        const confirmation="✅ حفظت مسودة الإعلان في الموقع ضمن **قوالب الرسائل** بعنوان **"+cleanText(saved.title,180)+"**. لم يتم إرسالها إلى أي روم أو عضو؛ افتح الموقع واختر القالب وحدد وجهة الإرسال لما تكون جاهز.";
+        session.messages.push({role:"user",content:question},{role:"assistant",content:confirmation});
+        if(session.messages.length>settings.maxHistoryMessages)session.messages=session.messages.slice(-settings.maxHistoryMessages);
+        await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        log("ops_ai_announcement_draft_saved",{messageId:saved.id,userId:interaction.user.id});
+        return true;
+      }
       if(isOperationCreationRequest(question)){
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إنشاء أو تعديل سجلات الموقع من OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.");
         const operation=buildOperationDraft(interaction);
