@@ -41,6 +41,46 @@ function createQuestionModal(sessionId) {
   const prompt = new TextInputBuilder().setCustomId("question").setLabel("اكتب رسالتك إلى OPS AI").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(2000).setPlaceholder("اكتب سؤالك أو طلبك هنا...");
   return new ModalBuilder().setCustomId("ops_ai_submit:" + sessionId).setTitle("محادثة خاصة مؤقتة").addComponents(new ActionRowBuilder().addComponents(prompt));
 }
+
+function isChannelCreationRequest(text) {
+  const value = String(text || "");
+  if (/(?:ما تعملش|متعملش|ما تنشئش|لا تنشئ|مش عايز.*(?:روم|قناة)|don't create|do not create)/i.test(value)) return false;
+  return /(?:اعمل|اعملي|أنشئ|انشئ|إنشاء|سوي|سوّي|create|make).{0,70}(?:روم|قناة|channel|room)|(?:روم|قناة|channel|room).{0,70}(?:اعمل|اعملي|أنشئ|انشئ|إنشاء|سوي|سوّي|create|make)/i.test(value);
+}
+
+function normalizeChannelName(value) {
+  return String(value || "").normalize("NFKC").trim().toLowerCase()
+    .replace(/[^\p{L}\p{N}_-]+/gu, "-")
+    .replace(/-+/g, "-")
+    .replace(/^[-_]+|[-_]+$/g, "")
+    .slice(0, 90);
+}
+
+function extractChannelName(text) {
+  const match = String(text || "").match(/(?:اسمها|اسم\s+الروم|باسم|called|named)\s+(.+)/i);
+  if (!match) return "";
+  let raw = match[1].split(/[.!؟?\n,،]/)[0];
+  raw = raw.split(/\s+(?:وتكون|وتبقى|خاصة|خاص|ليا|لي\s+أنا|بس|مفيش|وما|بحيث)\b/i)[0];
+  return normalizeChannelName(raw);
+}
+
+async function createPrivateChannel(interaction, name) {
+  const guild = interaction.guild;
+  const botMember = guild.members.me || await guild.members.fetchMe();
+  if (!botMember.permissions.has(PermissionFlagsBits.ManageChannels)) {
+    throw new Error("صلاحية Manage Channels مش مفعّلة للبوت. علوّ الرتبة لوحده مش كفاية؛ فعّل الصلاحية في إعدادات رتبة البوت.");
+  }
+  const channel = await guild.channels.create({
+    name,
+    type: 0,
+    permissionOverwrites: [
+      { id: guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+      { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }
+    ],
+    reason: "Private OPS AI channel requested by " + String(interaction.user.id)
+  });
+  return channel;
+}
 async function savePanelMessage(config, messageId) {
   const base=config.supabaseUrl,key=config.supabaseServiceRoleKey;
   if(!base||!key)return;
@@ -95,10 +135,30 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const question=cleanText(interaction.fields.getTextInputValue("question"),2000).trim();
       if(!question)throw new Error("اكتب رسالتك أولًا.");
-      const settings=await getOpsAiSettings();
       const isAdmin=hasWebsiteAdmin(interaction,roleId);
-      const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:isAdmin};
       session.messages.push({role:"user",content:question});
+      const createRequested=isChannelCreationRequest(question);
+      const pendingName=session.pendingPrivateChannel===true&&!createRequested;
+      if(createRequested||pendingName){
+        if(!isAdmin)throw new Error("إنشاء الرومات متاح لحساب Admin Website فقط.");
+        let channelName=extractChannelName(question);
+        if(pendingName&&!channelName)channelName=normalizeChannelName(question);
+        if(!channelName){
+          session.pendingPrivateChannel=true;
+          const ask="تقدر تسمي الروم إيه؟ ابعت الاسم بس (عربي أو إنجليزي)، وهعملها خاصة بحسابك.";
+          session.messages.push({role:"assistant",content:ask});
+          await interaction.editReply({content:ask,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+          return true;
+        }
+        session.pendingPrivateChannel=false;
+        const created=await createPrivateChannel(interaction,channelName);
+        const confirmation="اتعملت الروم الخاصة بيك: <#"+created.id+">. صلاحية الدخول والكتابة ليك أنت بس.";
+        session.messages.push({role:"assistant",content:confirmation});
+        await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
+      const settings=await getOpsAiSettings();
+      const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:isAdmin};
       const answer=await generateOpsAiReply({messages:session.messages,user,settings});
       session.messages.push({role:"assistant",content:answer});
       if(session.messages.length>settings.maxHistoryMessages)session.messages=session.messages.slice(-settings.maxHistoryMessages);
