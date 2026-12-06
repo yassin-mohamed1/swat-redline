@@ -253,12 +253,79 @@ async function saveAnnouncementToPortal(interaction, config, announcement) {
 }
 function isPortalLawCreateRequest(text) {
   const value = String(text || "");
-  if (/(?:تقرير|تقارير|report)/i.test(value)) return false;
-  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للنسخ\s+فقط|من\s+غير\s+حفظ|مش\s+عايز.*قانون|لا\s+تنشئ.*قانون)/i.test(value)) return false;
+  if (/(?:تقرير|تقارير|report|إعلان|اعلان|عملية جديدة|إنشاء عملية)/i.test(value)) return false;
+  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للنسخ\s+فقط|من\s+غير\s+حفظ|مش\s+عايز.*قانون|ما\s+تضيفش.*قانون|لا\s+تنشئ.*قانون)/i.test(value)) return false;
   const asksForLaw = /(?:قانون|قوانين|law|laws)/i.test(value);
   const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|portal)/i.test(value);
-  const asksToCreate = /(?:اعمل|اعملي|أنشئ|انشئ|إنشاء|إضافة|اضافة|سجل|احفظ|ضيف|أضف|create|add|save)/i.test(value);
-  return asksForLaw && asksForPortal && asksToCreate;
+  const asksToCreate = /(?:عايزك?|محتاج|اعمل|اعملي|تعملي|تعمل|أنشئ|انشئ|إنشاء|إضافة|اضافة|أضيف|اضيف|ضيف|تضيف|حط|سجل|احفظ|create|add|save)/i.test(value);
+  const explicitlyNew = /(?:قانون|قوانين).{0,45}(?:جديد|جديدة|إضافة|اضافة|تضيف|أضيف|اضيف|أنشئ|اعمل|اعملي|تعملي)/i.test(value);
+  return asksForLaw && asksForPortal && (asksToCreate || explicitlyNew);
+}
+function isPortalDailyCommandCreateRequest(text) {
+  const value = String(text || "");
+  if (/(?:تقرير|تقارير|report|إعلان|اعلان|عملية جديدة|إنشاء عملية|قانون جديد|إنشاء قانون)/i.test(value)) return false;
+  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للنسخ\s+فقط|من\s+غير\s+حفظ|مش\s+عايز.*(?:أمر|امر|تعليمات)|ما\s+تضيفش.*(?:أمر|امر)|لا\s+تنشئ.*(?:أمر|امر))/i.test(value)) return false;
+  const asksForCommand = /(?:أمر|امر|أوامر اليوم|اوامر اليوم|أمر يومي|امر يومي|daily command)/i.test(value);
+  const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|portal)/i.test(value);
+  const asksToCreate = /(?:عايزك?|محتاج|اعمل|اعملي|تعملي|تعمل|أنشئ|انشئ|إنشاء|إضافة|اضافة|أضيف|اضيف|ضيف|تضيف|حط|سجل|احفظ|create|add|save)/i.test(value);
+  const explicitlyNew = /(?:أمر|امر|أوامر اليوم|اوامر اليوم).{0,45}(?:جديد|جديدة|إضافة|اضافة|تضيف|أضيف|اضيف|أنشئ|اعمل|اعملي|تعملي)/i.test(value);
+  return asksForCommand && asksForPortal && (asksToCreate || explicitlyNew);
+}
+function parseDailyCommandContent(content) {
+  const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
+  let parsed;
+  try { parsed = JSON.parse(value); } catch { throw new Error("ما حفظتش الأمر لأن محتواه ما وصلش بالتنسيق المطلوب. جرّب الطلب تاني."); }
+  const text = cleanText(parsed.text, 2500).trim();
+  if (!text) throw new Error("ما حفظتش الأمر لأن نصه ناقص.");
+  return { text };
+}
+async function saveDailyCommandToPortal(interaction, config, command) {
+  const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
+  const key = String(config.supabaseServiceRoleKey || "");
+  if (!base || !key) throw new Error("اتصال حفظ الأوامر في الموقع غير مُعد. لم يتم حفظ الأمر.");
+  const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
+  const endpoint = base + "/rest/v1/app_state";
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const read = await fetch(endpoint + "?id=eq.main&select=data,updated_at&limit=1", { headers, signal: AbortSignal.timeout(12000) });
+    if (!read.ok) throw new Error("تعذر قراءة سجل الأوامر من الموقع.");
+    const current = (await read.json())[0];
+    if (!current?.updated_at) throw new Error("سجل بيانات الموقع الرئيسي غير متاح.");
+    const data = current.data && typeof current.data === "object" ? current.data : {};
+    const dailyCommands = Array.isArray(data.dailyCommands) ? data.dailyCommands : [];
+    const nextData = { ...data, dailyCommands: [command, ...dailyCommands] };
+    const filter = new URLSearchParams({ id: "eq.main", updated_at: "eq." + current.updated_at });
+    const updatedAt = new Date(Math.max(Date.now(), Date.parse(current.updated_at) + 1)).toISOString();
+    const write = await fetch(endpoint + "?" + filter.toString(), {
+      method: "PATCH",
+      headers: { ...headers, Prefer: "return=representation" },
+      body: JSON.stringify({ data: nextData, updated_at: updatedAt, updated_by: String(interaction.member?.displayName || interaction.user.username || "OPS AI") }),
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!write.ok) throw new Error("تعذر حفظ الأمر في قائمة أوامر اليوم بالموقع.");
+    if (!(await write.json()).length) continue;
+    const audit = await fetch(base + "/rest/v1/audit_logs", {
+      method: "POST",
+      headers: { ...headers, Prefer: "return=minimal" },
+      body: JSON.stringify({
+        actor_discord_id: String(interaction.user.id),
+        actor_name: String(interaction.member?.displayName || interaction.user.username || "OPS AI"),
+        action: "create",
+        entity_type: "portal_daily_commands",
+        entity_id: "DAILY-COMMAND",
+        details: {
+          type: "إضافة أمر يومي من OPS AI",
+          detail: "إضافة أمر يومي إلى قسم القوانين والأوامر بالموقع.",
+          collection: "dailyCommands",
+          collection_label: "أوامر اليوم",
+          target_name: command.text.slice(0, 160)
+        }
+      }),
+      signal: AbortSignal.timeout(10000)
+    }).catch(() => null);
+    if (!audit?.ok) console.warn("ops_ai_daily_command_audit_write_failed", { status: audit?.status || null });
+    return command;
+  }
+  throw new Error("تغيّرت بيانات الموقع أثناء الحفظ. الأمر ما اتحفظش؛ جرّب تاني.");
 }
 function parseLawContent(content) {
   const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
@@ -471,6 +538,25 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const question=cleanText(interaction.fields.getTextInputValue("question"),2000).trim();
       if(!question)throw new Error("اكتب رسالتك أولًا.");
+      if(isPortalDailyCommandCreateRequest(question)){
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إضافة الأوامر اليومية للموقع عبر OPS AI متاحة لحاملي رتبة 👑 المصرّح بها فقط.");
+        const settings=await getOpsAiSettings();
+        const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:hasWebsiteAdmin(interaction,roleId)};
+        const content=await generateOpsAiReply({
+          messages:[{role:"user",content:question}],
+          user,
+          settings,
+          taskInstruction:"المستخدم يطلب إنشاء أمر يومي جديد وحفظه مباشرة داخل «أوامر اليوم» في صفحة «القوانين والأوامر» بموقع REDLINE OPS. اكتب الأمر بصيغة واضحة ومباشرة اعتمادًا على طلب المستخدم فقط، من غير تحية أو شرح أو أن تطلب من المستخدم نسخه أو إضافته بنفسه. أخرج JSON صالحًا فقط بهذا المفتاح: text. لا تخترع موعدًا أو عقوبة أو صلاحية أو تفاصيل غير مذكورة."
+        });
+        const command=parseDailyCommandContent(content);
+        const saved=await saveDailyCommandToPortal(interaction,config,command);
+        const confirmation="✅ أضفت الأمر اليومي إلى **أوامر اليوم** في قسم **القوانين والأوامر** بالموقع. ما اتبعتوش لديسكورد.";
+        session.messages.push({role:"user",content:question},{role:"assistant",content:confirmation});
+        if(session.messages.length>settings.maxHistoryMessages)session.messages=session.messages.slice(-settings.maxHistoryMessages);
+        await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        log("ops_ai_daily_command_saved",{userId:interaction.user.id});
+        return true;
+      }
       if(isPortalLawCreateRequest(question)){
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إضافة القوانين للموقع عبر OPS AI متاحة لحاملي رتبة 👑 المصرّح بها فقط.");
         const settings=await getOpsAiSettings();
