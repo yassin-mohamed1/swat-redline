@@ -75,12 +75,102 @@ function extractChannelName(text) {
   return normalizeChannelName(raw);
 }
 
+function isPortalReportDraftRequest(text) {
+  const value = String(text || "");
+  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للنسخ\s+فقط|من غير\s+حفظ|مش\s+عايز.*تقرير|لا\s+تنشئ.*تقرير)/i.test(value)) return false;
+  const asksForReport = /(?:تقرير|تقارير|report)/i.test(value);
+  const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|portal)/i.test(value);
+  const asksToCreate = /(?:اعمل|اعملي|أنشئ|انشئ|إنشاء|إضافة|اضافة|سجل|احفظ|ضيف|أضف|ابعت|ابعث|create|add|save|submit)/i.test(value);
+  return asksForReport && asksForPortal && asksToCreate;
+}
 function isPortalAnnouncementDraftRequest(text) {
   const value = String(text || "");
+  if (isPortalReportDraftRequest(value)) return false;
   if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للكوبي|للنسخ\s+فقط|من غير\s+حفظ)/i.test(value)) return false;
-  const asksForAnnouncement = /(?:إعلان|اعلان|رسالة\s+تنبيه|تنبيه|announcement)/i.test(value);
+  const intentText = value.replace(/(?:من\s+غير|بدون|ما\s+تبعتش|لا\s+ترسل|عدم\s+إرسال)[^.!؟?\n]{0,35}(?:إرسال|إرسال\s+تنبيه|تنبيه)/gi, " ");
+  const asksForAnnouncement = /(?:إعلان|اعلان|الإعلانات|الاعلانات|رسالة\s+تنبيه|announcement)/i.test(intentText);
   const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|portal)/i.test(value);
   return asksForAnnouncement && asksForPortal;
+}
+function parseReportContent(content, interaction) {
+  const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
+  let parsed;
+  try { parsed = JSON.parse(value); } catch { throw new Error("ما حفظتش التقرير لأن بياناته ما وصلتش بالتنسيق المطلوب. جرّب الطلب تاني."); }
+  const title = cleanText(parsed.title, 200).trim();
+  const summary = cleanText(parsed.summary, 2500).trim();
+  const reportBody = cleanText(parsed.content, 6000).trim();
+  if (!title || !summary || !reportBody) throw new Error("ما حفظتش التقرير لأن العنوان أو الملخص أو التفاصيل ناقصة.");
+  const allowedTypes = new Set(["operation", "case", "investigation", "administrative", "general"]);
+  const reportType = allowedTypes.has(String(parsed.reportType || "").toLowerCase()) ? String(parsed.reportType).toLowerCase() : "general";
+  const now = new Date();
+  return {
+    id: "R-" + now.getTime().toString().slice(-8),
+    title,
+    reportType,
+    summary,
+    content: reportBody,
+    findings: cleanText(parsed.findings, 6000).trim(),
+    recommendations: cleanText(parsed.recommendations, 6000).trim(),
+    linkedEntityType: "",
+    linkedEntityId: "",
+    linkedEntityLabel: "",
+    owner: String(interaction.member?.displayName || interaction.user.globalName || interaction.user.username || "OPS AI").slice(0, 120),
+    createdByDiscordId: String(interaction.user.id),
+    status: "مسودة",
+    createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
+    date: now.toLocaleDateString("en-GB")
+  };
+}
+async function saveReportToPortal(interaction, config, report) {
+  const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
+  const key = String(config.supabaseServiceRoleKey || "");
+  if (!base || !key) throw new Error("اتصال حفظ التقارير في الموقع غير مُعد. لم يتم حفظ التقرير.");
+  const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
+  const endpoint = base + "/rest/v1/app_state";
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const read = await fetch(endpoint + "?id=eq.main&select=data,updated_at&limit=1", { headers, signal: AbortSignal.timeout(12000) });
+    if (!read.ok) throw new Error("تعذر قراءة سجل التقارير من الموقع.");
+    const current = (await read.json())[0];
+    if (!current?.updated_at) throw new Error("سجل بيانات الموقع الرئيسي غير متاح.");
+    const data = current.data && typeof current.data === "object" ? current.data : {};
+    const reports = Array.isArray(data.reports) ? data.reports : [];
+    if (reports.some(item => String(item?.id || "") === report.id)) return report;
+    const nextData = { ...data, reports: [report, ...reports] };
+    const filter = new URLSearchParams({ id: "eq.main", updated_at: "eq." + current.updated_at });
+    const updatedAt = new Date(Math.max(Date.now(), Date.parse(current.updated_at) + 1)).toISOString();
+    const write = await fetch(endpoint + "?" + filter.toString(), {
+      method: "PATCH",
+      headers: { ...headers, Prefer: "return=representation" },
+      body: JSON.stringify({ data: nextData, updated_at: updatedAt, updated_by: report.owner }),
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!write.ok) throw new Error("تعذر حفظ التقرير في قسم التقارير بالموقع.");
+    if (!(await write.json()).length) continue;
+    const audit = await fetch(base + "/rest/v1/audit_logs", {
+      method: "POST",
+      headers: { ...headers, Prefer: "return=minimal" },
+      body: JSON.stringify({
+        actor_discord_id: String(interaction.user.id),
+        actor_name: report.owner,
+        action: "create",
+        entity_type: "portal_reports",
+        entity_id: report.id,
+        details: {
+          type: "إنشاء تقرير من OPS AI",
+          detail: "حفظ التقرير «" + report.title.slice(0, 160) + "» كمسودة في قسم التقارير بالموقع.",
+          ref: report.id,
+          collection: "reports",
+          collection_label: "التقارير",
+          target_name: report.title
+        }
+      }),
+      signal: AbortSignal.timeout(10000)
+    }).catch(() => null);
+    if (!audit?.ok) console.warn("ops_ai_report_audit_write_failed", { status: audit?.status || null });
+    return report;
+  }
+  throw new Error("تغيّرت بيانات الموقع أثناء الحفظ. التقرير ما اتحفظش؛ جرّب تاني.");
 }
 function parseAnnouncementContent(content, interaction) {
   const value = String(content || "").trim();
@@ -313,6 +403,25 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const question=cleanText(interaction.fields.getTextInputValue("question"),2000).trim();
       if(!question)throw new Error("اكتب رسالتك أولًا.");
+      if(isPortalReportDraftRequest(question)){
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إنشاء التقارير في الموقع عبر OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.");
+        const settings=await getOpsAiSettings();
+        const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:hasWebsiteAdmin(interaction,roleId)};
+        const content=await generateOpsAiReply({
+          messages:[{role:"user",content:question}],
+          user,
+          settings,
+          taskInstruction:"المستخدم يطلب إنشاء تقرير وحفظه داخل قسم التقارير في بوابة REDLINE OPS. أخرج JSON صالحًا فقط دون Markdown أو كلام محادثة، بهذه المفاتيح بالضبط: title (عنوان موضوعي قصير)، reportType (واحدة من operation أو case أو investigation أو administrative أو general)، summary (ملخص واضح)، content (تفاصيل مرتبة)، findings (النتائج أو اكتب غير معروف إن لم تُذكر)، recommendations (توصيات عملية أو اكتب غير معروف إن لم تتوفر معلومات). استخدم فقط الحقائق المذكورة في طلب المستخدم؛ أي معلومة ناقصة اكتب فيها غير معروف أو قيد التحديث ولا تخمّن أسماء أو أرقامًا أو أوقاتًا أو نتائج. اختر reportType من موضوع التقرير. لا تنشئ إعلانًا ولا تعِد صياغة الطلب كإعلان. لا تخترع سجلًا للربط؛ احفظ التقرير كمسودة واترك حقول الربط فارغة."
+        });
+        const report=parseReportContent(content,interaction);
+        const saved=await saveReportToPortal(interaction,config,report);
+        const confirmation="✅ تم إنشاء التقرير **"+cleanText(saved.title,180)+"** وحفظه كمسودة في قسم **التقارير** بالموقع. أي معلومة ناقصة اتسجلت كـ«غير معروف» أو «قيد التحديث»، وما اتبعتش أي رسالة للديسكورد.";
+        session.messages.push({role:"user",content:question},{role:"assistant",content:confirmation});
+        if(session.messages.length>settings.maxHistoryMessages)session.messages=session.messages.slice(-settings.maxHistoryMessages);
+        await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        log("ops_ai_report_draft_saved",{reportId:saved.id,userId:interaction.user.id});
+        return true;
+      }
       if(isPortalAnnouncementDraftRequest(question)){
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("حفظ مسودات الإعلانات في الموقع عبر OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.");
         const settings=await getOpsAiSettings();
