@@ -9853,7 +9853,7 @@ renderAssignments();
    note=String(note).trim();
    if(note.length<3){setStatus("resignationAdminStatus","سبب الرفض يجب ألا يقل عن 3 أحرف.","error");return;}
   }else{
-   const accepted=window.confirm("اعتماد هذا الطلب سيشغّل إجراء الاستقالة القديم: إزالة رتب العضو من Discord مع الحفاظ على رتب Activated وFamily، ثم إرسال إشعار القرار. هل تريد المتابعة؟");
+   const accepted=window.confirm("اعتماد الطلب سيزيل رتب العضو من Discord مع الحفاظ على رتب Activated وFamily، ويسجل الاستقالة، ثم يحاول إرسال إشعار للعضو وبطاقة الاستقالة إلى الروم. هل تريد المتابعة؟");
    if(!accepted)return;
   }
   setStatus("resignationAdminStatus","جارٍ حفظ قرار الاستقالة وتنفيذ مزامنة Discord...");
