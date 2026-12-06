@@ -54,6 +54,13 @@ function resignationConfirmButtons(sessionId) {
     new ButtonBuilder().setCustomId("ops_ai_resigncancel:" + sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
   )];
 }
+
+function leaveConfirmButtons(sessionId) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("ops_ai_leaveconfirm:" + sessionId).setLabel("تأكيد إرسال طلب الإجازة").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("ops_ai_leavecancel:" + sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
+  )];
+}
 function createQuestionModal(sessionId) {
   const prompt = new TextInputBuilder().setCustomId("question").setLabel("اكتب رسالتك إلى OPS AI").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(2000).setPlaceholder("اكتب سؤالك أو طلبك هنا...");
   return new ModalBuilder().setCustomId("ops_ai_submit:" + sessionId).setTitle("محادثة خاصة مؤقتة").addComponents(new ActionRowBuilder().addComponents(prompt));
@@ -288,6 +295,102 @@ function isPortalResignationRequest(text) {
   // Explicit creation verbs make a test actionable despite a disclaimer; a bare negation or question remains informational.
   if (explicitAction) return true;
   return asksToDo && !negatedIntent && resignationTerm.test(value);
+}
+
+function normalizeArabicDigits(value) {
+  return String(value || "").replace(/[٠-٩۰-۹]/g, digit => {
+    const code = digit.charCodeAt(0);
+    return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
+  });
+}
+function isPortalLeaveRequest(text) {
+  const value = String(text || "");
+  if (/(?:مجرد\\s+(?:اكتب|صياغة)|اكتب\\s+(?:نموذج|نص)|عايز\\s+صيغة|لا\\s+تسجل|من\\s+غير\\s+حفظ)/i.test(value)) return false;
+  const leaveTerm = /(?:إجاز(?:ة|ه|ات)|اجاز(?:ة|ه|ات)|leave)/i.test(value);
+  const requestIntent = /(?:عايز|عايزة|محتاج|محتاجة|قدم|قدّم|اقدم|أقدم|اعمل|اعملي|تعمل|سجل|ابعت|طلب|نفذ|submit|send|need|want)/i.test(value);
+  return leaveTerm && requestIntent;
+}
+function parseLeaveRequestDetails(text, previous = {}) {
+  const value = normalizeArabicDigits(text);
+  const durationMatch = value.match(/(?:لمدة\\s*)?(\\d{1,3})\\s*(?:يوم(?:ًا)?|أيام|ايام|day(?:s)?)/i);
+  const durationDays = durationMatch ? Number(durationMatch[1]) : Number(previous.durationDays || 0);
+  const nameMatch = value.match(/(?:اسمي\\s+العسكري|الاسم\\s+العسكري|كول\\s*ساين|call\\s*sign|military\\s*name)\\s*[:：-]?\\s*([^\\n،,؛]+)/i);
+  let militaryName = nameMatch ? nameMatch[1].trim() : String(previous.militaryName || "");
+  militaryName = militaryName.split(/\\s+(?:والسبب|سبب\\s+الإجازة|سبب\\s+الاجازة|مدتها|لمدة)\\b/i)[0].trim();
+  const reasonMatch = value.match(/(?:سبب\\s+(?:الإجازة|الاجازة)|السبب|عشان|علشان|بسبب|لأن|لان)\\s*[:：-]?\\s*(.+)$/i);
+  const reason = reasonMatch ? reasonMatch[1].trim() : String(previous.reason || "");
+  const isTest = Boolean(previous.isTest || /(?:اختبار|تجربة|test)/i.test(value));
+  return { durationDays, militaryName: cleanText(militaryName,100), reason: cleanText(reason,1000), isTest };
+}
+function missingLeaveFields(draft) {
+  const missing = [];
+  if (!Number.isInteger(draft.durationDays) || draft.durationDays < 1 || draft.durationDays > 365) missing.push("مدة الإجازة بالأيام");
+  if (draft.militaryName.trim().length < 2) missing.push("اسمك العسكري داخل المدينة");
+  if (draft.reason.trim().length < 3) missing.push("سبب الإجازة");
+  return missing;
+}
+async function submitLeaveRequestToPortal(interaction, config, draft) {
+  const base = String(config.supabaseUrl || "").replace(/\\/+$/, "");
+  const key = String(config.supabaseServiceRoleKey || "");
+  if (!base || !key) throw new Error("اتصال تسجيل طلبات الإجازة غير مُعد. ما اتسجلش أي طلب.");
+  const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
+  const profileQuery = new URLSearchParams({
+    discord_user_id: "eq." + String(interaction.user.id),
+    select: "discord_user_id,display_name,username,avatar_url,is_active,is_banned",
+    limit: "1"
+  });
+  const profileResponse = await fetch(base + "/rest/v1/staff_profiles?" + profileQuery.toString(), { headers, signal: AbortSignal.timeout(12000) });
+  if (!profileResponse.ok) throw new Error("تعذر التحقق من حسابك في سجل الموظفين.");
+  const [profile] = await profileResponse.json();
+  if (!profile || profile.is_active !== true || profile.is_banned === true) throw new Error("لا يمكن إرسال طلب إجازة إلا من حساب موظف نشط.");
+  const roles = await interaction.guild.roles.fetch();
+  const swatRoleIds = [...roles.values()]
+    .filter(role => {
+      const normalized = String(role.name || "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      return normalized.includes("swat") && !/(warning|website|admin|manager|bot)/.test(normalized);
+    })
+    .map(role => String(role.id));
+  const memberRoles = Array.isArray(interaction.member?.roles) ? interaction.member.roles.map(String) : interaction.member?.roles?.cache ? [...interaction.member.roles.cache.keys()].map(String) : [];
+  if (!swatRoleIds.some(id => memberRoles.includes(id))) throw new Error("لازم تكون معاك رتبة S.W.A.T الحالية في Discord عشان تقدم طلب إجازة.");
+  const pendingQuery = new URLSearchParams({
+    discord_user_id: "eq." + String(interaction.user.id),
+    status: "eq.pending",
+    select: "id",
+    limit: "1"
+  });
+  const requestsUrl = base + "/rest/v1/attendance_leave_requests";
+  const pendingResponse = await fetch(requestsUrl + "?" + pendingQuery.toString(), { headers, signal: AbortSignal.timeout(12000) });
+  if (!pendingResponse.ok) throw new Error("تعذر التحقق من وجود طلب إجازة سابق.");
+  if ((await pendingResponse.json()).length) throw new Error("عندك بالفعل طلب إجازة قيد المراجعة. راجعه من صفحة الإجازات بالموقع.");
+  const memberName = cleanText(profile.display_name || profile.username || interaction.user.username,100).trim();
+  const now = new Date().toISOString();
+  const record = {
+    discord_user_id: String(interaction.user.id),
+    display_name: memberName,
+    military_name: cleanText(draft.militaryName,100).trim(),
+    reason: (draft.isTest ? "اختبار OPS AI فقط — لا يعتمد ولا يمثل طلب إجازة فعلي. السبب المذكور للاختبار: " : "") + cleanText(draft.reason,1000).trim(),
+    requested_duration_days: draft.durationDays,
+    start_date: null,
+    end_date: null,
+    status: "pending",
+    source: "discord",
+    avatar_url: interaction.user.displayAvatarURL({ extension: "png", size: 256 }) || profile.avatar_url || null,
+    discord_channel_id: String(interaction.channelId),
+    discord_message_id: null,
+    discord_message_url: "https://discord.com/channels/" + String(interaction.guildId) + "/" + String(interaction.channelId),
+    discord_interaction_id: String(interaction.id),
+    submitted_at: now
+  };
+  const insert = await fetch(requestsUrl + "?select=id,status,discord_user_id,requested_duration_days", {
+    method: "POST",
+    headers: { ...headers, Prefer: "return=representation" },
+    body: JSON.stringify(record),
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!insert.ok) throw new Error("تعذر تسجيل طلب الإجازة في الموقع. جرّب تاني بعد قليل.");
+  const [saved] = await insert.json();
+  if (!saved) throw new Error("الموقع ما رجعش تأكيد تسجيل الطلب.");
+  return saved;
 }
 function parseDailyCommandContent(content) {
   const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
@@ -588,7 +691,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{await interaction.showModal(createQuestionModal(sessionId));}catch(error){sessions.delete(sessionId);log("ops_ai_modal_open_failed",{status:error?.code||error?.status||null});}
     return true;
   }
-  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel|resignconfirm|resigncancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
+  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel|resignconfirm|resigncancel|leaveconfirm|leavecancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
   if(!match)return false;
   const [,action,sessionId]=match,session=getSession(sessionId,interaction.user.id);
   if(action==="end"){
@@ -628,6 +731,31 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     }
     return true;
   }
+  if((action==="leaveconfirm"||action==="leavecancel")&&interaction.isButton()){
+    await interaction.deferUpdate().catch(()=>null);
+    if(action==="leavecancel"){
+      session.pendingLeaveRequest=null;
+      session.pendingLeaveDraft=null;
+      await interaction.editReply({content:"تم إلغاء طلب الإجازة قبل تسجيله.",components:replyButtons(sessionId)}).catch(()=>{});
+      return true;
+    }
+    if(!session.pendingLeaveRequest){
+      await interaction.editReply({content:"انتهت مسودة طلب الإجازة. ابعت الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});
+      return true;
+    }
+    try{
+      const saved=await submitLeaveRequestToPortal(interaction,config,session.pendingLeaveRequest);
+      const draft=session.pendingLeaveRequest;
+      session.pendingLeaveRequest=null;
+      const confirmation=(draft.isTest?"🧪 تم تسجيل **طلب إجازة للاختبار**":"✅ تم تسجيل طلب الإجازة")+" باسمك **"+cleanText(interaction.member?.displayName||interaction.user.username,100)+"** لمدة **"+draft.durationDays+" يوم** كـ**قيد المراجعة**. ما اتوافقش عليه تلقائيًا.";
+      session.messages.push({role:"assistant",content:confirmation});
+      await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+      log("ops_ai_leave_request_saved",{requestId:saved.id,userId:interaction.user.id,durationDays:draft.durationDays,isTest:draft.isTest});
+    }catch(error){
+      await interaction.editReply({content:cleanText(error?.message||"تعذر تسجيل طلب الإجازة.",1800),components:leaveConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+    }
+    return true;
+  }
   if((action==="resignconfirm"||action==="resigncancel")&&interaction.isButton()){
     await interaction.deferUpdate().catch(()=>null);
     if(action==="resigncancel"){
@@ -662,6 +790,31 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const question=cleanText(interaction.fields.getTextInputValue("question"),2000).trim();
       if(!question)throw new Error("اكتب رسالتك أولًا.");
+      const makeLeavePreview=async draft=>{
+        const missing=missingLeaveFields(draft);
+        if(missing.length){
+          session.pendingLeaveDraft=draft;
+          const message="تمام، هجهز طلب الإجازة وأسجله للمراجعة. ناقصني بس: **"+missing.join("، ")+"**. ابعتهم في رسالة واحدة، مثال: «اسمي العسكري Alpha 17، والسبب: ظروف خاصة»."+(draft.durationDays?" مدة الإجازة اللي فهمتها: **"+draft.durationDays+" يوم**.":"");
+          await interaction.editReply({content:message,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+          return;
+        }
+        if(!Number.isInteger(draft.durationDays)||draft.durationDays<1||draft.durationDays>365)throw new Error("مدة الإجازة لازم تكون من يوم إلى 365 يوم.");
+        session.pendingLeaveDraft=null;
+        session.pendingLeaveRequest=draft;
+        const testNote=draft.isTest?"\n⚠️ هيتسجل بوضوح كاختبار، ومش هيُعتمد كطلب فعلي.":"";
+        const preview="هسجل طلب إجازة باسم **"+cleanText(interaction.member?.displayName||interaction.user.username,100)+"**، الاسم العسكري: **"+cleanText(draft.militaryName,100)+"**، المدة: **"+draft.durationDays+" يوم**، والسبب: "+cleanText(draft.reason,700)+"\nالطلب هيتسجل **قيد المراجعة فقط**؛ الإدارة هي اللي تقرر."+testNote+"\nاضغط تأكيد الإرسال لو عايز أسجله.";
+        await interaction.editReply({content:preview,components:leaveConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+      };
+      if(session.pendingLeaveDraft){
+        const draft=parseLeaveRequestDetails(question,session.pendingLeaveDraft);
+        await makeLeavePreview(draft);
+        return true;
+      }
+      if(isPortalLeaveRequest(question)){
+        const draft=parseLeaveRequestDetails(question);
+        await makeLeavePreview(draft);
+        return true;
+      }
       if(isPortalResignationRequest(question)){
         const settings=await getOpsAiSettings();
         const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:hasWebsiteAdmin(interaction,roleId)};
