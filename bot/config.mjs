@@ -25,6 +25,9 @@ export function readConfig(env = process.env) {
   const config = {
     token: String(env.DISCORD_BOT_TOKEN || ""),
     guildId: String(env.DISCORD_GUILD_ID || ""),
+    opsAiChannelId: String(env.OPS_AI_CHANNEL_ID || "1579041553656057928"),
+    websiteAdminRoleId: String(env.DISCORD_WEBSITE_ADMIN_ROLE_ID || ""),
+    discordAiAdminRoleId: String(env.DISCORD_OPS_AI_ADMIN_ROLE_ID || "1561481078445973564"),
     managerRoleId: String(env.DISCORD_WARNING_MANAGER_ROLE_ID || ""),
     leaveRequestChannelId: String(env.LEAVE_REQUEST_CHANNEL_ID || ""),
     resignationRequestChannelId: String(env.RESIGNATION_REQUEST_CHANNEL_ID || "1575682539564171324"),
@@ -35,6 +38,7 @@ export function readConfig(env = process.env) {
     voiceAlertTargetId: String(env.DISCORD_VOICE_ALERT_TARGET_ID || ""),
     supabaseUrl: String(env.SUPABASE_URL || "").replace(/\/+$/, ""),
     supabaseServiceRoleKey: String(env.SUPABASE_SERVICE_ROLE_KEY || ""),
+    siteUrl: String(env.SITE_URL || "https://swat-redline.swat-redline.workers.dev").replace(/\/+$/, ""),
     cycleMs: numberSetting(env, "ATTENTION_ALERT_CYCLE_MS", DEFAULTS.cycleMs, 1_000, 60_000),
     dwellMs: numberSetting(env, "ATTENTION_ALERT_DWELL_MS", DEFAULTS.dwellMs, 0, 10_000),
     maxDurationMs: numberSetting(env, "ATTENTION_ALERT_MAX_DURATION_MS", DEFAULTS.maxDurationMs, 0, 900_000),
@@ -55,6 +59,8 @@ export function readConfig(env = process.env) {
   }
   if (!config.token) missing.push("DISCORD_BOT_TOKEN");
   if (!snowflake(config.guildId)) missing.push("DISCORD_GUILD_ID");
+  if (!snowflake(config.opsAiChannelId)) missing.push("OPS_AI_CHANNEL_ID");
+  if (config.websiteAdminRoleId && !snowflake(config.websiteAdminRoleId)) missing.push("DISCORD_WEBSITE_ADMIN_ROLE_ID");
   if (!snowflake(config.managerRoleId)) missing.push("DISCORD_WARNING_MANAGER_ROLE_ID");
   if (!snowflake(config.leaveRequestChannelId)) missing.push("LEAVE_REQUEST_CHANNEL_ID");
   if (!snowflake(config.resignationRequestChannelId)) missing.push("RESIGNATION_REQUEST_CHANNEL_ID");

@@ -27,6 +27,7 @@ import { isTargetVoiceEntry, sendVoiceEntryDm } from "./voice-entry-alert.mjs";
 import { fetchBotControlSettings } from "./control-settings.mjs";
 import { ServerLogDispatcher } from "./server-logs.mjs";
 import { renderWelcomeImage, renderWelcomeText } from "./welcome-image.mjs";
+import { ensureOpsAiPanel, handleOpsAiInteraction } from "./ops-ai.mjs";
 
 const COMMAND_NAME = "S.W.A.T. Attention Alert";
 const LEAVE_PANEL_BUTTON_ID = "swat_leave_request_open";
@@ -929,6 +930,11 @@ client.once(Events.ClientReady, async readyClient => {
     }
     if (!leaseHealthy || stopping) throw new Error("worker_lease_lost_during_startup");
     await registerContextCommand(readyClient.application.id);
+    try {
+      await ensureOpsAiPanel(readyClient, config, (event, details) => safeLog("info", event, details));
+    } catch (opsAiError) {
+      safeLog("error", "ops_ai_panel_startup_failed", { channelId: config.opsAiChannelId, status: opsAiError?.status || null, message: opsAiError?.message || "unknown" });
+    }
     if (!leaseHealthy || stopping) throw new Error("worker_lease_lost_during_startup");
     welcomeSettingsTimer = setInterval(() => { void refreshWelcomeSettings(); }, 15_000);
     welcomeSettingsTimer.unref?.();
@@ -946,6 +952,7 @@ client.on(Events.GuildMemberAdd, member => { void sendWelcome(member); });
 client.on(Events.GuildMemberRemove, member => { void sendGoodbye(member); });
 
 client.on(Events.InteractionCreate, async interaction => {
+  if (await handleOpsAiInteraction(interaction, { config, roleId: config.websiteAdminRoleId, log: (event, details) => safeLog("warn", event, details) })) return;
   if (interaction.isButton() && interaction.customId === LEAVE_PANEL_BUTTON_ID) {
     await handleLeaveRequestButton(interaction);
     return;

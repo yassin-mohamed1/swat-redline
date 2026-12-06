@@ -4,6 +4,7 @@
   "main": "cloudflare/worker.js",
   "compatibility_date": "2026-11-25",
   "compatibility_flags": ["nodejs_compat"],
+  "triggers": { "crons": ["0 21 * * *"] },
   "previews": {},
   "assets": {
     "directory": "./dist",
