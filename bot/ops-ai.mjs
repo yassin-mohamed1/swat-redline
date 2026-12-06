@@ -95,7 +95,8 @@ function isPortalReportDraftRequest(text) {
   if (/(?:إعلان|اعلان|قانون|قوانين|عملية جديدة|إنشاء عملية)/i.test(value)) return false;
   const asksForReport = /(?:تقرير|تقارير|report)/i.test(value);
   const asksToCreate = /(?:اعمل|اعملي|أنشئ|انشئ|إنشاء|إضافة|اضافة|سجل|احفظ|ضيف|أضف|ابعت|ابعث|عايز(?:ك)?|محتاج|create|add|save|submit)/i.test(value);
-  const asksForDiscord = /(?:ديسكورد|discord|روم|قناة)/i.test(value);
+  const asksForDiscord = /(?:(?:في|على|إلى|الى|داخل|بروم|قناة)\s*(?:ديسكورد|discord)|discord\s+(?:channel|server))/i.test(value) &&
+    !/(?:ما\s+تبعتش|لا\s+ترسل|عدم\s+إرسال|من\s+غير\s+إرسال|بدون\s+إرسال|مش\s+عايز.*إرسال)[^.!؟?\n]{0,60}(?:ديسكورد|discord)/i.test(value);
   return asksForReport && asksToCreate && !asksForDiscord;
 }
 function isPortalAnnouncementDraftRequest(text) {
@@ -105,7 +106,8 @@ function isPortalAnnouncementDraftRequest(text) {
   if (/(?:تقرير|تقارير|قانون|قوانين|عملية جديدة|إنشاء عملية)/i.test(value)) return false;
   const asksForAnnouncement = /(?:إعلان|اعلان|الإعلانات|الاعلانات|رسالة\s+تنبيه|announcement)/i.test(value);
   const asksToCreate = /(?:اعمل|اعملي|أنشئ|انشئ|إنشاء|إضافة|اضافة|سجل|احفظ|ضيف|أضف|ابعت|ابعث|اكتب|اكتبلي|عايز(?:ك)?|محتاج|create|add|save|submit)/i.test(value);
-  const asksForDiscord = /(?:ديسكورد|discord|روم|قناة)/i.test(value);
+  const asksForDiscord = /(?:(?:في|على|إلى|الى|داخل|بروم|قناة)\s*(?:ديسكورد|discord)|discord\s+(?:channel|server))/i.test(value) &&
+    !/(?:ما\s+تبعتش|لا\s+ترسل|عدم\s+إرسال|من\s+غير\s+إرسال|بدون\s+إرسال|مش\s+عايز.*إرسال)[^.!؟?\n]{0,60}(?:ديسكورد|discord)/i.test(value);
   return asksForAnnouncement && asksToCreate && !asksForDiscord;
 }
 
@@ -276,7 +278,8 @@ function isPortalLawCreateRequest(text) {
   const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|قسم\s+القوانين|القوانين\s+والأوامر|portal)/i.test(value);
   const asksToCreate = /(?:عايزك?|محتاج|اعمل|اعملي|تعملي|تعمل|أنشئ|انشئ|إنشاء|إضافة|اضافة|أضيف|اضيف|ضيف|تضيف|حط|سجل|احفظ|create|add|save)/i.test(value);
   const explicitlyNew = /(?:قانون|قوانين).{0,45}(?:جديد|جديدة|إضافة|اضافة|تضيف|أضيف|اضيف|أنشئ|اعمل|اعملي|تعملي)/i.test(value);
-  const explicitDiscordPost = /(?:ابعت|انشر|أرسل|ارسل|في\s+ديسكورد|على\s+ديسكورد|discord)/i.test(value);
+  const explicitDiscordPost = /(?:(?:في|على|إلى|الى|داخل)\s+ديسكورد|discord\s+(?:channel|server))/i.test(value) &&
+    !/(?:ما\s+تبعتش|لا\s+ترسل|عدم\s+إرسال|من\s+غير\s+إرسال|بدون\s+إرسال|مش\s+عايز.*إرسال)[^.!؟?\n]{0,60}(?:ديسكورد|discord)/i.test(value);
   return asksForLaw && !explicitDiscordPost && (asksToCreate || explicitlyNew) && (asksForPortal || explicitlyNew);
 }
 function isPortalDailyCommandCreateRequest(text) {
@@ -287,7 +290,8 @@ function isPortalDailyCommandCreateRequest(text) {
   const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|قسم\s+القوانين|القوانين\s+والأوامر|portal)/i.test(value);
   const asksToCreate = /(?:عايزك?|محتاج|اعمل|اعملي|تعملي|تعمل|أنشئ|انشئ|إنشاء|إضافة|اضافة|أضيف|اضيف|ضيف|تضيف|حط|سجل|احفظ|create|add|save)/i.test(value);
   const explicitlyNew = /(?:أمر|امر|أوامر اليوم|اوامر اليوم).{0,45}(?:جديد|جديدة|إضافة|اضافة|تضيف|أضيف|اضيف|أنشئ|اعمل|اعملي|تعملي)/i.test(value);
-  const explicitDiscordPost = /(?:ابعت|انشر|أرسل|ارسل|في\s+ديسكورد|على\s+ديسكورد|discord)/i.test(value);
+  const explicitDiscordPost = /(?:(?:في|على|إلى|الى|داخل)\s+ديسكورد|discord\s+(?:channel|server))/i.test(value) &&
+    !/(?:ما\s+تبعتش|لا\s+ترسل|عدم\s+إرسال|من\s+غير\s+إرسال|بدون\s+إرسال|مش\s+عايز.*إرسال)[^.!؟?\n]{0,60}(?:ديسكورد|discord)/i.test(value);
   return asksForCommand && !explicitDiscordPost && (asksToCreate || explicitlyNew) && (asksForPortal || explicitlyNew);
 }
 
