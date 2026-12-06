@@ -14,6 +14,11 @@ function hasWebsiteAdmin(interaction, roleId) {
   const roleIds = Array.isArray(roles) ? roles.map(String) : roles?.cache ? [...roles.cache.keys()].map(String) : [];
   return Boolean(roleId && roleIds.includes(String(roleId)));
 }
+function hasDiscordAiAdminRole(interaction, roleId) {
+  const roles = interaction.member?.roles;
+  const roleIds = Array.isArray(roles) ? roles.map(String) : roles?.cache ? [...roles.cache.keys()].map(String) : [];
+  return Boolean(roleId && roleIds.includes(String(roleId)));
+}
 function newSession(userId) {
   const id = crypto.randomUUID();
   sessions.set(id, { userId: String(userId), messages: [], createdAt: Date.now(), expiresAt: Date.now() + MAX_AGE_MS });
@@ -140,7 +145,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       const createRequested=isChannelCreationRequest(question);
       const pendingName=session.pendingPrivateChannel===true&&!createRequested;
       if(createRequested||pendingName){
-        if(!isAdmin)throw new Error("إنشاء الرومات متاح لحساب Admin Website فقط.");
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("تنفيذ تعديلات Discord متاح لحاملي رتبة 👑 المصرّح بها فقط.");
         let channelName=extractChannelName(question);
         if(pendingName&&!channelName)channelName=normalizeChannelName(question);
         if(!channelName){
