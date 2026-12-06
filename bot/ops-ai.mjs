@@ -301,6 +301,22 @@ function normalizeArabicDigits(value) {
     return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
   });
 }
+function isPointAdjustmentRequest(text) {
+  const value = String(text || "");
+  const hasPointTerm = /(?:نقط(?:ة|ه|ات)|رصيد\\s+النقاط|points?)/i.test(value);
+  const hasAction = /(?:عايز|عايزة|محتاج|ضيف|أضيف|اضيف|ادي|ادّي|اعط|اعطي|تدي|امنح|منح|خصم|أخصم|اسجل|سجل|لعضو|give|add|deduct)/i.test(value);
+  return hasPointTerm && hasAction;
+}
+function isOtherExplicitOpsTask(text) {
+  return isPointAdjustmentRequest(text) ||
+    isPortalResignationRequest(text) ||
+    isPortalReportDraftRequest(text) ||
+    isPortalAnnouncementDraftRequest(text) ||
+    isPortalLawCreateRequest(text) ||
+    isPortalDailyCommandCreateRequest(text) ||
+    isOperationCreationRequest(text) ||
+    isChannelCreationRequest(text);
+}
 function isPortalLeaveRequest(text) {
   const value = String(text || "");
   if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+(?:نموذج|نص)|عايز\s+صيغة|لا\s+تسجل|من\s+غير\s+حفظ)/i.test(value)) return false;
@@ -880,7 +896,12 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const question=cleanText(interaction.fields.getTextInputValue("question"),2000).trim();
       if(!question)throw new Error("اكتب رسالتك أولًا.");
-      if(!session.pendingLeaveDraft&&!session.pendingLeaveRequest){
+      const hasDifferentIntent = isOtherExplicitOpsTask(question);
+      if(hasDifferentIntent){
+        session.pendingLeaveDraft=null;
+        session.pendingLeaveRequest=null;
+        await clearPendingLeaveDraft(config,interaction.user.id).catch(()=>{});
+      }else if(!session.pendingLeaveDraft&&!session.pendingLeaveRequest){
         session.pendingLeaveDraft=await loadPendingLeaveDraft(config,interaction.user.id).catch(()=>null);
       }
       const makeLeavePreview=async draft=>{
@@ -900,6 +921,12 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         const preview="هسجل طلب إجازة باسم **"+cleanText(interaction.member?.displayName||interaction.user.username,100)+"**، الاسم العسكري: **"+cleanText(draft.militaryName,100)+"**، المدة: **"+draft.durationDays+" يوم**، والسبب: "+cleanText(draft.reason,700)+"\nالطلب هيتسجل **قيد المراجعة فقط**؛ الإدارة هي اللي تقرر."+testNote+"\nاضغط تأكيد الإرسال لو عايز أسجله.";
         await interaction.editReply({content:preview,components:leaveConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       };
+      if(isPointAdjustmentRequest(question)){
+        const message="طلب النقاط منفصل عن الإجازة. ما أضفتش ولا خصمتش أي نقاط؛ OPS AI الحالي مش مربوط بتسجيل النقاط في الموقع. النشاط «التواجد في اجتماع رسمي» ظاهر في نظامك بقيمة **10 نقاط**، وطلبك ذكر 15. سجّل القيمة من صفحة النقاط بالموقع بعد اختيار النشاط الصحيح.";
+        session.messages.push({role:"user",content:question},{role:"assistant",content:message});
+        await interaction.editReply({content:message,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
       if(session.pendingLeaveDraft&&isLeaveClarificationQuestion(question)){
         await interaction.editReply({content:"A-17 أو Alpha 17 كان مجرد مثال افتراضي لطريقة كتابة اسم النداء العسكري؛ مش كود مطلوب ولا معلومة عنك. اكتب اسم شخصيتك/اسمك العسكري الحقيقي في المدينة. لو مش عارف اسمك العسكري، قولّي كده بدل ما تخمّن.",components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
         return true;
