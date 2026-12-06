@@ -308,15 +308,41 @@ function isPortalLeaveRequest(text) {
   const requestIntent = /(?:عايز|عايزة|محتاج|محتاجة|قدم|قدّم|اقدم|أقدم|اعمل|اعملي|تعمل|سجل|ابعت|طلب|نفذ|submit|send|need|want)/i.test(value);
   return leaveTerm && requestIntent;
 }
+function isLeaveClarificationQuestion(text) {
+  return /(?:إيه|ايه|يعني|مش\s+فاهم|مش\s+عارف|معنى|what|why)/i.test(String(text || "")) &&
+    /(?:A\s*[- ]?\s*17|A\s*[- ]?\s*7|Alpha\s*17|ألفا|اسم\s+عسكري|الاسم\s+العسكري)/i.test(String(text || ""));
+}
 function parseLeaveRequestDetails(text, previous = {}) {
-  const value = normalizeArabicDigits(text);
+  const value = normalizeArabicDigits(text).trim();
   const durationMatch = value.match(/(?:لمدة\s*)?(\d{1,3})\s*(?:يوم(?:ًا)?|أيام|ايام|day(?:s)?)/i);
   const durationDays = durationMatch ? Number(durationMatch[1]) : Number(previous.durationDays || 0);
-  const nameMatch = value.match(/(?:اسمي\s+العسكري|الاسم\s+العسكري|كول\s*ساين|call\s*sign|military\s*name)\s*[:：-]?\s*([^\n،,؛]+)/i);
+  const reasonPattern = /(?:و?سبب\s+(?:الإجازة|الاجازة)|و?السبب|عشان|علشان|بسبب|لأن|لان)\s*[:：-]?\s*/i;
+  const reasonMatch = reasonPattern.exec(value);
+  let reason = String(previous.reason || "");
+  if (reasonMatch) reason = value.slice(reasonMatch.index + reasonMatch[0].length).trim();
+  const namePattern = /(?:اسمي(?:\s+العسكري)?|الاسم(?:\s+العسكري)?|اسم(?:ي)?(?:\s+العسكري)?|ندائي|كول\s*ساين|call\s*sign|military\s*name)\s*[:：-]?\s*([^\n،,؛]+)/i;
+  const nameMatch = namePattern.exec(value);
   let militaryName = nameMatch ? nameMatch[1].trim() : String(previous.militaryName || "");
-  militaryName = militaryName.split(/\s+(?:والسبب|سبب\s+الإجازة|سبب\s+الاجازة|مدتها|لمدة)\b/i)[0].trim();
-  const reasonMatch = value.match(/(?:سبب\s+(?:الإجازة|الاجازة)|السبب|عشان|علشان|بسبب|لأن|لان)\s*[:：-]?\s*(.+)$/i);
-  const reason = reasonMatch ? reasonMatch[1].trim() : String(previous.reason || "");
+  if (nameMatch && reasonMatch && reasonMatch.index < nameMatch.index + nameMatch[0].length) {
+    militaryName = value.slice(nameMatch.index + nameMatch[0].length, reasonMatch.index).trim();
+  }
+  if (!nameMatch && !militaryName && reasonMatch) {
+    const prefix = value.slice(0, reasonMatch.index)
+      .replace(/^(?:أنا\s+)?(?:اسمي\s+)?/i, "")
+      .replace(/(?:عايز|عايزة|محتاج|محتاجة|قدم|قدّم|أقدم|اقدم|اعمل|اعملي|طلب|طلب\s+إجازة|طلب\s+اجازة|إجازة|اجازة)/gi, "")
+      .replace(/(?:لمدة\s*)?\d{1,3}\s*(?:يوم(?:ًا)?|أيام|ايام|day(?:s)?)/gi, "")
+      .replace(/^[\s:：،,-]+|[\s:：،,-]+$/g, "");
+    if (prefix.length >= 2 && prefix.length <= 100) militaryName = prefix;
+  }
+  if (!reasonMatch && previous.militaryName && !previous.reason && !isLeaveClarificationQuestion(value) &&
+      !/(?:إجاز(?:ة|ه)|اجاز(?:ة|ه)|عايز|محتاج|قدم|طلب)/i.test(value)) {
+    reason = value;
+  }
+  if (!nameMatch && !previous.militaryName && !reasonMatch && !isLeaveClarificationQuestion(value) &&
+      value.length >= 2 && value.length <= 100 &&
+      !/(?:إجاز(?:ة|ه)|اجاز(?:ة|ه)|عايز|محتاج|قدم|طلب|سبب)/i.test(value)) {
+    militaryName = value.replace(/^(?:أنا\s+)?(?:اسمي\s+)?/i, "").trim();
+  }
   const isTest = Boolean(previous.isTest || /(?:اختبار|تجربة|test)/i.test(value));
   return { durationDays, militaryName: cleanText(militaryName,100), reason: cleanText(reason,1000), isTest };
 }
@@ -793,7 +819,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         const missing=missingLeaveFields(draft);
         if(missing.length){
           session.pendingLeaveDraft=draft;
-          const message="تمام، هجهز طلب الإجازة وأسجله للمراجعة. ناقصني بس: **"+missing.join("، ")+"**. ابعتهم في رسالة واحدة، مثال: «اسمي العسكري Alpha 17، والسبب: ظروف خاصة»."+(draft.durationDays?" مدة الإجازة اللي فهمتها: **"+draft.durationDays+" يوم**.":"");
+          const message="تمام، هجهز طلب الإجازة وأسجله للمراجعة. ناقصني بس: **"+missing.join("، ")+"**. اكتب اسمك العسكري الفعلي وسبب الإجازة بوضوح، ومش مطلوب منك أي كود أو رتبة مثال."+(draft.durationDays?" مدة الإجازة اللي فهمتها: **"+draft.durationDays+" يوم**.":"");
           await interaction.editReply({content:message,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
           return;
         }
@@ -804,6 +830,10 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         const preview="هسجل طلب إجازة باسم **"+cleanText(interaction.member?.displayName||interaction.user.username,100)+"**، الاسم العسكري: **"+cleanText(draft.militaryName,100)+"**، المدة: **"+draft.durationDays+" يوم**، والسبب: "+cleanText(draft.reason,700)+"\nالطلب هيتسجل **قيد المراجعة فقط**؛ الإدارة هي اللي تقرر."+testNote+"\nاضغط تأكيد الإرسال لو عايز أسجله.";
         await interaction.editReply({content:preview,components:leaveConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       };
+      if(session.pendingLeaveDraft&&isLeaveClarificationQuestion(question)){
+        await interaction.editReply({content:"A-17 أو Alpha 17 كان مجرد مثال افتراضي لطريقة كتابة اسم النداء العسكري؛ مش كود مطلوب ولا معلومة عنك. اكتب اسم شخصيتك/اسمك العسكري الحقيقي في المدينة. لو مش عارف اسمك العسكري، قولّي كده بدل ما تخمّن.",components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
       if(session.pendingLeaveDraft){
         const draft=parseLeaveRequestDetails(question,session.pendingLeaveDraft);
         await makeLeavePreview(draft);
