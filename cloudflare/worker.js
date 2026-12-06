@@ -12,6 +12,7 @@ import sharedState from "../api/state.js";
 import userNotifications from "../api/user/notifications.js";
 import warnings from "../api/warnings.js";
 import opsAi from "../api/ops-ai.js";
+import opsAiActions from "../api/ops-ai-actions.js";
 import sheriffPoints from "../api/sheriff-points.js";
 import { refreshSheriffPointsBoard } from "./sheriff-points-live-sync.mjs";
 import { syncProcessEnvironment } from "./worker-env.js";
@@ -28,6 +29,7 @@ const API_ROUTES = new Map([
   ["/api/auth/session", authSession],
   ["/api/notifications/send", sendNotifications],
   ["/api/ops-ai", opsAi],
+  ["/api/ops-ai-actions", opsAiActions],
   ["/api/sheriff-points", sheriffPoints],
   ["/api/site-images", siteImages],
   ["/api/state", sharedState],
