@@ -82,75 +82,80 @@ function isPortalAnnouncementDraftRequest(text) {
   const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|portal)/i.test(value);
   return asksForAnnouncement && asksForPortal;
 }
-function announcementDraftTitle(content) {
-  const firstLine = String(content || "").split(/\r?\n/).map(line => line.replace(/^[#*_\s]+|[#*_\s]+$/g, "").trim()).find(Boolean) || "إعلان";
-  return ("OPS AI • " + firstLine).slice(0, 180);
+function parseAnnouncementContent(content, interaction) {
+  const lines = String(content || "").trim().split(/\r?\n/);
+  const first = (lines.shift() || "").replace(/^[#*_\s]+|[#*_\s]+$/g, "").trim();
+  while (lines.length && !lines[0].trim()) lines.shift();
+  const description = lines.join("\n").trim();
+  if (!first || !description) throw new Error("تعذر تجهيز عنوان ووصف واضحين للإعلان. جرّب طلبه بصياغة تانية.");
+  if (first.length > 200 || description.length > 4000) throw new Error("عنوان الإعلان أو وصفه أطول من الحد اللي يقبله الموقع.");
+  const now = new Date().toISOString();
+  return {
+    id: "ANN-" + crypto.randomUUID(),
+    type: "announcement",
+    typeLabel: "إعلان",
+    title: first,
+    description,
+    dateTime: "",
+    owner: String(interaction.member?.displayName || interaction.user.globalName || interaction.user.username || "OPS AI").slice(0, 120),
+    createdByDiscordId: String(interaction.user.id),
+    createdAt: now,
+    sentAt: null
+  };
 }
-async function saveAnnouncementDraftToPortal(interaction, config, content) {
+async function saveAnnouncementToPortal(interaction, config, announcement) {
   const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
   const key = String(config.supabaseServiceRoleKey || "");
-  if (!base || !key) throw new Error("اتصال حفظ مسودات الإعلانات في الموقع غير مُعد. لم تُحفظ المسودة.");
-  const text = String(content || "").trim();
-  if (!text || text.length > 4000) throw new Error("نص الإعلان فارغ أو أطول من الحد المسموح.");
-  const id = crypto.randomUUID();
-  const path = "messages/" + id + ".txt";
-  const headers = { apikey: key, Authorization: "Bearer " + key };
-  const upload = await fetch(base + "/storage/v1/object/swat-discord-messages/" + path, {
-    method: "POST",
-    headers: { ...headers, "Content-Type": "text/plain; charset=utf-8", "x-upsert": "false" },
-    body: text,
-    signal: AbortSignal.timeout(15000)
-  });
-  if (!upload.ok) {
-    const status = upload.status;
-    await upload.text().catch(() => "");
-    throw new Error("تعذر حفظ محتوى المسودة في تخزين الموقع (HTTP " + status + ").");
-  }
-  const title = announcementDraftTitle(text);
-  const row = {
-    id,
-    title,
-    storage_path: path,
-    content_preview: text.slice(0, 600),
-    content_chars: [...text].length,
-    content_bytes: new TextEncoder().encode(text).length,
-    images: [],
-    created_by_discord_id: String(interaction.user.id),
-    created_by_name: String(interaction.member?.displayName || interaction.user.globalName || interaction.user.username || "OPS AI")
-  };
-  const response = await fetch(base + "/rest/v1/discord_saved_messages", {
-    method: "POST",
-    headers: { ...headers, "Content-Type": "application/json", Prefer: "return=representation" },
-    body: JSON.stringify(row),
-    signal: AbortSignal.timeout(15000)
-  });
-  if (!response.ok) {
-    await response.text().catch(() => "");
-    await fetch(base + "/storage/v1/object/swat-discord-messages", {
-      method: "DELETE",
-      headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ prefixes: [path] }),
+  if (!base || !key) throw new Error("اتصال حفظ الإعلانات في الموقع غير مُعد. الإعلان لم يُحفظ.");
+  const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
+  const endpoint = base + "/rest/v1/app_state";
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const read = await fetch(endpoint + "?id=eq.main&select=data,updated_at&limit=1", {
+      headers,
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!read.ok) throw new Error("تعذر قراءة سجل الإعلانات من الموقع.");
+    const current = (await read.json())[0];
+    if (!current?.updated_at) throw new Error("سجل بيانات الموقع الرئيسي غير متاح.");
+    const data = current.data && typeof current.data === "object" ? current.data : {};
+    const announcements = Array.isArray(data.announcements) ? data.announcements : [];
+    if (announcements.some(item => String(item?.id || "") === announcement.id)) return announcement;
+    const nextData = { ...data, announcements: [announcement, ...announcements] };
+    const filter = new URLSearchParams({ id: "eq.main", updated_at: "eq." + current.updated_at });
+    const nextUpdatedAt = new Date(Math.max(Date.now(), Date.parse(current.updated_at) + 1)).toISOString();
+    const write = await fetch(endpoint + "?" + filter.toString(), {
+      method: "PATCH",
+      headers: { ...headers, Prefer: "return=representation" },
+      body: JSON.stringify({ data: nextData, updated_at: nextUpdatedAt, updated_by: announcement.owner }),
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!write.ok) throw new Error("تعذر حفظ الإعلان في قسم الإعلانات بالموقع.");
+    const saved = await write.json();
+    if (!saved.length) continue;
+    const audit = await fetch(base + "/rest/v1/audit_logs", {
+      method: "POST",
+      headers: { ...headers, Prefer: "return=minimal" },
+      body: JSON.stringify({
+        actor_discord_id: String(interaction.user.id),
+        actor_name: announcement.owner,
+        action: "create",
+        entity_type: "portal_announcements",
+        entity_id: announcement.id,
+        details: {
+          type: "إضافة إعلان من OPS AI",
+          detail: "حفظ إعلان «" + announcement.title.slice(0, 160) + "» في قسم الإعلانات بالموقع دون إرسال تنبيه.",
+          ref: announcement.id,
+          collection: "announcements",
+          collection_label: "الإعلانات والاجتماعات",
+          target_name: announcement.title
+        }
+      }),
       signal: AbortSignal.timeout(10000)
     }).catch(() => null);
-    throw new Error("تعذر تسجيل مسودة الإعلان في قوالب الموقع.");
+    if (!audit?.ok) console.warn("ops_ai_announcement_audit_write_failed", { status: audit?.status || null });
+    return announcement;
   }
-  const rows = await response.json();
-  const saved = rows[0];
-  if (!saved?.id) throw new Error("لم يؤكد الموقع حفظ مسودة الإعلان.");
-  await fetch(base + "/rest/v1/audit_logs", {
-    method: "POST",
-    headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
-    body: JSON.stringify({
-      actor_discord_id: String(interaction.user.id),
-      actor_name: row.created_by_name,
-      action: "create",
-      entity_type: "discord_saved_message",
-      entity_id: String(saved.id),
-      details: { type: "إنشاء مسودة إعلان من OPS AI", detail: "حفظ مسودة إعلان في قوالب الرسائل بالموقع دون إرسالها.", content_chars: row.content_chars }
-    }),
-    signal: AbortSignal.timeout(10000)
-  }).catch(error => console.warn("ops_ai_announcement_draft_audit_failed", error?.message || "unknown"));
-  return { id: String(saved.id), title, content: text };
+  throw new Error("تغيّرت بيانات الموقع أثناء الحفظ. الإعلان ما اتحفظش؛ جرّب تاني.");
 }
 function isOperationCreationRequest(text) {
   const value=String(text||"");
@@ -313,10 +318,11 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
           messages:announcementMessages,
           user,
           settings,
-          taskInstruction:"اكتب نص الإعلان النهائي فقط، باللهجة المصرية الطبيعية وبصياغة مناسبة لإعلان Discord. لا تشرح ولا تقل إن المستخدم ينسخ النص. لا تخترع موعدًا أو رومًا؛ إذا لم يذكرهما المستخدم فاكتب [يُحدد الموعد] و[تُحدد الروم]."
+          taskInstruction:"اكتب إعلانًا مناسبًا لطلب المستخدم. أخرج سطرًا أول واحدًا للعنوان، ثم سطرًا فارغًا، ثم وصف الإعلان فقط. لا تضف شرحًا خارج العنوان والوصف. لا تخترع موعدًا أو مكانًا؛ إذا احتاجهما الإعلان ولم يذكرهما فاكتب بوضوح أن الموعد أو المكان سيُعلن لاحقًا، ولا تضع أقواسًا أو بيانات وهمية."
         });
-        const saved=await saveAnnouncementDraftToPortal(interaction,config,content);
-        const confirmation="✅ حفظت مسودة الإعلان في الموقع ضمن **قوالب الرسائل** بعنوان **"+cleanText(saved.title,180)+"**. لم يتم إرسالها إلى أي روم أو عضو؛ افتح الموقع واختر القالب وحدد وجهة الإرسال لما تكون جاهز.";
+        const record=parseAnnouncementContent(content,interaction);
+        const saved=await saveAnnouncementToPortal(interaction,config,record);
+        const confirmation="✅ أضفت الإعلان **"+cleanText(saved.title,180)+"** في قسم **الإعلانات** بالموقع، وحالته محفوظ. ما اتبعتش أي تنبيه للديسكورد؛ تقدر تفتحه من الموقع وتضغط **إرسال تنبيه** لما تكون جاهز.";
         session.messages.push({role:"user",content:question},{role:"assistant",content:confirmation});
         if(session.messages.length>settings.maxHistoryMessages)session.messages=session.messages.slice(-settings.maxHistoryMessages);
         await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
