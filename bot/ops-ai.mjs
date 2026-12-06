@@ -100,7 +100,7 @@ function buildOperationDraft(interaction) {
   };
 }
 async function saveOperationToPortal(interaction,config,operation) {
-  const base=String(config.supabaseUrl||"").replace(/\\/+$/,"");
+  const base=String(config.supabaseUrl||"").replace(/\/+$/,"");
   const key=String(config.supabaseServiceRoleKey||"");
   if(!base||!key)throw new Error("اتصال حفظ العمليات في الموقع غير مُعد. لم يتم حفظ العملية.");
   const headers={apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"};
