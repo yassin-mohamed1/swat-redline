@@ -279,9 +279,9 @@ function isPortalDailyCommandCreateRequest(text) {
 }
 function isPortalResignationRequest(text) {
   const value = String(text || "");
-  if (/(?:مجرد\\s+(?:اكتب|صياغة)|اكتب\\s+(?:نموذج|نص)|عايز\\s+صيغة|مش\\s+عايز\\s+استقيل|مش\\s+استقالة\\s+حقيقية|لا\\s+تسجل|من\\s+غير\\s+حفظ)/i.test(value)) return false;
+  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+(?:نموذج|نص)|عايز\s+صيغة|مش\s+عايز\s+استقيل|مش\s+استقالة\s+حقيقية|لا\s+تسجل|من\s+غير\s+حفظ)/i.test(value)) return false;
   const asksToSubmit = /(?:قدّم|قدم|أقدم|اقدم|اعمل|اعملي|تعملي|تعمل|سجل|ابعت|ابعث|إرسال|ارسال|submit|send)/i.test(value);
-  return asksToSubmit && /(?:طلب\\s+استقالة|استقالة|استقالتي|resignation)/i.test(value);
+  return asksToSubmit && /(?:طلب\s+استقالة|استقالة|استقالتي|resignation)/i.test(value);
 }
 function parseDailyCommandContent(content) {
   const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
@@ -340,7 +340,7 @@ async function saveDailyCommandToPortal(interaction, config, command) {
   throw new Error("تغيّرت بيانات الموقع أثناء الحفظ. الأمر ما اتحفظش؛ جرّب تاني.");
 }
 function parseResignationDraft(content, interaction, question) {
-  const value = String(content || "").trim().replace(/^\\`\\`\\`(?:json)?\\s*/i, "").replace(/\\s*\\`\\`\\`$/, "");
+  const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
   let parsed;
   try { parsed = JSON.parse(value); } catch { throw new Error("ما جهزتش الطلب لأن سبب الاستقالة ما وصلش بالتنسيق المطلوب. جرّب تاني."); }
   const reason = cleanText(parsed.reason, 1800).trim();
@@ -351,7 +351,7 @@ function parseResignationDraft(content, interaction, question) {
   return { memberName: cleanText(displayName, 100), reason: isTest ? "اختبار OPS AI فقط — لا يعبّر عن رغبة حقيقية بالاستقالة، ولا يُعتمد. السبب المذكور للاختبار: " + reason : reason, isTest };
 }
 async function submitResignationToPortal(interaction, config, draft) {
-  const base = String(config.supabaseUrl || "").replace(/\\/+$/, "");
+  const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
   const key = String(config.supabaseServiceRoleKey || "");
   if (!base || !key) throw new Error("اتصال حفظ طلبات الاستقالة غير مُعد. ما اتسجلش أي طلب.");
   const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
