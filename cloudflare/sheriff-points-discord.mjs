@@ -4,7 +4,7 @@ const monthKey = new Intl.DateTimeFormat("sv-SE", {
 });
 
 function clean(value, length = 45) {
-  return String(value || "?").replace(/[\r\n\t]/g, " ").slice(0, length)
+  return String(value || "—").replace(/[\r\n\t]/g, " ").slice(0, length)
     .replace(/[\\`*_~|<>]/g, "\\$&");
 }
 
@@ -28,30 +28,30 @@ function buildPointsBoard(members, events, previous = {}, now = new Date()) {
     ranks[row.id] = rank;
     const before = previous.month === month ? previous.ranks?.[row.id] : undefined;
     const delta = Number.isInteger(before) ? before - rank : 0;
-    return `**${rank}.** ${row.name} � ${row.call} � **${row.points}**${delta ? " � " + (delta > 0 ? "?" : "?") + Math.abs(delta) : ""}`;
+    return `**${rank}.** ${row.name} · ${row.call} · **${row.points}**${delta ? " · " + (delta > 0 ? "↑" : "↓") + Math.abs(delta) : ""}`;
   });
   const first = {
-    title: "?? ���� ��� �鬩��",
+    title: "🏆 ترتيب نقاط الشريف",
     color: 0xef334e,
-    description: `?? ���� ꠟ�� ? ${month} ? ${rows.length} ���`,
+    description: `🔴 تحديث مباشر • ${month} • ${rows.length} عسكري`,
     fields: rows.slice(0, 3).map((r, i) => ({
-      name: ["??", "??", "??"][i] + " " + r.name,
-      value: `${r.call} � **${r.points} ���**`, inline: true
+      name: ["🥇", "🥈", "🥉"][i] + " " + r.name,
+      value: `${r.call} · **${r.points} نقطة**`, inline: true
     })),
-    footer: {text: "��� ꪟ�� 럤�� ? ���� ���矢 ��� �㧟��� Discord"},
+    footer: {text: "آخر مزامنة ناجحة • تُعرض الأوقات حسب إعدادات Discord"},
     timestamp: now.toISOString()
   };
   const podium = rows.slice(0, 3).map((r,i) =>
-    ["??","??","??"][i] + " **" + r.name + "**  �  " + r.call + "  �  **" + r.points + " ���**"
+    ["🥇","🥈","🥉"][i] + " **" + r.name + "**  ·  " + r.call + "  ·  **" + r.points + " نقطة**"
   ).join("\n\n");
-  first.description += "\n\n????????????????????????\n" + podium +
-    "\n????????????????????????\n**?? ���� �颩��**\n\n" + (lines.slice(3).join("\n") || "� ���� �婟� �����.");
+  first.description += "\n\n━━━━━━━━━━━━━━━━━━━━━━━━\n" + podium +
+    "\n━━━━━━━━━━━━━━━━━━━━━━━━\n**📋 باقي الترتيب**\n\n" + (lines.slice(3).join("\n") || "لا يوجد أفراد آخرون.");
   delete first.fields;
   const pages = [first];
   if (first.description.length > 4000) {
     first.description = first.description.slice(0, 4000);
     for (let offset = 3; offset < lines.length; offset += 20) {
-      pages.push({title:"���� �颩��",color:first.color,description:lines.slice(offset, offset + 20).join("\n")});
+      pages.push({title:"باقي الترتيب",color:first.color,description:lines.slice(offset, offset + 20).join("\n")});
     }
   }
   return {month, ranks, pages};
@@ -89,7 +89,7 @@ async function syncPointsBoard({discord, members, events, previous, saveProgress
   }
   for (let index = board.pages.length; index < messages.length; index++) {
     await discord(route + "/" + messages[index], {method: "PATCH", body: JSON.stringify({
-      content: "���� �� �颩�� �� �驫��� ����.", embeds: [], allowed_mentions: {parse: []}
+      content: "اكتمل عرض الترتيب في الرسائل أعلاه.", embeds: [], allowed_mentions: {parse: []}
     })});
   }
   await saveProgress({channelId: target.channelId, month: board.month, ranks: board.ranks, messages});
