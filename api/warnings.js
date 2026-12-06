@@ -4,8 +4,10 @@ import { discordApiRequest } from "../lib/discord-rest.js";
 import { forwardAuditToDiscord } from "../lib/audit-log.js";
 import { isWebsiteAdmin } from "../lib/portal-admin.js";
 import { deliverPendingAdminAlerts, queueAdminAlert } from "../lib/admin-alerts.js";
+import { resignationIdPattern } from "../lib/resignation-publication.js";
 
 const WARNING_LEVELS = [1, 2];
+const RESIGNATION_PRESERVED_ROLE_IDS = Object.freeze(["1561666360717606993", "1569390325364162650"]);
 export const config = { api: { bodyParser: { sizeLimit: "5mb" } } };
 
 function cookies(header = "") {
@@ -168,6 +170,21 @@ async function requireManager(cfg, user) {
   if (user.isOwner || await isWebsiteAdmin(user)) return;
   throw Object.assign(new Error("يجب امتلاك رتبة Website Admin لإدارة التحذيرات."), { status: 403 });
 }
+async function prepareResignationRoleRemoval(cfg, targetId) {
+  if (targetId === process.env.DISCORD_OWNER_ID) throw Object.assign(new Error("لا يمكن اعتماد استقالة مالك السيرفر."), { status: 403 });
+  const [member, guild] = await Promise.all([discord(cfg, "/guilds/" + cfg.guildId + "/members/" + targetId), loadGuildRoleData(cfg)]);
+  const keep = new Set(RESIGNATION_PRESERVED_ROLE_IDS), roles = [...new Set(member.roles || [])];
+  if (RESIGNATION_PRESERVED_ROLE_IDS.some(id => !guild.byId.has(id))) throw Object.assign(new Error("رتب Activated وFamily غير موجودة."), { status: 409 });
+  const blocked = roles.filter(id => !keep.has(id)).map(id => guild.byId.get(id)).some(role => !role || role.managed || role.position >= guild.botTop.position);
+  if (blocked) throw Object.assign(new Error("رتبة البوت لا تسمح بإزالة كل رتب العضو."), { status: 409 });
+  return { originalRoles: roles, preservedRoles: roles.filter(id => keep.has(id)), removedRoleCount: roles.filter(id => !keep.has(id)).length };
+}
+async function applyResignationRoleRemoval(cfg, id, plan) {
+  await discord(cfg, "/guilds/" + cfg.guildId + "/members/" + id, { method: "PATCH", body: JSON.stringify({ roles: plan.preservedRoles }) });
+  const member = await discord(cfg, "/guilds/" + cfg.guildId + "/members/" + id);
+  if ((member.roles || []).some(role => !RESIGNATION_PRESERVED_ROLE_IDS.includes(role))) throw Object.assign(new Error("Discord لم يؤكد إزالة كل الرتب."), { status: 502 });
+  return { removedRoleCount: plan.removedRoleCount, preservedRoleIds: RESIGNATION_PRESERVED_ROLE_IDS, remainingRoleIds: member.roles || [] };
+}
 async function attentionAlertsApi(req, res, user) {
   if (req.method !== "GET" && req.method !== "POST") {
     res.setHeader("Allow", "GET, POST");
@@ -182,7 +199,16 @@ async function attentionAlertsApi(req, res, user) {
   }
   const cfg = { base, key };
   try {
-    await requireManager(cfg, user);
+    if (req.method === "POST") {
+      if (!requireSameOrigin(req, res)) return;
+      const input = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
+      if (input.action === "submit_resignation_request") {
+        await requireActiveStaff(cfg, user);
+        return await submitResignationRequest(cfg, user, input, res);
+      }
+      await requireManager(cfg, user);
+      if (input.action === "review_resignation_request") return await reviewResignationRequest(cfg, user, input, res);
+    } else await requireManager(cfg, user);
     if (req.method === "GET") {
       const query = new URLSearchParams({
         guild_id: `eq.${guildId}`,
@@ -1873,6 +1899,41 @@ async function submitResignationRequest(cfg, user, body, res) {
   return json(res, 201, { ok: true, request });
 }
 
+async function reviewResignationRequest(cfg, user, body, res) {
+  const id = String(body.id || ""), status = String(body.status || ""), note = typeof body.review_note === "string" ? body.review_note.trim() : "";
+  if (!resignationIdPattern.test(id) || !["approved", "rejected"].includes(status) || (status === "rejected" && note.length < 3) || note.length > 1000) return json(res, 400, { error: "بيانات قرار الاستقالة غير صحيحة." });
+  const response = await db(cfg, "resignation_requests?id=eq." + encodeURIComponent(id) + "&status=eq.pending&select=id,discord_user_id,display_name,member_name,reason,reviewed_at&limit=1");
+  if (!response.ok) return json(res, 503, { error: "تعذّر تحميل طلب الاستقالة." });
+  const [row] = await response.json();
+  if (!row) return json(res, 409, { error: "الطلب غير موجود أو تمت مراجعته." });
+  const stamp = new Date().toISOString();
+  if (status === "rejected") {
+    const update = await db(cfg, "resignation_requests?id=eq." + id + "&status=eq.pending", { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ status, reviewed_by_discord_id: user.id, reviewed_by_name: user.displayName, review_note: note, reviewed_at: stamp, updated_at: stamp, dm_status: "not_sent" }) });
+    if (!update.ok || !(await update.json())[0]) return json(res, 409, { error: "تعذّر حفظ قرار الرفض." });
+    return json(res, 200, { ok: true, request: { ...row, status, reviewed_by_name: user.displayName, review_note: note, reviewed_at: stamp, dm_status: "not_sent" } });
+  }
+  const plan = await prepareResignationRoleRemoval(cfg, row.discord_user_id);
+  const claim = await db(cfg, "resignation_requests?id=eq." + id + "&status=eq.pending&reviewed_at=is.null", { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ reviewed_at: stamp, reviewed_by_discord_id: user.id, reviewed_by_name: user.displayName, updated_at: stamp }) });
+  if (!claim.ok || !(await claim.json())[0]) return json(res, 409, { error: "تعذّر حجز اعتماد الطلب. حدّث القائمة." });
+  let cleanup, roleRemovalStarted = false;
+  try {
+    roleRemovalStarted = true;
+    cleanup = await applyResignationRoleRemoval(cfg, row.discord_user_id, plan);
+    const retired = await rpc(cfg, "complete_resignation_approval", { p_request_id: id, p_claim: stamp, p_actor_id: user.id, p_actor_name: user.displayName || user.username, p_remaining_roles: cleanup.remainingRoleIds });
+    let dmStatus = "not_sent", dmError = null;
+    try {
+      await sendDirectNotice(cfg, row.discord_user_id, { title: "تم اعتماد طلب الاستقالة", description: "تم اعتماد طلب استقالتك من S.W.A.T. REDLINE.", color: 0xD99A24, footer: { text: "S.W.A.T. REDLINE • RESIGNATION" }, timestamp: new Date().toISOString() });
+      dmStatus = "sent";
+    } catch (error) { dmStatus = "failed"; dmError = String(error?.code || error?.status || "delivery_failed").slice(0, 80); }
+    await db(cfg, "resignation_requests?id=eq." + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ dm_status: dmStatus, dm_error: dmError }) }).catch(() => null);
+    return json(res, 200, { ok: true, request: { ...row, ...retired, publish_status: "not_published", dm_status: dmStatus }, publish_required: true });
+  } catch (error) {
+    if (roleRemovalStarted) await discord(cfg, "/guilds/" + cfg.guildId + "/members/" + row.discord_user_id, { method: "PATCH", body: JSON.stringify({ roles: plan.originalRoles }) }).catch(() => {});
+    await db(cfg, "resignation_requests?id=eq." + id + "&reviewed_at=eq." + encodeURIComponent(stamp), { method: "PATCH", body: JSON.stringify({ reviewed_at: null, reviewed_by_discord_id: null, reviewed_by_name: null, updated_at: new Date().toISOString() }) }).catch(() => {});
+    throw error;
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -1933,13 +1994,15 @@ export default async function handler(req, res) {
       return await listResignationRequests(cfg, res);
     }
     if (req.method === "POST") {
-      const input = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return null; } })() : req.body;
-      if (input?.action === "submit_resignation_request") {
-        if (!requireSameOrigin(req, res)) return;
+      if (!requireSameOrigin(req, res)) return;
+      const input = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
+      if (input.action === "submit_resignation_request") {
+        await requireActiveStaff(cfg, user);
         return await submitResignationRequest(cfg, user, input, res);
       }
-    }
-    await requireManager(cfg, user);
+      await requireManager(cfg, user);
+      if (input.action === "review_resignation_request") return await reviewResignationRequest(cfg, user, input, res);
+    } else await requireManager(cfg, user);
     if (req.method === "GET" && new URL(req.url, "https://portal.invalid").searchParams.get("access") === "1") {
       return json(res, 200, { authorized: true });
     }
@@ -1998,7 +2061,6 @@ export default async function handler(req, res) {
       res.setHeader("Allow", "GET, POST");
       return json(res, 405, { error: "طريقة الطلب غير مسموح بها." });
     }
-    if (!requireSameOrigin(req, res)) return;
     const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
     if (body.action === "submit_attendance_leave") await requireActiveStaff(cfg, user);
     else await requireManager(cfg, user);

@@ -5,10 +5,12 @@ import { requireSameOrigin } from "../../lib/request-security.js";
 import { forwardAuditToDiscord } from "../../lib/audit-log.js";
 import { discordApiRequest, isDiscordDeliveryOutcomeAmbiguous } from "../../lib/discord-rest.js";
 import { isWebsiteAdmin, requireActivePortalStaff } from "../../lib/portal-admin.js";
+import { decodeResignationCard, publishResignationCard } from "../../lib/resignation-publication.js";
 import { handleSavedDiscordMessageRequest } from "../../lib/saved-discord-messages.js";
 import { buildRuleDiscordMessages } from "../../lib/rules-discord.js";
 import { buildSiteNoticeDiscordPayload, isSiteNoticeId, normalizeSiteNoticeInput, siteNoticeBatchIsSent, siteNoticeBatchNeedsReview, siteNoticePublicationStatus } from "../../lib/site-notices.js";
 import { resolveNotificationChannelRoute, BLOCKED_AUTOMATIC_NOTIFICATION_CHANNEL_ID } from "../../lib/notification-channel-routing.js";
+
 
 const MAX_RECIPIENTS_PER_BATCH = 200;
 const MAX_NOTIFICATION_IMAGES = 4;
@@ -1251,11 +1253,23 @@ export default async function handler(req, res) {
   if (!requireSameOrigin(req, res)) return;
 
   let body;
-  try {
-    body = await readJsonRequestBody(req);
-  } catch (error) {
-    return res.status(error.status || 400).json({ error: error.message || "Invalid request body." });
+  try { body = await readJsonRequestBody(req); }
+  catch (error) { return res.status(error.status || 400).json({ error: error.message || "Invalid request body." }); }
+
+  if (body.action === "publish_resignation_card") {
+    let image;
+    try { image = decodeResignationCard(body.image_data); }
+    catch (error) { return res.status(error.status || 400).json({ error: error.message }); }
+    const base = String(process.env.SUPABASE_URL || "").replace(/\/+$/, ""), key = process.env.SUPABASE_SERVICE_ROLE_KEY, token = process.env.DISCORD_BOT_TOKEN;
+    if (!base || !key || !token) return res.status(503).json({ error: "تعذّر الاتصال بقاعدة البيانات أو Discord." });
+    const db = (path, init = {}) => fetch(base + "/rest/v1/" + path, { ...init, headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json", ...(init.headers || {}) } });
+    const discord = (path, init = {}) => discordApiRequest(token, path, init, { maxRetries: 2 });
+    try {
+      const result = await publishResignationCard({ db, discord, guildId: String(process.env.DISCORD_GUILD_ID || "@me") }, String(body.resignation_request_id || ""), image);
+      return res.status(200).json({ ok: true, ...result });
+    } catch (error) { return res.status(error.status || 502).json({ error: error.message || "تعذّر نشر البطاقة." }); }
   }
+
   if (String(body.action || "").startsWith("saved_message_")) {
     const config = getConfig();
     if (config.error === "bot_token_missing") return res.status(503).json({ error: "بوت Discord غير متصل." });

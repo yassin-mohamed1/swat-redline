@@ -9859,8 +9859,11 @@ renderAssignments();
   setStatus("resignationAdminStatus","جارٍ حفظ قرار الاستقالة وتنفيذ مزامنة Discord...");
   try{
    await postAction("review_resignation_request",{id:String(id),status,review_note:note});
-   setStatus("resignationAdminStatus",status==="approved"?"تم اعتماد الاستقالة وتنفيذ مسار Discord القديم.":"تم رفض الاستقالة وإرسال القرار.","success");
    await loadPortalResignations();
+   if(status==="approved"){
+    setStatus("resignationAdminStatus","تم اعتماد الطلب وتنفيذ إجراء Discord. جارٍ إرسال بطاقة الاستقالة...","success");
+    await publishApprovedResignationCardPortal(String(id));
+   }else setStatus("resignationAdminStatus","تم رفض الاستقالة.","success");
   }catch(error){setStatus("resignationAdminStatus",error.message,"error");}
  }
  function loadImage(url){
