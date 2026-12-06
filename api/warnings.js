@@ -3151,7 +3151,7 @@ export default async function handler(req, res) {
       try { cardImageBytes = decodeMessageCardImage(body.image_data); }
       catch (error) { return json(res, error.status || 400, { error: error.message || "تعذّر التحقق من صورة الرسالة." }); }
     }
-    if (actionType === "dismissal" && !cardImageBytes) {
+    if (actionType === "dismissal" && !cardImageBytes && body.ops_ai_cardless !== true) {
       return json(res, 400, { error: "يجب تجهيز بطاقة FIRED قبل تنفيذ الفصل." });
     }
     const target = await discord(cfg, "/guilds/" + cfg.guildId + "/members/" + targetId);
