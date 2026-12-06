@@ -42,6 +42,12 @@ function replyButtons(sessionId) {
     new ButtonBuilder().setCustomId("ops_ai_end:" + sessionId).setLabel("إنهاء المحادثة").setStyle(ButtonStyle.Secondary)
   )];
 }
+function operationConfirmButtons(sessionId) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("ops_ai_opconfirm:" + sessionId).setLabel("تأكيد وحفظ في الموقع").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("ops_ai_opcancel:" + sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
+  )];
+}
 function createQuestionModal(sessionId) {
   const prompt = new TextInputBuilder().setCustomId("question").setLabel("اكتب رسالتك إلى OPS AI").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(2000).setPlaceholder("اكتب سؤالك أو طلبك هنا...");
   return new ModalBuilder().setCustomId("ops_ai_submit:" + sessionId).setTitle("محادثة خاصة مؤقتة").addComponents(new ActionRowBuilder().addComponents(prompt));
@@ -69,6 +75,59 @@ function extractChannelName(text) {
   return normalizeChannelName(raw);
 }
 
+function isOperationCreationRequest(text) {
+  const value=String(text||"");
+  if(/(?:مش عايز|لا أريد|لا تنشئ|ما تعملش|متعملش|don't create|do not create).{0,50}(?:عملية|operation)/i.test(value))return false;
+  return /(?:عملية جديدة|إنشاء عملية|انشاء عملية|إضافة عملية|اضافة عملية|اعمل.{0,60}عملية|اعملي.{0,60}عملية|سجل.{0,60}عملية|أنشئ.{0,60}عملية|create.{0,60}operation|add.{0,60}operation)/i.test(value);
+}
+function buildOperationDraft(interaction) {
+  const now=new Date();
+  const salt=crypto.randomUUID().replace(/-/g,"").slice(0,6).toUpperCase();
+  const label=String(interaction.member?.displayName||interaction.user.globalName||interaction.user.username||"عضو").slice(0,100);
+  return {
+    id:"OP-"+now.getTime().toString().slice(-8)+"-"+salt,
+    name:"عملية ضبط مشتبه به | FiveM RP",
+    description:"سجل عملية داخل سيرفر FiveM RP للتعامل مع مشتبه به ضمن سيناريو لعب.",
+    details:"النطاق: FiveM RP داخل اللعبة فقط.\nالهدف: مشتبه به غير محدد الاسم.\nالموقع: يحدده المسؤول داخل اللعبة قبل بدء السيناريو.\nهذا سجل توثيقي ولا يتضمن عنوانًا واقعيًا أو تعليمات ميدانية حقيقية.",
+    startMode:"now",
+    startAt:now.toISOString(),
+    scheduledAt:null,
+    createdAt:now.toISOString(),
+    owner:label,
+    createdByDiscordId:String(interaction.user.id),
+    status:"جارية",
+    time:now.toLocaleString("ar-SA",{timeZone:"Asia/Riyadh",dateStyle:"medium",timeStyle:"short"})+" (الرياض)"
+  };
+}
+async function saveOperationToPortal(interaction,config,operation) {
+  const base=String(config.supabaseUrl||"").replace(/\\/+$/,"");
+  const key=String(config.supabaseServiceRoleKey||"");
+  if(!base||!key)throw new Error("اتصال حفظ العمليات في الموقع غير مُعد. لم يتم حفظ العملية.");
+  const headers={apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"};
+  const endpoint=base+"/rest/v1/app_state";
+  for(let attempt=0;attempt<3;attempt++){
+    const read=await fetch(endpoint+"?id=eq.main&select=data,updated_at&limit=1",{headers,signal:AbortSignal.timeout(12000)});
+    if(!read.ok)throw new Error("تعذر قراءة سجل العمليات من الموقع.");
+    const rows=await read.json(),current=rows[0];
+    if(!current||!current.updated_at)throw new Error("سجل بيانات الموقع الرئيسي غير متاح.");
+    const data=current.data&&typeof current.data==="object"?current.data:{};
+    const operations=Array.isArray(data.operations)?data.operations:[];
+    const existing=operations.find(item=>String(item?.id||"")===String(operation.id));
+    if(existing)return existing;
+    const nextData={...data,operations:[operation,...operations]};
+    const filter=new URLSearchParams({id:"eq.main",updated_at:"eq."+current.updated_at});
+    const nextUpdatedAt=new Date(Math.max(Date.now(),Date.parse(current.updated_at)+1)).toISOString();
+    const write=await fetch(endpoint+"?"+filter.toString(),{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify({data:nextData,updated_at:nextUpdatedAt,updated_by:operation.owner}),signal:AbortSignal.timeout(12000)});
+    if(!write.ok)throw new Error("تعذر حفظ العملية في الموقع.");
+    const saved=await write.json();
+    if(!saved.length)continue;
+    const auditEvent={actor_discord_id:String(interaction.user.id),actor_name:operation.owner,action:"create",entity_type:"portal_operations",entity_id:operation.id,details:{type:"إضافة",detail:"إضافة «"+operation.name+"» إلى العمليات",ref:operation.id,collection:"operations",collection_label:"العمليات",target_name:operation.name}};
+    const audit=await fetch(base+"/rest/v1/audit_logs",{method:"POST",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify(auditEvent),signal:AbortSignal.timeout(12000)}).catch(()=>null);
+    if(!audit?.ok)console.warn("ops_ai_operation_audit_write_failed",{status:audit?.status||null});
+    return operation;
+  }
+  throw new Error("تغيّرت بيانات الموقع أثناء الحفظ. العملية لم تُحفظ؛ جرّب مرة أخرى.");
+}
 async function createPrivateChannel(interaction, name) {
   const guild = interaction.guild;
   const botMember = guild.members.me || await guild.members.fetchMe();
@@ -119,7 +178,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{await interaction.showModal(createQuestionModal(sessionId));}catch(error){sessions.delete(sessionId);log("ops_ai_modal_open_failed",{status:error?.code||error?.status||null});}
     return true;
   }
-  const match=/^ops_ai_(ask|end|submit):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
+  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
   if(!match)return false;
   const [,action,sessionId]=match,session=getSession(sessionId,interaction.user.id);
   if(action==="end"){
@@ -131,6 +190,34 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     await interaction.reply({content:"انتهت الجلسة المؤقتة. اضغط زر فتح محادثة خاصة وابدأ من جديد.",flags:MessageFlags.Ephemeral}).catch(()=>{});
     return true;
   }
+  if((action==="opconfirm"||action==="opcancel")&&interaction.isButton()){
+    if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId)){
+      await interaction.reply({content:"تنفيذ تعديلات الموقع عبر OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.",flags:MessageFlags.Ephemeral}).catch(()=>{});
+      return true;
+    }
+    await interaction.deferUpdate().catch(()=>null);
+    if(action==="opcancel"){
+      session.pendingOperation=null;
+      await interaction.editReply({content:"تم إلغاء حفظ العملية.",components:replyButtons(sessionId)}).catch(()=>{});
+      return true;
+    }
+    if(!session.pendingOperation){
+      await interaction.editReply({content:"انتهت مسودة العملية. أرسل الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});
+      return true;
+    }
+    try{
+      const saved=await saveOperationToPortal(interaction,config,session.pendingOperation);
+      session.pendingOperation=null;
+      const confirmation="✅ تم حفظ العملية **"+saved.name+"** في سجل العمليات بالموقع، وحالتها: **"+saved.status+"**. السجل خاص بسيناريو FiveM RP.";
+      session.messages.push({role:"assistant",content:confirmation});
+      await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+      log("ops_ai_operation_saved",{operationId:saved.id,userId:interaction.user.id});
+    }catch(error){
+      const message=cleanText(error?.message||"تعذر حفظ العملية.",1800);
+      await interaction.editReply({content:message,components:operationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+    }
+    return true;
+  }
   if(action==="ask"&&interaction.isButton()){
     await interaction.showModal(createQuestionModal(sessionId)).catch(()=>{});
     return true;
@@ -140,6 +227,14 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const question=cleanText(interaction.fields.getTextInputValue("question"),2000).trim();
       if(!question)throw new Error("اكتب رسالتك أولًا.");
+      if(isOperationCreationRequest(question)){
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إنشاء أو تعديل سجلات الموقع من OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.");
+        const operation=buildOperationDraft(interaction);
+        session.pendingOperation=operation;
+        const preview="هحفظ سجل عملية **داخل FiveM RP فقط**:\n**الاسم:** "+operation.name+"\n**الحالة:** جارية\n**الموقع:** يتحدد داخل اللعبة بواسطة المسؤول.\nمش هيتضمن السجل أي عنوان واقعي أو تعليمات ميدانية حقيقية. اضغط تأكيد للحفظ في الموقع.";
+        await interaction.editReply({content:preview,components:operationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
       const isAdmin=hasWebsiteAdmin(interaction,roleId);
       session.messages.push({role:"user",content:question});
       const createRequested=isChannelCreationRequest(question);
