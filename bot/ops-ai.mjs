@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, PermissionFlagsBits } from "discord.js";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { generateOpsAiReply, getOpsAiSettings } from "./ops-ai-provider.mjs";
 
 const PANEL_BUTTON = "ops_ai_open_private";
@@ -405,9 +405,76 @@ function pointsConfirmButtons(sessionId) {
     new ButtonBuilder().setCustomId("ops_ai_pointscancel:"+sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
   )];
 }
+function disciplinaryIntent(text) {
+  const value=String(text||"");
+  if(/(?:مش\\s+عارف\\s+(?:يعمل|يقدر)|مش\\s+بيقدر|لا\\s+يستطيع|مجرد\\s+(?:صياغة|نص)|ما\\s+تنفذش|لا\\s+تنفذ)/i.test(value))return null;
+  const dismissal=/(?:\\bfire\\b|\\bdismiss(?:al)?\\b|فصل|افصل|إنهاء\\s+عضوية)/i.test(value);
+  const warning=/(?:\\bwarn(?:ing)?\\b|إنذار|انذار|تحذير)/i.test(value);
+  if(dismissal&&warning)return {ambiguous:true};
+  if(!dismissal&&!warning)return null;
+  const action=dismissal?"dismiss":"issue";
+  let level=null;
+  const number=normalizeArabicDigits(value).match(/(?:warn(?:ing)?|إنذار|انذار|تحذير)\\s*(?:رقم\\s*)?([123])/i);
+  if(number)level=Number(number[1]);
+  if(!level&&/(?:التحذير|الإنذار|الانذار)?\\s*(?:الأول|الاول|أول|اول|first)/i.test(value))level=1;
+  if(!level&&/(?:التحذير|الإنذار|الانذار)?\\s*(?:الثاني|تاني|الثانى|second)/i.test(value))level=2;
+  return {action,level};
+}
+function disciplinaryConfirmButtons(sessionId) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("ops_ai_disciplineconfirm:"+sessionId).setLabel("تأكيد تنفيذ الإجراء").setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId("ops_ai_disciplinecancel:"+sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
+  )];
+}
+function parseDisciplinaryJson(content) {
+  const value=String(content||"").trim().replace(/^\x60\x60\x60(?:json)?\\s*/i,"").replace(/\\s*\x60\x60\x60$/,"");
+  try{return JSON.parse(value);}catch{throw new Error("ما قدرتش أقرأ تفاصيل الإجراء التأديبي. وضّح اسم العضو والسبب.");}
+}
+async function prepareDisciplinaryDraft(question,interaction,config,settings,intent) {
+  const answer=await generateOpsAiReply({
+    messages:[{role:"user",content:question}],
+    user:{id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.username,isWebsiteAdmin:true},
+    settings,
+    taskInstruction:"استخرج بيانات إجراء تأديبي مطلوب داخل سيرفر FiveM RP. أخرج JSON صالحًا فقط بالمفاتيح memberQuery, reason, details. لا تخترع اسمًا أو سببًا أو تفاصيل. memberQuery هو اسم Discord كما ذكره المستخدم، reason سبب مختصر ذكره صراحة، details تفاصيل إضافية ذكرها صراحة أو نص فارغ. لا تغيّر نوع الإجراء أو مستواه؛ النوع والمستوى محددان خارجيًا. الطلب الأصلي: "+question
+  });
+  const parsed=parseDisciplinaryJson(answer);
+  const memberQuery=String(parsed.memberQuery||"").trim();
+  const reason=String(parsed.reason||"").trim();
+  const details=String(parsed.details||"").trim();
+  const missing=[];
+  if(!memberQuery)missing.push("اسم العضو كما يظهر في Discord");
+  if(intent.action==="issue"&&![1,2].includes(intent.level))missing.push("مستوى الإنذار (1 أو 2)");
+  if(!reason)missing.push("سبب الإجراء");
+  if(missing.length)return {missing};
+  if(reason.length>1000||details.length>3000)throw new Error("سبب الإجراء أو تفاصيله أطول من الحد المسموح.");
+  const members=await interaction.guild.members.fetch();
+  const query=normalizePointsName(memberQuery);
+  const directId=memberQuery.match(/^<?@!?(\\d{15,22})>?$/)?.[1];
+  let matches=directId?[members.get(directId)].filter(Boolean):[...members.values()].filter(member=>{
+    const names=[member.displayName,member.user?.globalName,member.user?.username,member.nickname].filter(Boolean).map(normalizePointsName);
+    return names.some(name=>name===query||(query.length>=3&&(name.includes(query)||query.includes(name))));
+  });
+  if(matches.length===0)return {notFound:true,memberQuery};
+  if(matches.length>1)return {ambiguous:true,candidates:matches.slice(0,12).map(m=>({id:m.id,name:m.displayName||m.user.username,username:m.user.username}))};
+  const member=matches[0];
+  return {action:intent.action,warningLevel:intent.action==="dismiss"?3:intent.level,memberId:String(member.id),memberName:String(member.displayName||member.user.username),reason,details,requestId:crypto.randomUUID(),cardless:intent.action==="dismiss"};
+}
+async function submitDisciplinaryAction(interaction,config,draft) {
+  const base=String(config.siteUrl||"").replace(/\\/+$/,"");
+  if(!base||!config.token)throw new Error("اتصال OPS AI بالموقع غير مُعد؛ ما اتنفذش الإجراء.");
+  const body={actor_id:String(interaction.user.id),actor_name:String(interaction.member?.displayName||interaction.user.globalName||interaction.user.username),actor_role_id:config.websiteAdminRoleId,action:draft.action,warning_level:draft.warningLevel,discord_user_id:draft.memberId,reason:draft.reason,details:draft.details,request_id:draft.requestId,...(draft.cardless?{ops_ai_cardless:true}:{})};
+  const timestamp=String(Date.now()),serialized=JSON.stringify(body);
+  const signature=createHmac("sha256",config.token).update(timestamp+"."+serialized).digest("hex");
+  const response=await fetch(base+"/api/ops-ai-actions",{method:"POST",headers:{"Content-Type":"application/json","x-ops-ai-timestamp":timestamp,"x-ops-ai-signature":signature},body:serialized,signal:AbortSignal.timeout(20000)});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.ok)throw new Error(result.error||"الموقع لم يؤكد تنفيذ الإجراء.");
+  return result;
+}
+
 
 function isOtherExplicitOpsTask(text) {
-  return isPointAdjustmentRequest(text) ||
+  return disciplinaryIntent(text) !== null ||
+    isPointAdjustmentRequest(text) ||
     isPortalResignationRequest(text) ||
     isPortalReportDraftRequest(text) ||
     isPortalAnnouncementDraftRequest(text) ||
@@ -894,7 +961,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{await interaction.showModal(createQuestionModal(sessionId));}catch(error){sessions.delete(sessionId);log("ops_ai_modal_open_failed",{status:error?.code||error?.status||null});}
     return true;
   }
-  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel|resignconfirm|resigncancel|leaveconfirm|leavecancel|pointsconfirm|pointscancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
+  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel|resignconfirm|resigncancel|leaveconfirm|leavecancel|pointsconfirm|pointscancel|disciplineconfirm|disciplinecancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
   if(!match)return false;
   const [,action,sessionId]=match,session=getSession(sessionId,interaction.user.id);
   if(action==="end"){
@@ -904,6 +971,39 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
   }
   if(!session){
     await interaction.reply({content:"انتهت الجلسة المؤقتة. اضغط زر فتح محادثة خاصة وابدأ من جديد.",flags:MessageFlags.Ephemeral}).catch(()=>{});
+    return true;
+  }
+
+  if((action==="disciplineconfirm"||action==="disciplinecancel")&&interaction.isButton()){
+    if(!hasWebsiteAdmin(interaction,config.websiteAdminRoleId)){
+      await interaction.reply({content:"تنفيذ التحذير أو الفصل عبر OPS AI متاح لمالك السيرفر أو مسؤول الموقع فقط.",flags:MessageFlags.Ephemeral}).catch(()=>{});
+      return true;
+    }
+    await interaction.deferUpdate().catch(()=>null);
+    if(action==="disciplinecancel"){
+      session.pendingDisciplinary=null;session.pendingDisciplinaryQuestion=null;
+      await interaction.editReply({content:"تم إلغاء الإجراء التأديبي؛ لم يتغير شيء في Discord أو الموقع.",components:replyButtons(sessionId)}).catch(()=>{});
+      return true;
+    }
+    if(!session.pendingDisciplinary){
+      await interaction.editReply({content:"انتهت مسودة الإجراء. أرسل الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});
+      return true;
+    }
+    try{
+      const draft=session.pendingDisciplinary;
+      const result=await submitDisciplinaryAction(interaction,config,draft);
+      session.pendingDisciplinary=null;session.pendingDisciplinaryQuestion=null;
+      const message=draft.action==="dismiss"
+        ?"✅ تم تنفيذ **الفصل** للعضو **"+cleanText(draft.memberName,100)+"** وتسجيله في النظام."
+        :"✅ تم تسجيل **الإنذار "+draft.warningLevel+"** للعضو **"+cleanText(draft.memberName,100)+"** وتطبيقه في النظام.";
+      const delivery=result.dm_status==="sent"?" وتم إرسال الإشعار الخاص.":result.dm_status==="failed"?" لكن تعذّر إرسال الإشعار الخاص.":"";
+      const confirmation=message+delivery;
+      session.messages.push({role:"assistant",content:confirmation});
+      await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+      log("ops_ai_disciplinary_action_completed",{actionId:result.action_id,userId:interaction.user.id,action:draft.action,level:draft.warningLevel,targetId:draft.memberId});
+    }catch(error){
+      await interaction.editReply({content:cleanText(error?.message||"تعذر تنفيذ الإجراء التأديبي.",1800),components:disciplinaryConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+    }
     return true;
   }
   if((action==="pointsconfirm"||action==="pointscancel")&&interaction.isButton()){
@@ -1048,6 +1148,42 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         const preview="هسجل طلب إجازة باسم **"+cleanText(interaction.member?.displayName||interaction.user.username,100)+"**، الاسم العسكري: **"+cleanText(draft.militaryName,100)+"**، المدة: **"+draft.durationDays+" يوم**، والسبب: "+cleanText(draft.reason,700)+"\nالطلب هيتسجل **قيد المراجعة فقط**؛ الإدارة هي اللي تقرر."+testNote+"\nاضغط تأكيد الإرسال لو عايز أسجله.";
         await interaction.editReply({content:preview,components:leaveConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       };
+
+      const requestedDiscipline=disciplinaryIntent(question);
+      if(requestedDiscipline?.ambiguous)throw new Error("حدد طلبًا واحدًا: إنذار 1 أو إنذار 2 أو فصل.");
+      if(requestedDiscipline||session.pendingDisciplinaryQuestion){
+        if(!hasWebsiteAdmin(interaction,config.websiteAdminRoleId))throw new Error("تنفيذ التحذير أو الفصل عبر OPS AI متاح لمالك السيرفر أو مسؤول الموقع فقط.");
+        const combined=session.pendingDisciplinaryQuestion?session.pendingDisciplinaryQuestion+"\\nتوضيح المستخدم: "+question:question;
+        const intent=disciplinaryIntent(combined);
+        if(!intent||intent.ambiguous)throw new Error("حدد نوع الإجراء بوضوح: إنذار 1 أو إنذار 2 أو فصل.");
+        const settings=await getOpsAiSettings();
+        const draft=await prepareDisciplinaryDraft(combined,interaction,config,settings,intent);
+        if(draft.missing){
+          session.pendingDisciplinaryQuestion=combined;
+          const message="عشان أنفذ الإجراء على الشخص الصح، ناقصني: **"+draft.missing.join("، ")+"**. ابعت البيانات الناقصة في رسالة واحدة.";
+          session.messages.push({role:"user",content:question},{role:"assistant",content:message});
+          await interaction.editReply({content:message,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+          return true;
+        }
+        if(draft.notFound){
+          session.pendingDisciplinaryQuestion=combined;
+          const message="مش لاقي عضوًا مطابقًا للاسم **"+cleanText(draft.memberQuery,100)+"** في السيرفر. ابعت اسمه الظاهر أو منشنه.";
+          await interaction.editReply({content:message,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+          return true;
+        }
+        if(draft.ambiguous){
+          session.pendingDisciplinaryQuestion=combined;
+          const message="لقيت أكتر من عضو بالاسم ده. ابعت منشن الشخص أو اسم Discord كاملًا: "+draft.candidates.map(x=>"<@"+x.id+">").join("، ");
+          await interaction.editReply({content:message,components:replyButtons(sessionId),allowedMentions:{parse:[],users:[]}}).catch(()=>{});
+          return true;
+        }
+        session.pendingDisciplinaryQuestion=null;
+        session.pendingDisciplinary=draft;
+        const actionLabel=draft.action==="dismiss"?"فصل":"إنذار "+draft.warningLevel;
+        const preview="هينفذ OPS AI الإجراء التالي بعد تأكيدك:\\n**الإجراء:** "+actionLabel+"\\n**العضو:** "+cleanText(draft.memberName,100)+"\\n**السبب:** "+cleanText(draft.reason,600)+(draft.details?"\\n**التفاصيل:** "+cleanText(draft.details,500):"")+(draft.cardless?"\\nسيصل إشعار Discord كرسالة رسمية من دون بطاقة صورة.":"")+"\\nاضغط تأكيد التنفيذ لو عايز أكمل. ما فيش تغيير هيحصل قبل التأكيد.";
+        await interaction.editReply({content:preview,components:disciplinaryConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
       if(isPointAdjustmentRequest(question)||session.pendingPointQuestion){
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("تسجيل النقاط بالموقع عبر OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.");
         const settings=await getOpsAiSettings();
