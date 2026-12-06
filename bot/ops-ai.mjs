@@ -48,6 +48,12 @@ function operationConfirmButtons(sessionId) {
     new ButtonBuilder().setCustomId("ops_ai_opcancel:" + sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
   )];
 }
+function resignationConfirmButtons(sessionId) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("ops_ai_resignconfirm:" + sessionId).setLabel("تأكيد إرسال الطلب للمراجعة").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("ops_ai_resigncancel:" + sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
+  )];
+}
 function createQuestionModal(sessionId) {
   const prompt = new TextInputBuilder().setCustomId("question").setLabel("اكتب رسالتك إلى OPS AI").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(2000).setPlaceholder("اكتب سؤالك أو طلبك هنا...");
   return new ModalBuilder().setCustomId("ops_ai_submit:" + sessionId).setTitle("محادثة خاصة مؤقتة").addComponents(new ActionRowBuilder().addComponents(prompt));
@@ -271,6 +277,12 @@ function isPortalDailyCommandCreateRequest(text) {
   const explicitlyNew = /(?:أمر|امر|أوامر اليوم|اوامر اليوم).{0,45}(?:جديد|جديدة|إضافة|اضافة|تضيف|أضيف|اضيف|أنشئ|اعمل|اعملي|تعملي)/i.test(value);
   return asksForCommand && asksForPortal && (asksToCreate || explicitlyNew);
 }
+function isPortalResignationRequest(text) {
+  const value = String(text || "");
+  if (/(?:مجرد\\s+(?:اكتب|صياغة)|اكتب\\s+(?:نموذج|نص)|عايز\\s+صيغة|مش\\s+عايز\\s+استقيل|مش\\s+استقالة\\s+حقيقية|لا\\s+تسجل|من\\s+غير\\s+حفظ)/i.test(value)) return false;
+  const asksToSubmit = /(?:قدّم|قدم|أقدم|اقدم|اعمل|اعملي|تعملي|تعمل|سجل|ابعت|ابعث|إرسال|ارسال|submit|send)/i.test(value);
+  return asksToSubmit && /(?:طلب\\s+استقالة|استقالة|استقالتي|resignation)/i.test(value);
+}
 function parseDailyCommandContent(content) {
   const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
   let parsed;
@@ -326,6 +338,87 @@ async function saveDailyCommandToPortal(interaction, config, command) {
     return command;
   }
   throw new Error("تغيّرت بيانات الموقع أثناء الحفظ. الأمر ما اتحفظش؛ جرّب تاني.");
+}
+function parseResignationDraft(content, interaction, question) {
+  const value = String(content || "").trim().replace(/^\\`\\`\\`(?:json)?\\s*/i, "").replace(/\\s*\\`\\`\\`$/, "");
+  let parsed;
+  try { parsed = JSON.parse(value); } catch { throw new Error("ما جهزتش الطلب لأن سبب الاستقالة ما وصلش بالتنسيق المطلوب. جرّب تاني."); }
+  const reason = cleanText(parsed.reason, 1800).trim();
+  if (reason.length < 3) throw new Error("محتاج أعرف سبب الاستقالة قبل ما أجهز الطلب.");
+  const isTest = /(?:اختبار|تجربة|مش عايز استقيل|مش استقالة حقيقية)/i.test(question);
+  const displayName = String(interaction.member?.displayName || interaction.user.globalName || interaction.user.username || "").trim();
+  if (displayName.length < 2) throw new Error("ماقدرتش أحدد اسم حسابك في Discord لتسجيل الطلب.");
+  return { memberName: cleanText(displayName, 100), reason: isTest ? "اختبار OPS AI فقط — لا يعبّر عن رغبة حقيقية بالاستقالة، ولا يُعتمد. السبب المذكور للاختبار: " + reason : reason, isTest };
+}
+async function submitResignationToPortal(interaction, config, draft) {
+  const base = String(config.supabaseUrl || "").replace(/\\/+$/, "");
+  const key = String(config.supabaseServiceRoleKey || "");
+  if (!base || !key) throw new Error("اتصال حفظ طلبات الاستقالة غير مُعد. ما اتسجلش أي طلب.");
+  const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
+  const profileUrl = base + "/rest/v1/staff_profiles?" + new URLSearchParams({
+    discord_user_id: "eq." + String(interaction.user.id),
+    select: "display_name,username,avatar_url,is_active,is_banned",
+    limit: "1"
+  }).toString();
+  const profileResponse = await fetch(profileUrl, { headers, signal: AbortSignal.timeout(12000) });
+  if (!profileResponse.ok) throw new Error("تعذر التحقق من حسابك في سجل الموظفين.");
+  const [profile] = await profileResponse.json();
+  if (!profile || !profile.is_active || profile.is_banned) throw new Error("لا يمكن إرسال طلب الاستقالة إلا من حساب موظف نشط في السيرفر.");
+  const requestsUrl = base + "/rest/v1/resignation_requests";
+  const duplicateResponse = await fetch(requestsUrl + "?" + new URLSearchParams({
+    discord_user_id: "eq." + String(interaction.user.id),
+    status: "eq.pending",
+    select: "id",
+    limit: "1"
+  }).toString(), { headers, signal: AbortSignal.timeout(12000) });
+  if (!duplicateResponse.ok) throw new Error("تعذر التحقق من وجود طلب استقالة سابق.");
+  if ((await duplicateResponse.json()).length) throw new Error("عندك بالفعل طلب استقالة قيد المراجعة. راجعه من قسم الاستقالات بالموقع.");
+  const now = new Date().toISOString();
+  const memberName = cleanText(profile.display_name || draft.memberName || interaction.user.username, 100).trim();
+  const insert = await fetch(requestsUrl, {
+    method: "POST",
+    headers: { ...headers, Prefer: "return=representation" },
+    body: JSON.stringify({
+      discord_user_id: String(interaction.user.id),
+      display_name: cleanText(profile.display_name || interaction.user.globalName || interaction.user.username, 120),
+      member_name: memberName,
+      reason: cleanText(draft.reason, 2000).trim(),
+      status: "pending",
+      source: "discord",
+      avatar_url: profile.avatar_url || interaction.user.displayAvatarURL({ extension: "png", size: 256 }),
+      discord_channel_id: String(interaction.channelId),
+      discord_interaction_id: String(interaction.id),
+      submitted_at: now
+    }),
+    signal: AbortSignal.timeout(12000)
+  });
+  if (insert.status === 409) throw new Error("عندك بالفعل طلب استقالة قيد المراجعة.");
+  if (!insert.ok) throw new Error("تعذر حفظ طلب الاستقالة في سجل الموقع.");
+  const [request] = await insert.json();
+  if (!request?.id) throw new Error("ماقدرتش أتأكد إن الطلب اتحفظ.");
+  const actorName = cleanText(profile.display_name || interaction.user.username, 120);
+  const audit = await fetch(base + "/rest/v1/audit_logs", {
+    method: "POST",
+    headers: { ...headers, Prefer: "return=minimal" },
+    body: JSON.stringify({
+      actor_discord_id: String(interaction.user.id),
+      actor_name: actorName,
+      action: "create",
+      entity_type: "resignation_request",
+      entity_id: String(request.id),
+      details: {
+        type: "تسجيل طلب استقالة عبر OPS AI",
+        detail: "تسجيل طلب استقالة جديد للحساب نفسه بحالة قيد المراجعة.",
+        ref: String(request.id),
+        collection: "resignation_requests",
+        collection_label: "طلبات الاستقالات",
+        target_name: memberName
+      }
+    }),
+    signal: AbortSignal.timeout(10000)
+  }).catch(() => null);
+  if (!audit?.ok) console.warn("ops_ai_resignation_audit_write_failed", { status: audit?.status || null });
+  return request;
 }
 function parseLawContent(content) {
   const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
@@ -489,7 +582,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{await interaction.showModal(createQuestionModal(sessionId));}catch(error){sessions.delete(sessionId);log("ops_ai_modal_open_failed",{status:error?.code||error?.status||null});}
     return true;
   }
-  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
+  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel|resignconfirm|resigncancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
   if(!match)return false;
   const [,action,sessionId]=match,session=getSession(sessionId,interaction.user.id);
   if(action==="end"){
@@ -529,6 +622,31 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     }
     return true;
   }
+  if((action==="resignconfirm"||action==="resigncancel")&&interaction.isButton()){
+    await interaction.deferUpdate().catch(()=>null);
+    if(action==="resigncancel"){
+      session.pendingResignation=null;
+      await interaction.editReply({content:"تم إلغاء طلب الاستقالة قبل تسجيله.",components:replyButtons(sessionId)}).catch(()=>{});
+      return true;
+    }
+    if(!session.pendingResignation){
+      await interaction.editReply({content:"انتهت مسودة طلب الاستقالة. أرسل الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});
+      return true;
+    }
+    try{
+      const saved=await submitResignationToPortal(interaction,config,session.pendingResignation);
+      const isTest=session.pendingResignation.isTest;
+      session.pendingResignation=null;
+      const confirmation=(isTest?"🧪 تم تسجيل **طلب اختبار** باسمك":"✅ تم تسجيل طلب الاستقالة باسمك")+" **"+cleanText(saved.member_name,100)+"** كـ**قيد المراجعة** في قسم الاستقالات. ما اتوافقش عليه، ومش هيتنفذ أي إجراء قبل مراجعة الإدارة.";
+      session.messages.push({role:"assistant",content:confirmation});
+      await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+      log("ops_ai_resignation_request_saved",{requestId:saved.id,userId:interaction.user.id,isTest});
+    }catch(error){
+      const message=cleanText(error?.message||"تعذر تسجيل طلب الاستقالة.",1800);
+      await interaction.editReply({content:message,components:resignationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+    }
+    return true;
+  }
   if(action==="ask"&&interaction.isButton()){
     await interaction.showModal(createQuestionModal(sessionId)).catch(()=>{});
     return true;
@@ -538,6 +656,22 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const question=cleanText(interaction.fields.getTextInputValue("question"),2000).trim();
       if(!question)throw new Error("اكتب رسالتك أولًا.");
+      if(isPortalResignationRequest(question)){
+        const settings=await getOpsAiSettings();
+        const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:hasWebsiteAdmin(interaction,roleId)};
+        const content=await generateOpsAiReply({
+          messages:[{role:"user",content:question}],
+          user,
+          settings,
+          taskInstruction:"استخرج سبب الاستقالة المذكور صراحةً في رسالة المستخدم فقط. لا تضف سببًا من عندك ولا تخترع تفاصيل. أخرج JSON صالحًا فقط بالمفتاح reason. إذا ذكر المستخدم أن هذا اختبار أو أنه لا يريد الاستقالة فعليًا، احتفظ بهذه المعلومة ضمن صياغة السبب كعلامة واضحة «اختبار OPS AI فقط — لا يعبّر عن رغبة حقيقية بالاستقالة، ولا يُعتمد». لا تقدم الطلب بنفسك ولا تكتب تحية أو شرحًا."
+        });
+        const draft=parseResignationDraft(content,interaction,question);
+        session.pendingResignation=draft;
+        const testNote=draft.isTest?"\n⚠️ ده **اختبار**؛ هيتسجل بعلامة واضحة «لا يُعتمد» ويظل قيد المراجعة.":"";
+        const preview="هسجل طلب استقالة باسم حسابك **"+cleanText(draft.memberName,100)+"**، والسبب: "+cleanText(draft.reason,900)+"\nهيتسجل **قيد المراجعة فقط**؛ مش هيتوافق عليه تلقائيًا."+testNote+"\nاضغط تأكيد الإرسال لو عايز تسجل الطلب.";
+        await interaction.editReply({content:preview,components:resignationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
       if(isPortalDailyCommandCreateRequest(question)){
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إضافة الأوامر اليومية للموقع عبر OPS AI متاحة لحاملي رتبة 👑 المصرّح بها فقط.");
         const settings=await getOpsAiSettings();
