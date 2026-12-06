@@ -54,15 +54,19 @@ export async function generateOpsAiReply({ messages, user, settings }) {
         content: String(item.content || "").slice(0, MAX_MESSAGE_LENGTH)
       }))],
       temperature: 0.3,
-      reasoning_effort: "none",
+      reasoning_effort: "low",
       max_tokens: 350
     }),
     signal: AbortSignal.timeout(45000)
   });
   if (!response.ok) {
-    if ([401, 403].includes(response.status)) throw Object.assign(new Error("رفض مزود الذكاء الاصطناعي مفتاح الاتصال."), { status: 503 });
-    if (response.status === 429) throw Object.assign(new Error("وصل مزود الذكاء الاصطناعي إلى حد الاستخدام. حاول لاحقًا."), { status: 503 });
-    throw Object.assign(new Error("تعذر الحصول على رد من مزود الذكاء الاصطناعي."), { status: 502 });
+    const raw = await response.text().catch(() => "");
+    let detail = "";
+    try { detail = String(JSON.parse(raw)?.error?.message || ""); } catch {}
+    detail = detail.replace(/[\\u0000-\\u001f]/g, " ").slice(0, 240);
+    if ([401, 403].includes(response.status)) throw Object.assign(new Error("Gemini رفض مفتاح الاتصال (HTTP " + response.status + ")."), { status: 503 });
+    if (response.status === 429) throw Object.assign(new Error("وصل Gemini إلى حد الاستخدام (HTTP 429). حاول لاحقًا."), { status: 503 });
+    throw Object.assign(new Error("رد Gemini بخطأ HTTP " + response.status + (detail ? ": " + detail : ".")), { status: 502 });
   }
   const data = await response.json();
   const answer = String(data?.choices?.[0]?.message?.content || "").trim();
