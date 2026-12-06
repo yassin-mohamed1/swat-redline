@@ -253,6 +253,7 @@ async function saveAnnouncementToPortal(interaction, config, announcement) {
 }
 function isPortalLawCreateRequest(text) {
   const value = String(text || "");
+  if (/(?:تقرير|تقارير|report)/i.test(value)) return false;
   if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للنسخ\s+فقط|من\s+غير\s+حفظ|مش\s+عايز.*قانون|لا\s+تنشئ.*قانون)/i.test(value)) return false;
   const asksForLaw = /(?:قانون|قوانين|law|laws)/i.test(value);
   const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|portal)/i.test(value);
