@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, PermissionFlagsBits } from "discord.js";
-import { generateOpsAiReply, getOpsAiSettings } from "../lib/ops-ai.mjs";
+import { generateOpsAiReply, getOpsAiSettings } from "./ops-ai-provider.mjs";
 
 const PANEL_BUTTON = "ops_ai_open_private";
 const sessions = new Map();
