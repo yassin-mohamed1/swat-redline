@@ -304,7 +304,7 @@ function normalizeArabicDigits(value) {
 }
 function isPointAdjustmentRequest(text) {
   const value = String(text || "");
-  const hasPointTerm = /(?:نقط(?:ة|ه|ات)?|رصيد\\s+النقاط|points?)/i.test(value);
+  const hasPointTerm = /(?:نقط(?:ة|ه|ات)?|رصيد\s+النقاط|points?)/i.test(value);
   const hasAction = /(?:عايز|عايزة|محتاج|ضيف|أضيف|اضيف|ادي|ادّي|اعط|اعطي|تدي|امنح|منح|خصم|أخصم|اسجل|سجل|لعضو|give|add|deduct)/i.test(value);
   return hasPointTerm && hasAction;
 }
@@ -377,7 +377,8 @@ async function prepareSheriffPointsDraft(question, interaction, config, settings
   if(!reason)return {missing:"النشاط أو المخالفة المقصودة من قائمة النقاط",roster};
   const evidence=String(parsed.evidence||"").trim()||String(question).trim();
   if(evidence.length<3)return {missing:"التوثيق أو وصف الدليل",roster};
-  const normalizedRequested=parsed.requestedPoints==null?"":normalizeArabicDigits(parsed.requestedPoints);\n  const requestedPoints=normalizedRequested!==""&&Number.isInteger(Number(normalizedRequested))?Number(normalizedRequested):null;
+  const normalizedRequested=parsed.requestedPoints==null?"":normalizeArabicDigits(parsed.requestedPoints);
+  const requestedPoints=normalizedRequested!==""&&Number.isInteger(Number(normalizedRequested))?Number(normalizedRequested):null;
   const now=new Date();
   const month=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit"}).format(now);
   const memberId=String(member.discord_user_id);
