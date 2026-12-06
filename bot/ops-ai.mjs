@@ -286,17 +286,15 @@ function isPortalDailyCommandCreateRequest(text) {
 }
 function isPortalResignationRequest(text) {
   const value = String(text || "");
-  if (/(?:مجرد\\s+(?:اكتب|صياغة)|اكتب\\s+(?:نموذج|نص)|عايز\\s+صيغة|لا\\s+تسجل|من\\s+غير\\s+حفظ)/i.test(value)) return false;
-  const resignationTerm = /(?:طلب\\s+استقال(?:ة|ه|تي)|استقال(?:ة|ه|تي)|استقيل|resignation)/i;
+  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+(?:نموذج|نص)|عايز\s+صيغة|لا\s+تسجل|من\s+غير\s+حفظ)/i.test(value)) return false;
+  const resignationTerm = /(?:طلب\s+استقال(?:ة|ه|تي)|استقال(?:ة|ه|تي)|استقيل|resignation)/i;
   if (!resignationTerm.test(value)) return false;
   const explicitAction = /(?:قدّم|قدم|أقدم|اقدم|اعمل|اعملي|تعملي|تعمل|سجل|ابعت|ابعث|إرسال|ارسال|نفذ|تنفيذ|submit|send|file)/i.test(value);
-  const asksToDo = /(?:عايز|عايزة|محتاج|محتاجة|ممكن|لو\\s+سمحت|من\\s+فضلك|please|want|need)/i.test(value);
-  const negatedIntent = /(?:مش\\s+عايز(?:ة)?\\s+(?:استقيل|أستقيل|استقال(?:ة|ه))|مش\\s+حابه?\\s+(?:أستقيل|استقيل)|لا\\s+أريد\\s+الاستقالة)/i.test(value);
-  // Explicit creation verbs make a test actionable despite a disclaimer; a bare negation or question remains informational.
+  const asksToDo = /(?:عايز|عايزة|محتاج|محتاجة|ممكن|لو\s+سمحت|من\s+فضلك|please|want|need)/i.test(value);
+  const negatedIntent = /(?:مش\s+عايز(?:ة)?\s+(?:استقيل|أستقيل|استقال(?:ة|ه))|مش\s+حابه?\s+(?:أستقيل|استقيل)|لا\s+أريد\s+الاستقالة)/i.test(value);
   if (explicitAction) return true;
   return asksToDo && !negatedIntent && resignationTerm.test(value);
 }
-
 function normalizeArabicDigits(value) {
   return String(value || "").replace(/[٠-٩۰-۹]/g, digit => {
     const code = digit.charCodeAt(0);
@@ -305,19 +303,19 @@ function normalizeArabicDigits(value) {
 }
 function isPortalLeaveRequest(text) {
   const value = String(text || "");
-  if (/(?:مجرد\\s+(?:اكتب|صياغة)|اكتب\\s+(?:نموذج|نص)|عايز\\s+صيغة|لا\\s+تسجل|من\\s+غير\\s+حفظ)/i.test(value)) return false;
+  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+(?:نموذج|نص)|عايز\s+صيغة|لا\s+تسجل|من\s+غير\s+حفظ)/i.test(value)) return false;
   const leaveTerm = /(?:إجاز(?:ة|ه|ات)|اجاز(?:ة|ه|ات)|leave)/i.test(value);
   const requestIntent = /(?:عايز|عايزة|محتاج|محتاجة|قدم|قدّم|اقدم|أقدم|اعمل|اعملي|تعمل|سجل|ابعت|طلب|نفذ|submit|send|need|want)/i.test(value);
   return leaveTerm && requestIntent;
 }
 function parseLeaveRequestDetails(text, previous = {}) {
   const value = normalizeArabicDigits(text);
-  const durationMatch = value.match(/(?:لمدة\\s*)?(\\d{1,3})\\s*(?:يوم(?:ًا)?|أيام|ايام|day(?:s)?)/i);
+  const durationMatch = value.match(/(?:لمدة\s*)?(\d{1,3})\s*(?:يوم(?:ًا)?|أيام|ايام|day(?:s)?)/i);
   const durationDays = durationMatch ? Number(durationMatch[1]) : Number(previous.durationDays || 0);
-  const nameMatch = value.match(/(?:اسمي\\s+العسكري|الاسم\\s+العسكري|كول\\s*ساين|call\\s*sign|military\\s*name)\\s*[:：-]?\\s*([^\\n،,؛]+)/i);
+  const nameMatch = value.match(/(?:اسمي\s+العسكري|الاسم\s+العسكري|كول\s*ساين|call\s*sign|military\s*name)\s*[:：-]?\s*([^\n،,؛]+)/i);
   let militaryName = nameMatch ? nameMatch[1].trim() : String(previous.militaryName || "");
-  militaryName = militaryName.split(/\\s+(?:والسبب|سبب\\s+الإجازة|سبب\\s+الاجازة|مدتها|لمدة)\\b/i)[0].trim();
-  const reasonMatch = value.match(/(?:سبب\\s+(?:الإجازة|الاجازة)|السبب|عشان|علشان|بسبب|لأن|لان)\\s*[:：-]?\\s*(.+)$/i);
+  militaryName = militaryName.split(/\s+(?:والسبب|سبب\s+الإجازة|سبب\s+الاجازة|مدتها|لمدة)\b/i)[0].trim();
+  const reasonMatch = value.match(/(?:سبب\s+(?:الإجازة|الاجازة)|السبب|عشان|علشان|بسبب|لأن|لان)\s*[:：-]?\s*(.+)$/i);
   const reason = reasonMatch ? reasonMatch[1].trim() : String(previous.reason || "");
   const isTest = Boolean(previous.isTest || /(?:اختبار|تجربة|test)/i.test(value));
   return { durationDays, militaryName: cleanText(militaryName,100), reason: cleanText(reason,1000), isTest };
@@ -330,7 +328,7 @@ function missingLeaveFields(draft) {
   return missing;
 }
 async function submitLeaveRequestToPortal(interaction, config, draft) {
-  const base = String(config.supabaseUrl || "").replace(/\\/+$/, "");
+  const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
   const key = String(config.supabaseServiceRoleKey || "");
   if (!base || !key) throw new Error("اتصال تسجيل طلبات الإجازة غير مُعد. ما اتسجلش أي طلب.");
   const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
@@ -346,7 +344,7 @@ async function submitLeaveRequestToPortal(interaction, config, draft) {
   const roles = await interaction.guild.roles.fetch();
   const swatRoleIds = [...roles.values()]
     .filter(role => {
-      const normalized = String(role.name || "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const normalized = String(role.name || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
       return normalized.includes("swat") && !/(warning|website|admin|manager|bot)/.test(normalized);
     })
     .map(role => String(role.id));
@@ -392,6 +390,7 @@ async function submitLeaveRequestToPortal(interaction, config, draft) {
   if (!saved) throw new Error("الموقع ما رجعش تأكيد تسجيل الطلب.");
   return saved;
 }
+
 function parseDailyCommandContent(content) {
   const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
   let parsed;
