@@ -2708,7 +2708,7 @@ body.redline-card-manager-open{overflow:hidden}
 <div class="field full"><label for="reportTitle">اسم التقرير *</label><input id="reportTitle" maxlength="220" required placeholder="مثال: التقرير النهائي للعملية الشرقية"></div>
 <div class="field"><label for="reportType">نوع التقرير *</label><select id="reportType"><option value="operation">تقرير عملية</option><option value="case">تقرير قضية</option><option value="investigation">تقرير تحرٍّ</option><option value="administrative">تقرير إداري</option><option value="general">تقرير عام</option></select></div>
 <div class="field"><label for="reportStatus">حالة التقرير</label><select id="reportStatus"><option>مسودة</option><option>قيد المراجعة</option><option>معتمد</option></select></div>
-<div class="field"><label for="reportLinkedType">ربط التقرير بسجل موجود (اختياري)</label><select id="reportLinkedType" onchange="updateReportLinkedOptions()"><option value="">بدون ربط</option><option value="person">ملف شخص</option><option value="case">قضية</option><option value="operation">عملية</option><option value="investigation">ملف تحرٍّ</option></select></div>
+<div class="field"><label for="reportLinkedType">ربط التقرير بسجل موجود (اختياري)</label><select id="reportLinkedType" onchange="updateReportLinkedOptions()"><option value="">بدون ربط (اختياري)</option><option value="person">ملف شخص / مطلوب</option><option value="case">قضية</option><option value="operation">عملية</option><option value="investigation">تحرٍّ</option><option value="report">تقرير سابق</option><option value="rule">قانون أو تعميم</option><option value="daily_command">أمر يومي</option><option value="task">مهمة</option><option value="announcement">إعلان أو اجتماع</option><option value="site_notice">تنبيه أو تعميم رسمي</option></select></div>
 <div class="field"><label for="reportLinkedRecord">السجل المرتبط</label><select id="reportLinkedRecord" disabled><option value="">اختر نوع الربط أولًا</option></select></div>
 <div class="field full"><label for="reportSummary">ملخص التقرير *</label><textarea id="reportSummary" rows="3" maxlength="2500" required placeholder="ملخص واضح لأهم ما يتضمنه التقرير..."></textarea></div>
 <div class="field full"><label for="reportContent">التفاصيل الكاملة *</label><textarea id="reportContent" rows="8" maxlength="20000" required placeholder="اكتب تسلسل الأحداث والإجراءات والمعلومات بالتفصيل..."></textarea></div>
@@ -3373,7 +3373,57 @@ function renderOps(){
  }).join('')||'<tr><td colspan="6" class="empty">لا توجد عمليات مسجلة</td></tr>';
 }
 const REPORT_TYPES={operation:'تقرير عملية',case:'تقرير قضية',investigation:'تقرير تحرٍّ',administrative:'تقرير إداري',general:'تقرير عام'};
-function reportLinkedLabel(report){const type=report.linkedEntityType,id=report.linkedEntityId;if(!type||!id)return 'غير مرتبط';const source=type==='person'?people:type==='case'?cases:type==='operation'?operations:type==='investigation'?investigations:[];const item=source.find(x=>String(x.id)===String(id));return item?(item.name||item.title||item.id)+' ('+id+')':(report.linkedEntityLabel||id)}
+function reportLinkedTypeLabel(type){
+ const labels={person:'ملف شخص / مطلوب',case:'قضية',operation:'عملية',investigation:'تحرٍّ',report:'تقرير',rule:'قانون أو تعميم',daily_command:'أمر يومي',task:'مهمة',announcement:'إعلان أو اجتماع',site_notice:'تنبيه رسمي'};
+ return labels[type]||'سجل';
+}
+function reportLinkedSource(type){
+ if(type==='person'||type==='wanted')return Array.isArray(people)?people:[];
+ if(type==='case')return Array.isArray(cases)?cases:[];
+ if(type==='operation')return Array.isArray(operations)?operations:[];
+ if(type==='investigation')return Array.isArray(investigations)?investigations:[];
+ if(type==='report')return Array.isArray(reports)?reports:[];
+ if(type==='announcement')return Array.isArray(announcements)?announcements:[];
+ if(type==='site_notice')return Array.isArray(siteNotices)?siteNotices:[];
+ if(type==='rule'){
+  normalizeRules();
+  return Array.isArray(rules)?rules:[];
+ }
+ if(type==='daily_command'){
+  normalizeRules();
+  return Array.isArray(dailyCommands)?dailyCommands:[];
+ }
+ if(type==='task')return Array.isArray(tasks)?tasks:[];
+ return [];
+}
+function reportLinkedRecordId(item,index,type){
+ if(item&&typeof item==='object'){
+  for(const key of ['id','uuid','reference','ref','code','number','caseNumber','reportNumber'])if(item[key]!==undefined&&item[key]!==null&&String(item[key]).trim())return String(item[key]);
+ }
+ return (type==='daily_command'?'daily-command-':'task-')+String(index);
+}
+function reportLinkedRecordName(item,type){
+ if(typeof item==='string')return item.trim()||'سجل بدون عنوان';
+ if(Array.isArray(item))return String(item[1]||item[0]||'سجل بدون عنوان');
+ if(!item||typeof item!=='object')return 'سجل بدون عنوان';
+ const keys=type==='person'||type==='wanted'?['name','displayName','fullName','username','title']:
+  type==='operation'?['name','title','operationName']:
+  type==='daily_command'||type==='task'?['text','title','name','description']:
+  ['title','name','subject','caseNumber','reportName','code','number','description'];
+ for(const key of keys){const value=item[key];if((typeof value==='string'||typeof value==='number')&&String(value).trim())return String(value).trim();}
+ return 'سجل بدون عنوان';
+}
+function getReportLinkedRecord(type,id){
+ if(!type||!id)return null;
+ return reportLinkedSource(type).map((item,index)=>({item,id:reportLinkedRecordId(item,index,type)})).find(entry=>entry.id===String(id))||null;
+}
+function reportLinkedLabel(report){
+ const type=report?.linkedEntityType,id=report?.linkedEntityId;
+ if(!type||!id)return 'غير مرتبط';
+ const entry=getReportLinkedRecord(type,id);
+ const name=entry?reportLinkedRecordName(entry.item,type):String(report.linkedEntityLabel||'سجل غير متاح');
+ return reportLinkedTypeLabel(type)+' • '+name;
+}
 function renderReports(){
  const body=document.getElementById('reportRows');if(!body)return;
  const q=(document.getElementById('reportSearch')?.value||'').trim().toLowerCase(),status=document.getElementById('reportStatusFilter')?.value||'all',type=document.getElementById('reportTypeFilter')?.value||'all';
@@ -3384,10 +3434,12 @@ function renderReports(){
 let editingReportId=null;
 function updateReportLinkedOptions(selectedId=''){
  const type=document.getElementById('reportLinkedType')?.value||'',select=document.getElementById('reportLinkedRecord');if(!select)return;
- const source=type==='person'?people:type==='case'?cases:type==='operation'?operations:type==='investigation'?investigations:[];
- const label=x=>type==='person'?(x.name||x.id):type==='operation'?(x.name||x.title||x.id):(x.title||x.name||x.id);
- select.innerHTML='<option value="">اختر السجل المرتبط</option>'+source.map(x=>'<option value="'+esc(x.id)+'">'+esc(label(x))+' — '+esc(x.id)+'</option>').join('');
- select.disabled=!type||!source.length;if(selectedId)select.value=String(selectedId);
+ const records=type?reportLinkedSource(type).map((item,index)=>({item,id:reportLinkedRecordId(item,index,type)})):[];
+ const placeholder=!type?'اختر نوع السجل أولًا':records.length?'اختر السجل المرتبط':'لا توجد سجلات متاحة في هذا النوع';
+ select.innerHTML='<option value="">'+esc(placeholder)+'</option>'+records.map(entry=>'<option value="'+esc(entry.id)+'">'+esc(reportLinkedRecordName(entry.item,type))+'</option>').join('');
+ select.disabled=!type||!records.length;
+ if(selectedId)select.value=String(selectedId);
+ if(selectedId&&select.value!==String(selectedId))select.value='';
 }
 function newReport(){editingReportId=null;document.getElementById('reportForm').reset();document.getElementById('reportModalTitle').textContent='إنشاء تقرير جديد';document.getElementById('reportSaveButton').textContent='حفظ التقرير';document.getElementById('reportLinkedType').value='';updateReportLinkedOptions();document.getElementById('reportModalBack').classList.add('open')}
 function editReport(id){
@@ -3399,10 +3451,10 @@ function saveReport(event){
  event.preventDefault();if(!sharedSyncReady){toast('انتظر اكتمال مزامنة البيانات قبل حفظ التقرير.');return}
  const title=document.getElementById('reportTitle').value.trim(),reportType=document.getElementById('reportType').value,summary=document.getElementById('reportSummary').value.trim(),content=document.getElementById('reportContent').value.trim();
  if(!title||!summary||!content){toast('أكمل اسم التقرير والملخص والتفاصيل.');return}
- const linkedEntityType=document.getElementById('reportLinkedType').value||'',linkedEntityId=document.getElementById('reportLinkedRecord').value||'',source=linkedEntityType==='person'?people:linkedEntityType==='operation'?operations:linkedEntityType==='investigation'?investigations:[],related=source.find(x=>String(x.id)===String(linkedEntityId));
+ const linkedEntityType=document.getElementById('reportLinkedType').value||'',linkedEntityId=document.getElementById('reportLinkedRecord').value||'',relatedEntry=getReportLinkedRecord(linkedEntityType,linkedEntityId),related=relatedEntry?.item||null;
  if(linkedEntityType&&!related){toast('السجل المرتبط غير موجود أو لم يتم اختياره.');return}
  const now=new Date(),old=editingReportId?reports.find(x=>String(x.id)===String(editingReportId)):null;
- const item={...(old||{}),id:old?.id||'R-'+now.getTime().toString().slice(-8),title,reportType,summary,content,findings:document.getElementById('reportFindings').value.trim(),recommendations:document.getElementById('reportRecommendations').value.trim(),linkedEntityType,linkedEntityId,linkedEntityLabel:related?(related.name||related.title||related.id):'',owner:old?.owner||currentUser||'Discord user',createdByDiscordId:old?.createdByDiscordId||currentUserId,status:document.getElementById('reportStatus').value,createdAt:old?.createdAt||now.toISOString(),updatedAt:now.toISOString(),date:old?.date||now.toLocaleDateString('en-GB')};
+ const item={...(old||{}),id:old?.id||'R-'+now.getTime().toString().slice(-8),title,reportType,summary,content,findings:document.getElementById('reportFindings').value.trim(),recommendations:document.getElementById('reportRecommendations').value.trim(),linkedEntityType,linkedEntityId,linkedEntityLabel:related?reportLinkedTypeLabel(linkedEntityType)+' • '+reportLinkedRecordName(related,linkedEntityType):'',owner:old?.owner||currentUser||'Discord user',createdByDiscordId:old?.createdByDiscordId||currentUserId,status:document.getElementById('reportStatus').value,createdAt:old?.createdAt||now.toISOString(),updatedAt:now.toISOString(),date:old?.date||now.toLocaleDateString('en-GB')};
  if(old)reports=reports.map(x=>String(x.id)===String(old.id)?item:x);else reports.unshift(item);
  save();log(old?'تعديل':'إضافة',(old?'تعديل التقرير: ':'إنشاء تقرير: ')+title,item.id);closeReportModal();renderReports();renderDashboard();toast(old?'تم تحديث التقرير':'تم حفظ التقرير بالتفاصيل والارتباطات');
 }
