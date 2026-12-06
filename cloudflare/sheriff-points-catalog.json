@@ -1,0 +1,282 @@
+[
+  {
+    "id": "r1",
+    "category": "activity",
+    "label": "��ퟤ� �ꧡ ���",
+    "points": 5,
+    "severe": false
+  },
+  {
+    "id": "r2",
+    "category": "activity",
+    "label": "��ퟤ� �� ����� ����",
+    "points": 10,
+    "severe": false
+  },
+  {
+    "id": "r3",
+    "category": "activity",
+    "label": "��꬟�� �� ����",
+    "points": 10,
+    "severe": false
+  },
+  {
+    "id": "r4",
+    "category": "activity",
+    "label": "�� ����",
+    "points": 15,
+    "severe": false
+  },
+  {
+    "id": "r5",
+    "category": "activity",
+    "label": "��꬟�� �� ��� ����",
+    "points": 10,
+    "severe": false
+  },
+  {
+    "id": "r6",
+    "category": "activity",
+    "label": "��� ��� ���",
+    "points": 15,
+    "severe": false
+  },
+  {
+    "id": "r7",
+    "category": "activity",
+    "label": "��꬟�� �� ꧟��",
+    "points": 25,
+    "severe": false
+  },
+  {
+    "id": "r8",
+    "category": "activity",
+    "label": "�� ���� ꧟��",
+    "points": 35,
+    "severe": false
+  },
+  {
+    "id": "r9",
+    "category": "activity",
+    "label": "��꬟�� �� �៩��",
+    "points": 15,
+    "severe": false
+  },
+  {
+    "id": "r10",
+    "category": "activity",
+    "label": "���� ��� �����",
+    "points": 15,
+    "severe": false
+  },
+  {
+    "id": "r11",
+    "category": "activity",
+    "label": "����� ꬢ�� �� �� �隧�",
+    "points": 15,
+    "severe": false
+  },
+  {
+    "id": "r12",
+    "category": "activity",
+    "label": "��� �隧� ��럞�",
+    "points": 15,
+    "severe": false
+  },
+  {
+    "id": "r13",
+    "category": "activity",
+    "label": "�颥��� �� ꬢ�� ��",
+    "points": 15,
+    "severe": false
+  },
+  {
+    "id": "r14",
+    "category": "activity",
+    "label": "���� ���� �꩟砡",
+    "points": 20,
+    "severe": false
+  },
+  {
+    "id": "r15",
+    "category": "activity",
+    "label": "�㧟� ��� ����������",
+    "points": 20,
+    "severe": false
+  },
+  {
+    "id": "r16",
+    "category": "activity",
+    "label": "�� ���� 㭟�� �� 묟� ������",
+    "points": 25,
+    "severe": false
+  },
+  {
+    "id": "r17",
+    "category": "activity",
+    "label": "��꬟�� �� ��� ���� ���",
+    "points": 15,
+    "severe": false
+  },
+  {
+    "id": "r18",
+    "category": "activity",
+    "label": "��꬟�� �� ���� ��矨",
+    "points": 20,
+    "severe": false
+  },
+  {
+    "id": "r19",
+    "category": "activity",
+    "label": "���� ���",
+    "points": 15,
+    "severe": false
+  },
+  {
+    "id": "r20",
+    "category": "activity",
+    "label": "���� �婟� ���",
+    "points": 20,
+    "severe": false
+  },
+  {
+    "id": "r21",
+    "category": "discipline",
+    "label": "��颪�� ���� �驫��",
+    "points": 5,
+    "severe": false
+  },
+  {
+    "id": "r22",
+    "category": "discipline",
+    "label": "��颪�� ���� ����",
+    "points": 10,
+    "severe": false
+  },
+  {
+    "id": "r23",
+    "category": "discipline",
+    "label": "������ �驢� �����",
+    "points": 10,
+    "severe": false
+  },
+  {
+    "id": "r24",
+    "category": "discipline",
+    "label": "������� ��韫��� ���� �������",
+    "points": 10,
+    "severe": false
+  },
+  {
+    "id": "r25",
+    "category": "discipline",
+    "label": "����� ��ꥢ�� �� ��������",
+    "points": 10,
+    "severe": false
+  },
+  {
+    "id": "r26",
+    "category": "discipline",
+    "label": "��颪�� ������ ���� �ꧡ �����",
+    "points": 20,
+    "severe": false
+  },
+  {
+    "id": "r27",
+    "category": "discipline",
+    "label": "���� ��� ���� ���",
+    "points": 10,
+    "severe": false
+  },
+  {
+    "id": "r28",
+    "category": "discipline",
+    "label": "���� ��ꫛ��� ��럘 �����",
+    "points": 15,
+    "severe": false
+  },
+  {
+    "id": "r29",
+    "category": "discipline",
+    "label": "꫟㧡 ��韘 ����",
+    "points": 10,
+    "severe": false
+  },
+  {
+    "id": "r30",
+    "category": "discipline",
+    "label": "���ࠟ� ��颪�� ��� ���",
+    "points": 30,
+    "severe": false
+  },
+  {
+    "id": "r31",
+    "category": "violation",
+    "label": "��� ��� 㨩",
+    "points": -15,
+    "severe": false
+  },
+  {
+    "id": "r32",
+    "category": "violation",
+    "label": "�� ��颪�� ���� �驫��",
+    "points": -10,
+    "severe": false
+  },
+  {
+    "id": "r33",
+    "category": "violation",
+    "label": "ꦟ�� ��� ����",
+    "points": -20,
+    "severe": false
+  },
+  {
+    "id": "r34",
+    "category": "violation",
+    "label": "����� ������� ��韥",
+    "points": -25,
+    "severe": true
+  },
+  {
+    "id": "r35",
+    "category": "violation",
+    "label": "���� 럩 ��� ꠩� RP",
+    "points": -30,
+    "severe": true
+  },
+  {
+    "id": "r36",
+    "category": "violation",
+    "label": "�� ������ �驢�",
+    "points": -15,
+    "severe": false
+  },
+  {
+    "id": "r37",
+    "category": "violation",
+    "label": "����� ������� ��韫���",
+    "points": -10,
+    "severe": false
+  },
+  {
+    "id": "r38",
+    "category": "violation",
+    "label": "��� ������ ��� ���",
+    "points": -25,
+    "severe": false
+  },
+  {
+    "id": "r39",
+    "category": "violation",
+    "label": "������ ���뭠",
+    "points": -40,
+    "severe": true
+  },
+  {
+    "id": "r40",
+    "category": "violation",
+    "label": "ꦟ�� ���� ������ ����",
+    "points": -50,
+    "severe": true
+  }
+]
