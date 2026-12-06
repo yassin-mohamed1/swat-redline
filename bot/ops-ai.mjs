@@ -376,6 +376,48 @@ function missingLeaveFields(draft) {
   if (draft.reason.trim().length < 3) missing.push("سبب الإجازة");
   return missing;
 }
+async function savePendingLeaveDraft(config, userId, draft, state = "collecting") {
+  const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
+  const key = String(config.supabaseServiceRoleKey || "");
+  if (!base || !key) return false;
+  const id = "ops-ai-leave-draft-" + String(userId);
+  const response = await fetch(base + "/rest/v1/app_state?on_conflict=id", {
+    method: "POST",
+    headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({ id, data: { draft, state, expiresAt: Date.now() + MAX_AGE_MS }, updated_at: new Date().toISOString(), updated_by: "OPS AI" }),
+    signal: AbortSignal.timeout(10000)
+  });
+  return response.ok;
+}
+async function loadPendingLeaveDraft(config, userId) {
+  const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
+  const key = String(config.supabaseServiceRoleKey || "");
+  if (!base || !key) return null;
+  const id = "ops-ai-leave-draft-" + String(userId);
+  const response = await fetch(base + "/rest/v1/app_state?" + new URLSearchParams({ id: "eq." + id, select: "data", limit: "1" }), {
+    headers: { apikey: key, Authorization: "Bearer " + key },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) return null;
+  const [row] = await response.json();
+  const data = row?.data;
+  if (!data?.draft || Number(data.expiresAt || 0) <= Date.now()) {
+    if (row) await clearPendingLeaveDraft(config, userId).catch(() => {});
+    return null;
+  }
+  return data.draft;
+}
+async function clearPendingLeaveDraft(config, userId) {
+  const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
+  const key = String(config.supabaseServiceRoleKey || "");
+  if (!base || !key) return;
+  const id = "ops-ai-leave-draft-" + String(userId);
+  await fetch(base + "/rest/v1/app_state?" + new URLSearchParams({ id: "eq." + id }), {
+    method: "DELETE",
+    headers: { apikey: key, Authorization: "Bearer " + key },
+    signal: AbortSignal.timeout(10000)
+  });
+}
 async function submitLeaveRequestToPortal(interaction, config, draft) {
   const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
   const key = String(config.supabaseServiceRoleKey || "");
@@ -784,6 +826,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     if(action==="leavecancel"){
       session.pendingLeaveRequest=null;
       session.pendingLeaveDraft=null;
+      await clearPendingLeaveDraft(config, interaction.user.id).catch(()=>{});
       await interaction.editReply({content:"تم إلغاء طلب الإجازة قبل تسجيله.",components:replyButtons(sessionId)}).catch(()=>{});
       return true;
     }
@@ -794,6 +837,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const saved=await submitLeaveRequestToPortal(interaction,config,session.pendingLeaveRequest);
       const draft=session.pendingLeaveRequest;
+      await clearPendingLeaveDraft(config, interaction.user.id).catch(()=>{});
       session.pendingLeaveRequest=null;
       const confirmation=(draft.isTest?"🧪 تم تسجيل **طلب إجازة للاختبار**":"✅ تم تسجيل طلب الإجازة")+" باسمك **"+cleanText(interaction.member?.displayName||interaction.user.username,100)+"** لمدة **"+draft.durationDays+" يوم** كـ**قيد المراجعة**. ما اتوافقش عليه تلقائيًا.";
       session.messages.push({role:"assistant",content:confirmation});
@@ -838,10 +882,14 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const question=cleanText(interaction.fields.getTextInputValue("question"),2000).trim();
       if(!question)throw new Error("اكتب رسالتك أولًا.");
+      if(!session.pendingLeaveDraft&&!session.pendingLeaveRequest){
+        session.pendingLeaveDraft=await loadPendingLeaveDraft(config,interaction.user.id).catch(()=>null);
+      }
       const makeLeavePreview=async draft=>{
         const missing=missingLeaveFields(draft);
         if(missing.length){
           session.pendingLeaveDraft=draft;
+          await savePendingLeaveDraft(config,interaction.user.id,draft,"collecting").catch(()=>false);
           const message="تمام، هجهز طلب الإجازة وأسجله للمراجعة. ناقصني بس: **"+missing.join("، ")+"**. اكتب اسمك العسكري الفعلي وسبب الإجازة بوضوح، ومش مطلوب منك أي كود أو رتبة مثال."+(draft.durationDays?" مدة الإجازة اللي فهمتها: **"+draft.durationDays+" يوم**.":"");
           await interaction.editReply({content:message,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
           return;
@@ -849,6 +897,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         if(!Number.isInteger(draft.durationDays)||draft.durationDays<1||draft.durationDays>365)throw new Error("مدة الإجازة لازم تكون من يوم إلى 365 يوم.");
         session.pendingLeaveDraft=null;
         session.pendingLeaveRequest=draft;
+        await savePendingLeaveDraft(config,interaction.user.id,draft,"ready").catch(()=>false);
         const testNote=draft.isTest?"\n⚠️ هيتسجل بوضوح كاختبار، ومش هيُعتمد كطلب فعلي.":"";
         const preview="هسجل طلب إجازة باسم **"+cleanText(interaction.member?.displayName||interaction.user.username,100)+"**، الاسم العسكري: **"+cleanText(draft.militaryName,100)+"**، المدة: **"+draft.durationDays+" يوم**، والسبب: "+cleanText(draft.reason,700)+"\nالطلب هيتسجل **قيد المراجعة فقط**؛ الإدارة هي اللي تقرر."+testNote+"\nاضغط تأكيد الإرسال لو عايز أسجله.";
         await interaction.editReply({content:preview,components:leaveConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
