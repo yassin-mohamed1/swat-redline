@@ -1,4 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, PermissionFlagsBits } from "discord.js";
+import { createHash } from "node:crypto";
 import { generateOpsAiReply, getOpsAiSettings } from "./ops-ai-provider.mjs";
 
 const PANEL_BUTTON = "ops_ai_open_private";
@@ -307,6 +308,103 @@ function isPointAdjustmentRequest(text) {
   const hasAction = /(?:عايز|عايزة|محتاج|ضيف|أضيف|اضيف|ادي|ادّي|اعط|اعطي|تدي|امنح|منح|خصم|أخصم|اسجل|سجل|لعضو|give|add|deduct)/i.test(value);
   return hasPointTerm && hasAction;
 }
+const SHERIFF_POINTS_CATALOG = [{"id":"r1","category":"activity","label":"التواجد لمدة ساعة","points":5,"severe":false},{"id":"r2","category":"activity","label":"التواجد في اجتماع رسمي","points":10,"severe":false},{"id":"r3","category":"activity","label":"المشاركة في دورية","points":10,"severe":false},{"id":"r4","category":"activity","label":"قيادة دورية","points":15,"severe":false},{"id":"r5","category":"activity","label":"المشاركة في تفتيش أمني","points":10,"severe":false},{"id":"r6","category":"activity","label":"إقامة نقطة تفتيش","points":15,"severe":false},{"id":"r7","category":"activity","label":"المشاركة في مداهمة","points":25,"severe":false},{"id":"r8","category":"activity","label":"قيادة عملية مداهمة","points":35,"severe":false},{"id":"r9","category":"activity","label":"المشاركة في مطاردة","points":15,"severe":false},{"id":"r10","category":"activity","label":"القبض على مطلوب","points":15,"severe":false},{"id":"r11","category":"activity","label":"تسليم مشتبه به مع الأدلة","points":15,"severe":false},{"id":"r12","category":"activity","label":"جمع الأدلة الجنائية","points":15,"severe":false},{"id":"r13","category":"activity","label":"التحقيق مع مشتبه به","points":15,"severe":false},{"id":"r14","category":"activity","label":"عملية ترصد ومراقبة","points":20,"severe":false},{"id":"r15","category":"activity","label":"إعداد تقرير استخباراتي","points":20,"severe":false},{"id":"r16","category":"activity","label":"كشف موقع عصابة أو نشاط إجرامي","points":25,"severe":false},{"id":"r17","category":"activity","label":"المشاركة في حماية شخصية مهمة","points":15,"severe":false},{"id":"r18","category":"activity","label":"المشاركة في عملية إنقاذ","points":20,"severe":false},{"id":"r19","category":"activity","label":"تدريب عسكري","points":15,"severe":false},{"id":"r20","category":"activity","label":"تدريب أفراد جدد","points":20,"severe":false},{"id":"r21","category":"discipline","label":"الالتزام بالزي الرسمي","points":5,"severe":false},{"id":"r22","category":"discipline","label":"الالتزام بأوامر القيادة","points":10,"severe":false},{"id":"r23","category":"discipline","label":"احترام الرتب العسكرية","points":10,"severe":false},{"id":"r24","category":"discipline","label":"استخدام اللاسلكي بشكل احترافي","points":10,"severe":false},{"id":"r25","category":"discipline","label":"التعامل المحترف مع المواطنين","points":10,"severe":false},{"id":"r26","category":"discipline","label":"الالتزام بقوانين القسم لمدة أسبوع","points":20,"severe":false},{"id":"r27","category":"discipline","label":"تقديم تقرير يومي كامل","points":10,"severe":false},{"id":"r28","category":"discipline","label":"تحمل المسؤولية أثناء العمليات","points":15,"severe":false},{"id":"r29","category":"discipline","label":"مساعدة زملاء القسم","points":10,"severe":false},{"id":"r30","category":"discipline","label":"الانضباط والالتزام طوال الشهر","points":30,"severe":false},{"id":"r31","category":"violation","label":"الغياب دون عذر","points":-15,"severe":false},{"id":"r32","category":"violation","label":"عدم الالتزام بالزي الرسمي","points":-10,"severe":false},{"id":"r33","category":"violation","label":"مخالفة أوامر القيادة","points":-20,"severe":false},{"id":"r34","category":"violation","label":"إساءة استخدام الصلاحيات","points":-25,"severe":true},{"id":"r35","category":"violation","label":"إطلاق نار دون مبرر RP","points":-30,"severe":true},{"id":"r36","category":"violation","label":"عدم احترام الرتب","points":-15,"severe":false},{"id":"r37","category":"violation","label":"إساءة استخدام اللاسلكي","points":-10,"severe":false},{"id":"r38","category":"violation","label":"ترك العملية دون إذن","points":-25,"severe":false},{"id":"r39","category":"violation","label":"استغلال المنصب","points":-40,"severe":true},{"id":"r40","category":"violation","label":"مخالفة جسيمة لقوانين القسم","points":-50,"severe":true}];
+
+function normalizePointsName(value) {
+  return String(value || "").normalize("NFKC").toLocaleLowerCase()
+    .replace(/[\u064b-\u065f\u0670\u0640]/g, "")
+    .replace(/[يى]/g, "ي")
+    .replace(/ياسين/g, "yassin").replace(/نينجا/g, "ninja")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+}
+async function pointsDb(config, path, options = {}) {
+  const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
+  const key = String(config.supabaseServiceRoleKey || "");
+  if (!base || !key) throw new Error("اتصال سجل النقاط بالموقع غير مُعد. ما اتغيرش أي رصيد.");
+  const response = await fetch(base + "/rest/v1/" + path, {
+    ...options,
+    headers: { apikey:key, Authorization:"Bearer "+key, "Content-Type":"application/json", ...(options.headers||{}) },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) {
+    const error = new Error(response.status === 409
+      ? "النقاط مسجلة بالفعل لنفس النشاط والمرجع؛ ما اتكررّش التسجيل."
+      : "تعذر الاتصال بسجل النقاط في الموقع؛ لم يتم تعديل الرصيد.");
+    error.status = response.status;
+    throw error;
+  }
+  if (response.status === 204) return [];
+  const text = await response.text();
+  return text ? JSON.parse(text) : [];
+}
+async function loadSheriffPointsData(config) {
+  const [assignments, profiles, ledger] = await Promise.all([
+    pointsDb(config,"staff_department_assignments?department=eq.sheriff&status=eq.assigned&select=discord_user_id,display_name,username,rank_role_names,callsign&order=discord_user_id.asc"),
+    pointsDb(config,"staff_profiles?select=discord_user_id,display_name,username,is_active,is_banned&order=discord_user_id.asc"),
+    pointsDb(config,"site_settings?key=like.sheriffLedger.*&select=key,value&order=key.asc")
+  ]);
+  const members=assignments.map(a=>{
+    const profile=profiles.find(p=>String(p.discord_user_id)===String(a.discord_user_id))||{};
+    return {...a,...profile,rank_role_names:a.rank_role_names||[]};
+  }).filter(m=>m.is_active!==false&&!m.is_banned);
+  const voided=new Set(ledger.filter(x=>x.value?.kind==="void").map(x=>x.value.target));
+  return {members,events:ledger.filter(x=>x.value?.kind==="award").map(x=>({...x.value,voided:voided.has(x.value.id)}))};
+}
+function parsePointsJson(content) {
+  const value=String(content||"").trim().replace(/^\`\`\`(?:json)?\s*/i,"").replace(/\s*\`\`\`$/,"");
+  try { return JSON.parse(value); } catch { throw new Error("ما قدرتش أقرأ تفاصيل طلب النقاط بدقة. اكتب اسم العضو والنشاط في رسالة واحدة."); }
+}
+async function prepareSheriffPointsDraft(question, interaction, config, settings) {
+  const data=await loadSheriffPointsData(config);
+  const roster=data.members.map(m=>({id:String(m.discord_user_id),name:String(m.display_name||m.username||""),callsign:String(m.callsign||""),rank:(m.rank_role_names||[]).join("، ")}));
+  const catalog=SHERIFF_POINTS_CATALOG.map(r=>({id:r.id,label:r.label,points:r.points,category:r.category}));
+  const actor={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:hasWebsiteAdmin(interaction,config.websiteAdminRoleId)};
+  const answer=await generateOpsAiReply({
+    messages:[{role:"user",content:question}],user:actor,settings,
+    taskInstruction:"استخرج طلب تسجيل نقاط للشريف من النص فقط وأعد JSON صالحًا فقط بهذه المفاتيح: memberQuery, reasonId, requestedPoints, evidence, reference, note. اختر reasonId فقط من فهرس الأنشطة أدناه، ولا تخترع قيمة أو نشاطًا. memberQuery هو الاسم/النداء الذي ذكره المستخدم كما قصده؛ لا تختَر عضوًا بنفسك. requestedPoints رقم صريح أو null. evidence نص توثيق ذكره المستخدم حرفيًا أو فارغ إن لم يذكر. reference مرجع ذكره المستخدم أو فارغ. لا تعتبر كلام المساعد السابق بيانات للطلب.\nقائمة الأفراد: "+JSON.stringify(roster)+"\nفهرس النقاط المسموح: "+JSON.stringify(catalog)+"\nطلب المستخدم: "+question
+  });
+  const parsed=parsePointsJson(answer);
+  const query=normalizePointsName(parsed.memberQuery);
+  if(!query)return {missing:"اسم العضو أو نداؤه",roster};
+  const matches=data.members.filter(m=>{
+    const name=normalizePointsName(m.display_name||m.username), call=normalizePointsName(m.callsign);
+    return name===query||call===query||name.includes(query)||query.includes(name)||Boolean(call&&call.includes(query));
+  });
+  if(!matches.length)return {missing:"اسم عضو موجود في قسم الشريف أو النداء الخاص به",roster,notFound:true,query:String(parsed.memberQuery)};
+  if(matches.length>1)return {ambiguous:true,candidates:matches.map(m=>({name:m.display_name||m.username,callsign:m.callsign||""})),roster};
+  const member=matches[0];
+  const reason=SHERIFF_POINTS_CATALOG.find(r=>r.id===String(parsed.reasonId||""));
+  if(!reason)return {missing:"النشاط أو المخالفة المقصودة من قائمة النقاط",roster};
+  const evidence=String(parsed.evidence||"").trim()||String(question).trim();
+  if(evidence.length<3)return {missing:"التوثيق أو وصف الدليل",roster};
+  const requestedPoints=Number.isInteger(Number(parsed.requestedPoints))?Number(parsed.requestedPoints):null;
+  const now=new Date();
+  const month=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit"}).format(now);
+  const memberId=String(member.discord_user_id);
+  const currentPoints=data.events.filter(e=>!e.voided&&e.memberId===memberId&&e.createdAt&&new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit"}).format(new Date(e.createdAt))===month).reduce((sum,e)=>sum+Number(e.points||0),0);
+  return {memberId,memberName:String(member.display_name||member.username),callsign:String(member.callsign||""),rank:(member.rank_role_names||[]).join("، "),reasonId:reason.id,reason:reason.label,points:reason.points,category:reason.category,severe:reason.severe,requestedPoints,evidence,reference:String(parsed.reference||"").trim(),note:String(parsed.note||"").trim(),currentPoints,month,actorName:String(interaction.member?.displayName||interaction.user.globalName||interaction.user.username||"OPS AI")};
+}
+async function saveSheriffPointsAward(interaction,config,draft) {
+  const data=await loadSheriffPointsData(config);
+  const member=data.members.find(m=>String(m.discord_user_id)===draft.memberId);
+  if(!member)throw new Error("العضو لم يعد مسجلًا ضمن أفراد الشريف؛ ما اتغيرش أي رصيد.");
+  const reference=draft.reference||("OPS-AI-"+String(interaction.id));
+  const id=createHash("sha256").update(JSON.stringify([draft.memberId,draft.reasonId,reference.normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ")])).digest("hex");
+  const createdAt=new Date().toISOString();
+  const value={kind:"award",id,memberId:draft.memberId,memberName:member.display_name||member.username,rank:(member.rank_role_names||[]).join("، "),reasonId:draft.reasonId,reason:draft.reason,points:draft.points,category:draft.category,severe:draft.severe,reference,evidence:draft.evidence,note:draft.note,createdAt,actorId:String(interaction.user.id),actor:draft.actorName};
+  await pointsDb(config,"site_settings",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({key:"sheriffLedger.event."+id,value,updated_by:String(interaction.user.id),updated_at:createdAt})});
+  const base=String(config.supabaseUrl||"").replace(/\/+$/,""),key=String(config.supabaseServiceRoleKey||"");
+  const audit=await fetch(base+"/rest/v1/audit_logs",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({actor_discord_id:String(interaction.user.id),actor_name:draft.actorName,action:"create",entity_type:"sheriff_points",entity_id:id,details:{type:"تسجيل نقاط من OPS AI",detail:"إضافة "+draft.points+" نقطة إلى "+draft.memberName+" عن "+draft.reason,ref:reference,collection:"sheriffLedger",collection_label:"نقاط وترقيات الشريف",target_name:draft.memberName}}),signal:AbortSignal.timeout(8000)}).catch(()=>null);
+  if(!audit?.ok)console.warn("ops_ai_points_audit_write_failed",{status:audit?.status||null});
+  return {id,points:draft.points,memberName:draft.memberName,reason:draft.reason,reference};
+}
+function pointsConfirmButtons(sessionId) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("ops_ai_pointsconfirm:"+sessionId).setLabel("تأكيد تسجيل النقاط بالموقع").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("ops_ai_pointscancel:"+sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
+  )];
+}
+
 function isOtherExplicitOpsTask(text) {
   return isPointAdjustmentRequest(text) ||
     isPortalResignationRequest(text) ||
@@ -795,7 +893,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{await interaction.showModal(createQuestionModal(sessionId));}catch(error){sessions.delete(sessionId);log("ops_ai_modal_open_failed",{status:error?.code||error?.status||null});}
     return true;
   }
-  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel|resignconfirm|resigncancel|leaveconfirm|leavecancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
+  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel|resignconfirm|resigncancel|leaveconfirm|leavecancel|pointsconfirm|pointscancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
   if(!match)return false;
   const [,action,sessionId]=match,session=getSession(sessionId,interaction.user.id);
   if(action==="end"){
@@ -805,6 +903,34 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
   }
   if(!session){
     await interaction.reply({content:"انتهت الجلسة المؤقتة. اضغط زر فتح محادثة خاصة وابدأ من جديد.",flags:MessageFlags.Ephemeral}).catch(()=>{});
+    return true;
+  }
+  if((action==="pointsconfirm"||action==="pointscancel")&&interaction.isButton()){
+    if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId)){
+      await interaction.reply({content:"تسجيل النقاط بالموقع عبر OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.",flags:MessageFlags.Ephemeral}).catch(()=>{});
+      return true;
+    }
+    await interaction.deferUpdate().catch(()=>null);
+    if(action==="pointscancel"){
+      session.pendingPoints=null;
+      session.pendingPointQuestion=null;
+      await interaction.editReply({content:"تم إلغاء تسجيل النقاط؛ ما اتغيرش أي رصيد.",components:replyButtons(sessionId)}).catch(()=>{});
+      return true;
+    }
+    if(!session.pendingPoints){
+      await interaction.editReply({content:"انتهت مسودة النقاط. أرسل الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});
+      return true;
+    }
+    try{
+      const saved=await saveSheriffPointsAward(interaction,config,session.pendingPoints);
+      session.pendingPoints=null;
+      const confirmation="✅ تم تسجيل **"+saved.points+" نقطة** للعضو **"+cleanText(saved.memberName,100)+"** عن **"+cleanText(saved.reason,120)+"** في سجل نقاط الموقع.";
+      session.messages.push({role:"assistant",content:confirmation});
+      await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+      log("ops_ai_sheriff_points_saved",{eventId:saved.id,userId:interaction.user.id,points:saved.points});
+    }catch(error){
+      await interaction.editReply({content:cleanText(error?.message||"تعذر تسجيل النقاط.",1800),components:pointsConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+    }
     return true;
   }
   if((action==="opconfirm"||action==="opcancel")&&interaction.isButton()){
@@ -921,13 +1047,30 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         const preview="هسجل طلب إجازة باسم **"+cleanText(interaction.member?.displayName||interaction.user.username,100)+"**، الاسم العسكري: **"+cleanText(draft.militaryName,100)+"**، المدة: **"+draft.durationDays+" يوم**، والسبب: "+cleanText(draft.reason,700)+"\nالطلب هيتسجل **قيد المراجعة فقط**؛ الإدارة هي اللي تقرر."+testNote+"\nاضغط تأكيد الإرسال لو عايز أسجله.";
         await interaction.editReply({content:preview,components:leaveConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       };
-      if(isPointAdjustmentRequest(question)){
-        const message="طلب النقاط منفصل عن الإجازة. ما أضفتش ولا خصمتش أي نقاط؛ OPS AI الحالي مش مربوط بتسجيل النقاط في الموقع. النشاط «التواجد في اجتماع رسمي» ظاهر في نظامك بقيمة **10 نقاط**، وطلبك ذكر 15. سجّل القيمة من صفحة النقاط بالموقع بعد اختيار النشاط الصحيح.";
-        session.messages.push({role:"user",content:question},{role:"assistant",content:message});
-        await interaction.editReply({content:message,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+      if(isPointAdjustmentRequest(question)||session.pendingPointQuestion){
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("تسجيل النقاط بالموقع عبر OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.");
+        const settings=await getOpsAiSettings();
+        const combined=session.pendingPointQuestion?session.pendingPointQuestion+"\nإجابة المستخدم للتوضيح: "+question:question;
+        const draft=await prepareSheriffPointsDraft(combined,interaction,config,settings);
+        if(draft.missing||draft.ambiguous||draft.notFound){
+          session.pendingPointQuestion=combined;
+          let message;
+          if(draft.ambiguous)message="لقيت أكتر من عضو ممكن يكون المقصود. اختار الاسم والنداء بالضبط: "+draft.candidates.map(x=>"**"+cleanText(x.name,90)+" — "+cleanText(x.callsign,30)+"**").join("، ")+".";
+          else if(draft.notFound)message="مش لاقي العضو **"+cleanText(draft.query,90)+"** ضمن أفراد الشريف. ابعت اسمه الظاهر في الموقع أو النداء.";
+          else message="عشان أسجل النقاط بالمكان الصح، ناقصني: **"+draft.missing+"**. اكتب اسم العضو والنشاط المطلوب بوضوح.";
+          session.messages.push({role:"user",content:question},{role:"assistant",content:message});
+          await interaction.editReply({content:message,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+          return true;
+        }
+        session.pendingPointQuestion=null;
+        session.pendingPoints=draft;
+        const requestedNote=draft.requestedPoints!=null&&draft.requestedPoints!==draft.points?"\nتنبيه: طلبت **"+draft.requestedPoints+"**، لكن قيمة النشاط في نظام الموقع ثابتة عند **"+draft.points+"**؛ هيتسجل المبلغ المعتمد للنشاط فقط.":"";
+        const preview="هسجل في **نقاط وترقيات الشريف بالموقع**:\n**العضو:** "+cleanText(draft.memberName,100)+(draft.callsign?" — "+cleanText(draft.callsign,40):"")+"\n**النشاط:** "+cleanText(draft.reason,120)+" (**"+(draft.points>0?"+":"")+draft.points+" نقطة**)\n**رصيد الشهر الحالي:** "+draft.currentPoints+" ← "+(draft.currentPoints+draft.points)+"\n**التوثيق:** "+cleanText(draft.evidence,300)+requestedNote+"\nاضغط تأكيد التسجيل. ما هسجلش النقاط إلا بعد تأكيدك.";
+        session.messages.push({role:"user",content:question},{role:"assistant",content:preview});
+        await interaction.editReply({content:preview,components:pointsConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
         return true;
       }
-      if(session.pendingLeaveDraft&&isLeaveClarificationQuestion(question)){
+            if(session.pendingLeaveDraft&&isLeaveClarificationQuestion(question)){
         await interaction.editReply({content:"A-17 أو Alpha 17 كان مجرد مثال افتراضي لطريقة كتابة اسم النداء العسكري؛ مش كود مطلوب ولا معلومة عنك. اكتب اسم شخصيتك/اسمك العسكري الحقيقي في المدينة. لو مش عارف اسمك العسكري، قولّي كده بدل ما تخمّن.",components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
         return true;
       }
