@@ -191,7 +191,7 @@ function clean(value, max = 900) {
   const text = String(value ?? "—")
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/@everyone/gi, "＠everyone")
-     .replace(/@here/gi, "＠here")
+    .replace(/@here/gi, "＠here")
     .replace(/\b\d{17,22}\b/g, "معرّف غير معروض")
     .replace(/\s+/g, " ")
     .trim();
@@ -215,6 +215,11 @@ function entityLabel(value, fallbackId = "") {
   if (!value && !fallbackId) return "غير متاح";
   const name = value?.displayName || value?.globalName || value?.username || value?.tag || value?.name || value?.code;
   return name ? clean(name, 100) : "عنصر غير معروف";
+}
+
+function hasEntityLabel(value) {
+  const item = value?.user || value;
+  return Boolean(item?.displayName || item?.globalName || item?.username || item?.tag || item?.name || item?.code);
 }
 
 function auditValue(value) {
@@ -266,11 +271,15 @@ function payloadFromAuditEntry(entry, guild, eventKey) {
   const cachedMember = userTargetEvents.has(eventKey) && targetId
     ? guild?.members?.cache?.get(targetId) || guild?.client?.users?.cache?.get(targetId) || null
     : null;
+  const target = hasEntityLabel(entry?.target) ? entry.target : cachedMember || entry?.target || null;
+  const executorId = String(entry?.executor?.id || "");
+  const cachedExecutor = executorId ? guild?.members?.cache?.get(executorId) || guild?.client?.users?.cache?.get(executorId) || null : null;
+  const actor = hasEntityLabel(entry?.executor) ? entry.executor : cachedExecutor || entry?.executor || null;
   return {
     guildId: String(guild?.id || ""),
-    target: entry?.target || cachedMember,
+    target,
     targetId,
-    actor: entry?.executor || null,
+    actor,
     channel: extraChannel || null,
     channelId,
     details: details || `إجراء Discord رقم ${clean(entry?.action, 20)}.`
