@@ -91,29 +91,32 @@ function extractChannelName(text) {
 
 function isPortalReportDraftRequest(text) {
   const value = String(text || "");
-  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للنسخ\s+فقط|من غير\s+حفظ|مش\s+عايز.*تقرير|لا\s+تنشئ.*تقرير)/i.test(value)) return false;
+  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للنسخ\s+فقط|من\s+غير\s+حفظ|مش\s+عايز.*تقرير|لا\s+تنشئ.*تقرير|كنت\s+بختبر|ما\s+قدرتش|مش\s+عارف\s+يعمل)/i.test(value)) return false;
+  if (/(?:إعلان|اعلان|قانون|قوانين|عملية جديدة|إنشاء عملية)/i.test(value)) return false;
   const asksForReport = /(?:تقرير|تقارير|report)/i.test(value);
-  const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|portal)/i.test(value);
-  const asksToCreate = /(?:اعمل|اعملي|أنشئ|انشئ|إنشاء|إضافة|اضافة|سجل|احفظ|ضيف|أضف|ابعت|ابعث|create|add|save|submit)/i.test(value);
-  return asksForReport && asksForPortal && asksToCreate;
+  const asksToCreate = /(?:اعمل|اعملي|أنشئ|انشئ|إنشاء|إضافة|اضافة|سجل|احفظ|ضيف|أضف|ابعت|ابعث|عايز(?:ك)?|محتاج|create|add|save|submit)/i.test(value);
+  const asksForDiscord = /(?:ديسكورد|discord|روم|قناة)/i.test(value);
+  return asksForReport && asksToCreate && !asksForDiscord;
 }
 function isPortalAnnouncementDraftRequest(text) {
   const value = String(text || "");
   if (isPortalReportDraftRequest(value)) return false;
-  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للكوبي|للنسخ\s+فقط|من غير\s+حفظ)/i.test(value)) return false;
-  const intentText = value.replace(/(?:من\s+غير|بدون|ما\s+تبعتش|لا\s+ترسل|عدم\s+إرسال)[^.!؟?\n]{0,35}(?:إرسال|إرسال\s+تنبيه|تنبيه)/gi, " ");
-  const asksForAnnouncement = /(?:إعلان|اعلان|الإعلانات|الاعلانات|رسالة\s+تنبيه|announcement)/i.test(intentText);
-  const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|portal)/i.test(value);
-  return asksForAnnouncement && asksForPortal;
+  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للكوبي|للنسخ\s+فقط|من\s+غير\s+حفظ|كنت\s+بختبر|ما\s+قدرتش|مش\s+عارف\s+يعمل)/i.test(value)) return false;
+  if (/(?:تقرير|تقارير|قانون|قوانين|عملية جديدة|إنشاء عملية)/i.test(value)) return false;
+  const asksForAnnouncement = /(?:إعلان|اعلان|الإعلانات|الاعلانات|رسالة\s+تنبيه|announcement)/i.test(value);
+  const asksToCreate = /(?:اعمل|اعملي|أنشئ|انشئ|إنشاء|إضافة|اضافة|سجل|احفظ|ضيف|أضف|ابعت|ابعث|اكتب|اكتبلي|عايز(?:ك)?|محتاج|create|add|save|submit)/i.test(value);
+  const asksForDiscord = /(?:ديسكورد|discord|روم|قناة)/i.test(value);
+  return asksForAnnouncement && asksToCreate && !asksForDiscord;
 }
+
 function parseReportContent(content, interaction) {
   const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
   let parsed;
   try { parsed = JSON.parse(value); } catch { throw new Error("ما حفظتش التقرير لأن بياناته ما وصلتش بالتنسيق المطلوب. جرّب الطلب تاني."); }
   const title = cleanText(parsed.title, 200).trim();
-  const summary = cleanText(parsed.summary, 2500).trim();
-  const reportBody = cleanText(parsed.content, 6000).trim();
-  if (!title || !summary || !reportBody) throw new Error("ما حفظتش التقرير لأن العنوان أو الملخص أو التفاصيل ناقصة.");
+  const summary = cleanText(parsed.summary, 2500).trim() || "غير معروف — قيد التحديث";
+  const reportBody = cleanText(parsed.content, 6000).trim() || summary;
+  if (!title) throw new Error("ما حفظتش التقرير لأن عنوانه غير واضح.");
   const allowedTypes = new Set(["operation", "case", "investigation", "administrative", "general"]);
   const reportType = allowedTypes.has(String(parsed.reportType || "").toLowerCase()) ? String(parsed.reportType).toLowerCase() : "general";
   const now = new Date();
@@ -123,8 +126,8 @@ function parseReportContent(content, interaction) {
     reportType,
     summary,
     content: reportBody,
-    findings: cleanText(parsed.findings, 6000).trim(),
-    recommendations: cleanText(parsed.recommendations, 6000).trim(),
+    findings: cleanText(parsed.findings, 6000).trim() || "غير معروف — قيد التحديث",
+    recommendations: cleanText(parsed.recommendations, 6000).trim() || "غير معروف — قيد التحديث",
     linkedEntityType: "",
     linkedEntityId: "",
     linkedEntityLabel: "",
@@ -268,23 +271,26 @@ async function saveAnnouncementToPortal(interaction, config, announcement) {
 function isPortalLawCreateRequest(text) {
   const value = String(text || "");
   if (/(?:تقرير|تقارير|report|إعلان|اعلان|عملية جديدة|إنشاء عملية)/i.test(value)) return false;
-  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للنسخ\s+فقط|من\s+غير\s+حفظ|مش\s+عايز.*قانون|ما\s+تضيفش.*قانون|لا\s+تنشئ.*قانون)/i.test(value)) return false;
+  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للنسخ\s+فقط|من\s+غير\s+حفظ|مش\s+عايز.*قانون|ما\s+تضيفش.*قانون|لا\s+تنشئ.*قانون|كنت\s+بختبر|ما\s+قدرتش|مش\s+عارف\s+يعمل)/i.test(value)) return false;
   const asksForLaw = /(?:قانون|قوانين|law|laws)/i.test(value);
-  const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|portal)/i.test(value);
+  const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|قسم\s+القوانين|القوانين\s+والأوامر|portal)/i.test(value);
   const asksToCreate = /(?:عايزك?|محتاج|اعمل|اعملي|تعملي|تعمل|أنشئ|انشئ|إنشاء|إضافة|اضافة|أضيف|اضيف|ضيف|تضيف|حط|سجل|احفظ|create|add|save)/i.test(value);
   const explicitlyNew = /(?:قانون|قوانين).{0,45}(?:جديد|جديدة|إضافة|اضافة|تضيف|أضيف|اضيف|أنشئ|اعمل|اعملي|تعملي)/i.test(value);
-  return asksForLaw && asksForPortal && (asksToCreate || explicitlyNew);
+  const explicitDiscordPost = /(?:ابعت|انشر|أرسل|ارسل|في\s+ديسكورد|على\s+ديسكورد|discord)/i.test(value);
+  return asksForLaw && !explicitDiscordPost && (asksToCreate || explicitlyNew) && (asksForPortal || explicitlyNew);
 }
 function isPortalDailyCommandCreateRequest(text) {
   const value = String(text || "");
   if (/(?:تقرير|تقارير|report|إعلان|اعلان|عملية جديدة|إنشاء عملية|قانون جديد|إنشاء قانون)/i.test(value)) return false;
-  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للنسخ\s+فقط|من\s+غير\s+حفظ|مش\s+عايز.*(?:أمر|امر|تعليمات)|ما\s+تضيفش.*(?:أمر|امر)|لا\s+تنشئ.*(?:أمر|امر))/i.test(value)) return false;
+  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للنسخ\s+فقط|من\s+غير\s+حفظ|مش\s+عايز.*(?:أمر|امر|تعليمات)|ما\s+تضيفش.*(?:أمر|امر)|لا\s+تنشئ.*(?:أمر|امر)|كنت\s+بختبر|ما\s+قدرتش)/i.test(value)) return false;
   const asksForCommand = /(?:أمر\s+(?:جديد|يومي)|امر\s+(?:جديد|يومي)|أوامر\s+اليوم|اوامر\s+اليوم|(?:أضيف|اضيف|تضيف|تضيفي|اعمل|اعملي|تعملي|إنشاء|إضافة|اضافة).{0,20}(?:أمر|امر)|daily command)/i.test(value);
-  const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|portal)/i.test(value);
+  const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|قسم\s+القوانين|القوانين\s+والأوامر|portal)/i.test(value);
   const asksToCreate = /(?:عايزك?|محتاج|اعمل|اعملي|تعملي|تعمل|أنشئ|انشئ|إنشاء|إضافة|اضافة|أضيف|اضيف|ضيف|تضيف|حط|سجل|احفظ|create|add|save)/i.test(value);
   const explicitlyNew = /(?:أمر|امر|أوامر اليوم|اوامر اليوم).{0,45}(?:جديد|جديدة|إضافة|اضافة|تضيف|أضيف|اضيف|أنشئ|اعمل|اعملي|تعملي)/i.test(value);
-  return asksForCommand && asksForPortal && (asksToCreate || explicitlyNew);
+  const explicitDiscordPost = /(?:ابعت|انشر|أرسل|ارسل|في\s+ديسكورد|على\s+ديسكورد|discord)/i.test(value);
+  return asksForCommand && !explicitDiscordPost && (asksToCreate || explicitlyNew) && (asksForPortal || explicitlyNew);
 }
+
 function isPortalResignationRequest(text) {
   const value = String(text || "");
   if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+(?:نموذج|نص)|عايز\s+صيغة|لا\s+تسجل|من\s+غير\s+حفظ)/i.test(value)) return false;
@@ -397,7 +403,15 @@ async function saveSheriffPointsAward(interaction,config,draft) {
   const base=String(config.supabaseUrl||"").replace(/\/+$/,""),key=String(config.supabaseServiceRoleKey||"");
   const audit=await fetch(base+"/rest/v1/audit_logs",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({actor_discord_id:String(interaction.user.id),actor_name:draft.actorName,action:"create",entity_type:"sheriff_points",entity_id:id,details:{type:"تسجيل نقاط من OPS AI",detail:"إضافة "+draft.points+" نقطة إلى "+draft.memberName+" عن "+draft.reason,ref:reference,collection:"sheriffLedger",collection_label:"نقاط وترقيات الشريف",target_name:draft.memberName}}),signal:AbortSignal.timeout(8000)}).catch(()=>null);
   if(!audit?.ok)console.warn("ops_ai_points_audit_write_failed",{status:audit?.status||null});
-  return {id,points:draft.points,memberName:draft.memberName,reason:draft.reason,reference};
+  let dmStatus="failed";
+  try {
+    const member=await interaction.guild.members.fetch(draft.memberId);
+    await member.send("تم تسجيل **"+draft.points+" نقطة** لك في سجل نقاط وترقيات الشريف بالموقع.\n**النشاط:** "+draft.reason+(draft.reference?"\n**المرجع:** "+draft.reference:""));
+    dmStatus="sent";
+  } catch(error) {
+    console.warn("ops_ai_points_dm_failed",{memberId:draft.memberId,status:error?.code||error?.status||null});
+  }
+  return {id,points:draft.points,memberName:draft.memberName,reason:draft.reason,reference,dmStatus};
 }
 function pointsConfirmButtons(sessionId) {
   return [new ActionRowBuilder().addComponents(
@@ -409,16 +423,22 @@ function disciplinaryIntent(text) {
   const value=String(text||"");
   if(/(?:مش\s+عارف\s+(?:يعمل|يقدر)|مش\s+بيقدر|لا\s+يستطيع|مجرد\s+(?:صياغة|نص)|ما\s+تنفذش|لا\s+تنفذ)/i.test(value))return null;
   const dismissal=/(?:\bfire\b|\bdismiss(?:al)?\b|فصل|افصل|إنهاء\s+عضوية)/i.test(value);
-  const warning=/(?:\bwarn(?:ing)?\b|إنذار|انذار|تحذير)/i.test(value);
+  const warning=/(?:\bwarn(?:ing)?\b|وارن(?:ينج)?|إنذار|انذار|تحذير)/i.test(value);
   if(dismissal&&warning)return {ambiguous:true};
   if(!dismissal&&!warning)return null;
   const action=dismissal?"dismiss":"issue";
   let level=null;
-  const number=normalizeArabicDigits(value).match(/(?:warn(?:ing)?|إنذار|انذار|تحذير)\s*(?:رقم\s*)?([123])/i);
+  const number=normalizeArabicDigits(value).match(/(?:warn(?:ing)?|وارن(?:ينج)?|إنذار|انذار|تحذير)\s*(?:رقم\s*)?([123])/i);
   if(number)level=Number(number[1]);
   if(!level&&/(?:التحذير|الإنذار|الانذار)?\s*(?:الأول|الاول|أول|اول|first)/i.test(value))level=1;
   if(!level&&/(?:التحذير|الإنذار|الانذار)?\s*(?:الثاني|تاني|الثانى|second)/i.test(value))level=2;
   return {action,level};
+}
+function isDisciplinaryCapabilityQuestion(text) {
+  const value = String(text || "");
+  const mentionsAction = /(?:\bwarn(?:ing)?\b|وارن(?:ينج)?|إنذار|انذار|تحذير|فصل|افصل|إنهاء\s+عضوية)/i.test(value);
+  const asksCapability = /(?:مش\s+عارف(?:ة)?\s+(?:يعمل|يقدر)|ما\s+بيقدرش|مش\s+قادر(?:ة)?|لا\s+يستطيع|هل\s+(?:يقدر|يستطيع)|يقدر\s+يعمل|ازاي\s+(?:أعمل|اعمل))/i.test(value);
+  return mentionsAction && asksCapability && !/(?:نفذ|نفّذ|اعمل|اعملي|سجل|طبق|طبّق|أصدر|اصدر)/i.test(value);
 }
 function disciplinaryConfirmButtons(sessionId) {
   return [new ActionRowBuilder().addComponents(
@@ -499,56 +519,41 @@ function parseLeaveRequestDetails(text, previous = {}) {
   const durationMatch = value.match(/(?:لمدة\s*)?(\d{1,3})\s*(?:يوم(?:ًا)?|أيام|ايام|day(?:s)?)/i);
   const writtenSeventeen = /(?:سبعتاشر|سبعتشر|سبعطاشر|سبعتاش|سبعة\s+عشر|سبع\s+عشر)\s*(?:يوم|أيام|ايام)?/i.test(value);
   const durationDays = durationMatch ? Number(durationMatch[1]) : writtenSeventeen ? 17 : Number(previous.durationDays || 0);
-
   const nameLabel = /(?:اسمي(?:\s+العسكري)?|الاسم(?:\s+العسكري)?|اسم(?:ي)?(?:\s+العسكري)?|ندائي|كول\s*ساين|call\s*sign|military\s*name)\s*[:：-]?\s*/i;
-  const nameMatch = nameLabel.exec(value);
   const reasonLabel = /(?:سبب\s+(?:الإجازة|الاجازة)|السبب|سبب|عشان|علشان|بسبب|لأن|لان)\s*[:：-]?\s*/i;
-  const reasonMatch = reasonLabel.exec(value);
-
-  let militaryName = String(previous.militaryName || "").trim();
-  let reason = String(previous.reason || "").trim();
-
+  const nameMatch = nameLabel.exec(value), reasonMatch = reasonLabel.exec(value);
+  let militaryName = String(previous.militaryName || "").trim(), reason = String(previous.reason || "").trim();
   if (nameMatch) {
-    const nameStart = nameMatch.index + nameMatch[0].length;
-    const nextReason = reasonMatch && reasonMatch.index >= nameStart ? reasonMatch.index : value.length;
-    militaryName = value.slice(nameStart, nextReason).split(/[،,؛;\n]/)[0].replace(/\b(?:بس|فقط)\s*$/i, "").trim();
+    const start = nameMatch.index + nameMatch[0].length;
+    const end = reasonMatch && reasonMatch.index >= start ? reasonMatch.index : value.length;
+    militaryName = value.slice(start, end).split(/[،,؛;\n]/)[0].trim();
   }
-
   if (reasonMatch) {
-    const reasonStart = reasonMatch.index + reasonMatch[0].length;
-    const nextName = nameMatch && nameMatch.index >= reasonStart ? nameMatch.index : value.length;
-    reason = value.slice(reasonStart, nextName).replace(/^[\s:：،,؛;-]+|[\s:：،,؛;-]+$/g, "").trim();
+    const start = reasonMatch.index + reasonMatch[0].length;
+    const end = nameMatch && nameMatch.index >= start ? nameMatch.index : value.length;
+    reason = value.slice(start, end).replace(/^[\s:：،,؛;-]+|[\s:：،,؛;-]+$/g, "").trim();
   }
-
+  const stripFiller = value => String(value || "").replace(/(?:^|\s)(?:بس|فقط)\s*$/i, "").replace(/^[\s:：،,؛;-]+|[\s:：،,؛;-]+$/g, "").trim();
+  militaryName = stripFiller(militaryName); reason = stripFiller(reason);
   if (!nameMatch && reasonMatch && !militaryName) {
     const prefix = value.slice(0, reasonMatch.index)
       .replace(/(?:لمدة\s*)?\d{1,3}\s*(?:يوم(?:ًا)?|أيام|ايام|day(?:s)?)/gi, " ")
       .replace(/(?:عايز(?:ة)?|محتاج(?:ة)?|قدم|قدّم|أقدم|اقدم|اعمل|اعملي|طلب|إجاز(?:ة|ه)|اجاز(?:ة|ه)|أجاز(?:ة|ه))/gi, " ")
-      .replace(/^[\s:：،,؛;-]+|[\s:：،,؛;-]+$/g, "")
-      .trim();
-    if (prefix.length >= 2 && prefix.length <= 100) militaryName = prefix;
+      .replace(/^[\s:：،,؛;-]+|[\s:：،,؛;-]+$/g, "").trim();
+    if (prefix.length >= 2 && prefix.length <= 100) militaryName = stripFiller(prefix);
   }
-
   if (!reasonMatch && !nameMatch && previous.militaryName && !previous.reason &&
-      !isLeaveClarificationQuestion(value) &&
-      !/(?:إجاز(?:ة|ه)|أجاز(?:ة|ه)|اجاز(?:ة|ه)|عايز|محتاج|قدم|طلب)/i.test(value)) {
-    reason = value;
-  }
-
+      !isLeaveClarificationQuestion(value) && !/(?:إجاز(?:ة|ه)|أجاز(?:ة|ه)|اجاز(?:ة|ه)|عايز|محتاج|قدم|طلب)/i.test(value)) reason = value;
   if (!nameMatch && !reasonMatch && !previous.militaryName &&
       !isLeaveClarificationQuestion(value) && value.length >= 2 && value.length <= 100 &&
       !/(?:إجاز(?:ة|ه)|أجاز(?:ة|ه)|اجاز(?:ة|ه)|عايز|محتاج|قدم|طلب|سبب)/i.test(value)) {
-    militaryName = value.replace(/^(?:أنا\s+)?(?:اسمي\s+)?/i, "").replace(/\b(?:بس|فقط)\s*$/i, "").trim();
+    militaryName = stripFiller(value.replace(/^(?:أنا\s+)?(?:اسمي\s+)?/i, ""));
   }
-
   const isTest = Boolean(previous.isTest || /(?:اختبار|تجربة|test)/i.test(value));
-  return {
-    durationDays,
-    militaryName: cleanText(militaryName, 100),
-    reason: cleanText(reason, 1000),
-    isTest
-  };
+  return { durationDays, militaryName: cleanText(militaryName, 100), reason: cleanText(reason, 1000), isTest };
 }
+
+
 function missingLeaveFields(draft) {
   const missing = [];
   if (!Number.isInteger(draft.durationDays) || draft.durationDays < 1 || draft.durationDays > 365) missing.push("مدة الإجازة بالأيام");
@@ -1025,7 +1030,8 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const saved=await saveSheriffPointsAward(interaction,config,session.pendingPoints);
       session.pendingPoints=null;
-      const confirmation="✅ تم تسجيل **"+saved.points+" نقطة** للعضو **"+cleanText(saved.memberName,100)+"** عن **"+cleanText(saved.reason,120)+"** في سجل نقاط الموقع.";
+      const dmNote=saved.dmStatus==="sent"?" وتم إرسال DM للعضو.":" لكن تعذّر إرسال DM للعضو.";
+      const confirmation="✅ تم تسجيل **"+saved.points+" نقطة** للعضو **"+cleanText(saved.memberName,100)+"** عن **"+cleanText(saved.reason,120)+"** في سجل نقاط الموقع."+dmNote;
       session.messages.push({role:"assistant",content:confirmation});
       await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       log("ops_ai_sheriff_points_saved",{eventId:saved.id,userId:interaction.user.id,points:saved.points});
@@ -1149,6 +1155,13 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         await interaction.editReply({content:preview,components:leaveConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       };
 
+      if(isDisciplinaryCapabilityQuestion(question)){
+        const message=hasWebsiteAdmin(interaction,config.websiteAdminRoleId)
+          ?"أيوه، أقدر أنفذ **إنذار 1 أو إنذار 2 أو الفصل** من هنا. ابعت أمرًا مباشرًا فيه اسم العضو والسبب؛ هعرض لك تفاصيل الإجراء للتأكيد، وبعد تأكيدك أنفذه وأسجل الإشعار."
+          :"النظام يدعم **إنذار 1 أو إنذار 2 أو الفصل**، لكن التنفيذ متاح لمالك السيرفر أو Website Admin فقط. الإجراء يحتاج اسم العضو والسبب، وبعدها يظهر تأكيد قبل التنفيذ.";
+        await interaction.editReply({content:message,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
       const requestedDiscipline=disciplinaryIntent(question);
       if(requestedDiscipline?.ambiguous)throw new Error("حدد طلبًا واحدًا: إنذار 1 أو إنذار 2 أو فصل.");
       if(requestedDiscipline||session.pendingDisciplinaryQuestion){
