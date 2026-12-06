@@ -1,4 +1,4 @@
-const OPS_AI_CONTEXT_POLICY = `المقصود بكلمة «الموقع» هو بوابة REDLINE OPS لإدارة سيرفر FiveM، وفيها الإعلانات والعمليات والتقارير والأفراد والنقاط.\nإذا طلب المستخدم كتابة أو صياغة إعلان/رسالة ليقوم هو بنسخها ونشرها من الموقع، اكتب النص جاهزًا للنسخ مباشرة. لا تطلب منه دخول الموقع، ولا تقل إنك لا تملك صلاحية، ولا تدّع أن الإعلان نُشر. كتابة مسودة ليست إرسالًا.\nإذا طلب إرسال أو نشر الإعلان بنفسك، لا تقل إنه أُرسل إلا بعد تنفيذ أداة نشر مصرح بها والتأكد من نجاحها. اسأل عن الروم أو التفاصيل الناقصة عند الحاجة، ولا تخترع وقتًا أو مكانًا.`;
+const OPS_AI_CONTEXT_POLICY = `المقصود بكلمة «الموقع» هو بوابة REDLINE OPS لإدارة سيرفر FiveM، وفيها الإعلانات والعمليات والتقارير والأفراد والنقاط.\nلو طلب المستخدم كتابة إعلان أو رسالة داخل الموقع أو قال إنه هيبعتها/ينشرها من الموقع، فالمطلوب إنشاء مسودة محفوظة في قوالب الرسائل بالموقع عبر الإجراء البرمجي المصرّح به، وليس الاكتفاء بعرض النص في الشات أو مطالبة المستخدم بنسخه. حفظ المسودة لا يعني إرسالها: لا ترسلها إلى Discord ولا تدّع نشرها. لو طلب نصًا فقط أو نسخة للنسخ، أجب بالنص في الشات. لا تخترع وقتًا أو مكانًا.`;
 
 const SETTINGS_ID = "ops-ai-settings";
 const MAX_HISTORY_MESSAGES = 20;
@@ -34,7 +34,7 @@ export async function getOpsAiSettings() {
   return { ...defaultSettings(), ...(saved && typeof saved === "object" ? saved : {}) };
 }
 
-export async function generateOpsAiReply({ messages, user, settings }) {
+export async function generateOpsAiReply({ messages, user, settings, taskInstruction = "" }) {
   const key = String(process.env.OPS_AI_API_KEY || "");
   const base = String(process.env.OPS_AI_API_BASE_URL || "https://api.openai.com/v1/chat/completions").replace(/\/+$/, "");
   const model = String(settings?.model || process.env.OPS_AI_MODEL || "");
