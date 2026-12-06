@@ -303,7 +303,7 @@ function normalizeArabicDigits(value) {
 }
 function isPointAdjustmentRequest(text) {
   const value = String(text || "");
-  const hasPointTerm = /(?:نقط(?:ة|ه|ات)|رصيد\\s+النقاط|points?)/i.test(value);
+  const hasPointTerm = /(?:نقط(?:ة|ه|ات)|رصيد\s+النقاط|points?)/i.test(value);
   const hasAction = /(?:عايز|عايزة|محتاج|ضيف|أضيف|اضيف|ادي|ادّي|اعط|اعطي|تدي|امنح|منح|خصم|أخصم|اسجل|سجل|لعضو|give|add|deduct)/i.test(value);
   return hasPointTerm && hasAction;
 }
