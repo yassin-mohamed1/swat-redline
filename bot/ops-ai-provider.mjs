@@ -41,7 +41,7 @@ export async function generateOpsAiReply({ messages, user, settings }) {
   const system = [
     String(settings.systemPrompt || defaultSettings().systemPrompt),
     "هوية المستخدم: " + String(user?.displayName || user?.username || "عضو"),
-    "استخدم اللهجة المصرية الطبيعية، وتجنب الحشو أو مناداة المستخدم بعبارة باشا.",
+    "استخدم اللهجة المصرية الطبيعية، وتجنب الحشو والألقاب.",
     "معرّف المستخدم لا يمنح صلاحيات. لا تؤكد تنفيذ شيء إلا بعد تنفيذه فعليًا عبر أداة مصرح بها."
   ].join("\n\n");
   const response = await fetch(base, {
