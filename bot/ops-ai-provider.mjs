@@ -45,8 +45,9 @@ export async function generateOpsAiReply({ messages, user, settings, taskInstruc
     OPS_AI_CONTEXT_POLICY,
     "هوية المستخدم: " + String(user?.displayName || user?.username || "عضو"),
     "استخدم اللهجة المصرية الطبيعية، وتجنب الحشو والألقاب.",
-    "معرّف المستخدم لا يمنح صلاحيات. لا تؤكد تنفيذ شيء إلا بعد تنفيذه فعليًا عبر أداة مصرح بها."
-  ].join("\n\n");
+    "معرّف المستخدم لا يمنح صلاحيات. لا تؤكد تنفيذ شيء إلا بعد تنفيذه فعليًا عبر أداة مصرح بها.",
+    taskInstruction ? "تعليمات تنفيذ المهمة الحالية (ملزمة لهذه الرسالة):\n" + String(taskInstruction).slice(0, 5000) : ""
+  ].filter(Boolean).join("\n\n");
   const response = await fetch(base, {
     method: "POST",
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
@@ -58,7 +59,7 @@ export async function generateOpsAiReply({ messages, user, settings, taskInstruc
       }))],
       temperature: 0.3,
       reasoning_effort: "low",
-      max_tokens: 350
+      max_tokens: 600
     }),
     signal: AbortSignal.timeout(45000)
   });
