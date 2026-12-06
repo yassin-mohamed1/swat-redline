@@ -12,6 +12,8 @@ import sharedState from "../api/state.js";
 import userNotifications from "../api/user/notifications.js";
 import warnings from "../api/warnings.js";
 import opsAi from "../api/ops-ai.js";
+import sheriffPoints from "../api/sheriff-points.js";
+import { refreshSheriffPointsBoard } from "./sheriff-points-live-sync.mjs";
 import { syncProcessEnvironment } from "./worker-env.js";
 import { transformUpdatedIndexResponse } from "./worker-overlay.js";
 
@@ -26,6 +28,7 @@ const API_ROUTES = new Map([
   ["/api/auth/session", authSession],
   ["/api/notifications/send", sendNotifications],
   ["/api/ops-ai", opsAi],
+  ["/api/sheriff-points", sheriffPoints],
   ["/api/site-images", siteImages],
   ["/api/state", sharedState],
   ["/api/user/notifications", userNotifications],
@@ -142,7 +145,8 @@ async function fetchStaticAsset(request, env) {
   if (!["/", "/index.html", "/_redline-command"].includes(url.pathname)) return output;
   const transformed = await transformUpdatedIndexResponse(output);
   const html = await transformed.text();
-  const updatedHtml = html.includes("/ops-ai-ui.js") ? html : html.replace("</body>", '<script src="/ops-ai-ui.js" defer></script></body>');
+  const scripts = ['<script src="/ops-ai-ui.js" defer></script>', '<script src="/sheriff-points-ui.js" defer></script>'];
+  const updatedHtml = scripts.reduce((result, script) => result.includes(script.slice(0, 26)) ? result : result.replace("</body>", script + "</body>"), html);
   const headers = new Headers(transformed.headers);
   headers.delete("content-length");
   headers.set("cache-control", "no-store");
@@ -223,9 +227,17 @@ function createNodeResponse() {
 }
 
 export default {
+  async scheduled(event, env, ctx) {
+    syncProcessEnvironment(env);
+    ctx.waitUntil(refreshSheriffPointsBoard().catch(error => console.error("Sheriff points board sync failed:", error?.message || "unknown")));
+  },
   async fetch(request, env) {
     syncProcessEnvironment(env);
     const url = new URL(request.url);
+    if (url.pathname === "/api/sheriff-points-ui" && request.method === "GET") {
+      const assetUrl = new URL("/sheriff-points-ui.js", request.url);
+      return env.ASSETS.fetch(new Request(assetUrl, request));
+    }
     const handler = API_ROUTES.get(url.pathname);
 
     if (!url.pathname.startsWith("/api/")) {
