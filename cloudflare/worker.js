@@ -11,6 +11,7 @@ import siteImages from "../api/site-images.js";
 import sharedState from "../api/state.js";
 import userNotifications from "../api/user/notifications.js";
 import warnings from "../api/warnings.js";
+import opsAi from "../api/ops-ai.js";
 import { syncProcessEnvironment } from "./worker-env.js";
 import { transformUpdatedIndexResponse } from "./worker-overlay.js";
 
@@ -24,6 +25,7 @@ const API_ROUTES = new Map([
   ["/api/auth/logout", logout],
   ["/api/auth/session", authSession],
   ["/api/notifications/send", sendNotifications],
+  ["/api/ops-ai", opsAi],
   ["/api/site-images", siteImages],
   ["/api/state", sharedState],
   ["/api/user/notifications", userNotifications],
@@ -138,7 +140,13 @@ async function fetchStaticAsset(request, env) {
     });
   })();
   if (!["/", "/index.html", "/_redline-command"].includes(url.pathname)) return output;
-  return transformUpdatedIndexResponse(output);
+  const transformed = await transformUpdatedIndexResponse(output);
+  const html = await transformed.text();
+  const updatedHtml = html.includes("/ops-ai-ui.js") ? html : html.replace("</body>", '<script src="/ops-ai-ui.js" defer></script></body>');
+  const headers = new Headers(transformed.headers);
+  headers.delete("content-length");
+  headers.set("cache-control", "no-store");
+  return new Response(updatedHtml, { status: transformed.status, statusText: transformed.statusText, headers });
 }
 
 function createNodeResponse() {
