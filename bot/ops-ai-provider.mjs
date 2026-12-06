@@ -41,8 +41,8 @@ export async function generateOpsAiReply({ messages, user, settings }) {
   if (!key || !model) throw Object.assign(new Error("إعداد مزود الذكاء الاصطناعي غير مكتمل."), { status: 503 });
   if (settings?.enabled === false) throw Object.assign(new Error("محادثة OPS AI متوقفة مؤقتًا من الإعدادات."), { status: 503 });
   const system = [
-    OPS_AI_CONTEXT_POLICY,
     String(settings.systemPrompt || defaultSettings().systemPrompt),
+    OPS_AI_CONTEXT_POLICY,
     "هوية المستخدم: " + String(user?.displayName || user?.username || "عضو"),
     "استخدم اللهجة المصرية الطبيعية، وتجنب الحشو والألقاب.",
     "معرّف المستخدم لا يمنح صلاحيات. لا تؤكد تنفيذ شيء إلا بعد تنفيذه فعليًا عبر أداة مصرح بها."
