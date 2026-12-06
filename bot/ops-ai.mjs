@@ -407,17 +407,17 @@ function pointsConfirmButtons(sessionId) {
 }
 function disciplinaryIntent(text) {
   const value=String(text||"");
-  if(/(?:مش\\s+عارف\\s+(?:يعمل|يقدر)|مش\\s+بيقدر|لا\\s+يستطيع|مجرد\\s+(?:صياغة|نص)|ما\\s+تنفذش|لا\\s+تنفذ)/i.test(value))return null;
-  const dismissal=/(?:\\bfire\\b|\\bdismiss(?:al)?\\b|فصل|افصل|إنهاء\\s+عضوية)/i.test(value);
-  const warning=/(?:\\bwarn(?:ing)?\\b|إنذار|انذار|تحذير)/i.test(value);
+  if(/(?:مش\s+عارف\s+(?:يعمل|يقدر)|مش\s+بيقدر|لا\s+يستطيع|مجرد\s+(?:صياغة|نص)|ما\s+تنفذش|لا\s+تنفذ)/i.test(value))return null;
+  const dismissal=/(?:\bfire\b|\bdismiss(?:al)?\b|فصل|افصل|إنهاء\s+عضوية)/i.test(value);
+  const warning=/(?:\bwarn(?:ing)?\b|إنذار|انذار|تحذير)/i.test(value);
   if(dismissal&&warning)return {ambiguous:true};
   if(!dismissal&&!warning)return null;
   const action=dismissal?"dismiss":"issue";
   let level=null;
-  const number=normalizeArabicDigits(value).match(/(?:warn(?:ing)?|إنذار|انذار|تحذير)\\s*(?:رقم\\s*)?([123])/i);
+  const number=normalizeArabicDigits(value).match(/(?:warn(?:ing)?|إنذار|انذار|تحذير)\s*(?:رقم\s*)?([123])/i);
   if(number)level=Number(number[1]);
-  if(!level&&/(?:التحذير|الإنذار|الانذار)?\\s*(?:الأول|الاول|أول|اول|first)/i.test(value))level=1;
-  if(!level&&/(?:التحذير|الإنذار|الانذار)?\\s*(?:الثاني|تاني|الثانى|second)/i.test(value))level=2;
+  if(!level&&/(?:التحذير|الإنذار|الانذار)?\s*(?:الأول|الاول|أول|اول|first)/i.test(value))level=1;
+  if(!level&&/(?:التحذير|الإنذار|الانذار)?\s*(?:الثاني|تاني|الثانى|second)/i.test(value))level=2;
   return {action,level};
 }
 function disciplinaryConfirmButtons(sessionId) {
@@ -427,7 +427,7 @@ function disciplinaryConfirmButtons(sessionId) {
   )];
 }
 function parseDisciplinaryJson(content) {
-  const value=String(content||"").trim().replace(/^\x60\x60\x60(?:json)?\\s*/i,"").replace(/\\s*\x60\x60\x60$/,"");
+  const value=String(content||"").trim().replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,"");
   try{return JSON.parse(value);}catch{throw new Error("ما قدرتش أقرأ تفاصيل الإجراء التأديبي. وضّح اسم العضو والسبب.");}
 }
 async function prepareDisciplinaryDraft(question,interaction,config,settings,intent) {
@@ -449,7 +449,7 @@ async function prepareDisciplinaryDraft(question,interaction,config,settings,int
   if(reason.length>1000||details.length>3000)throw new Error("سبب الإجراء أو تفاصيله أطول من الحد المسموح.");
   const members=await interaction.guild.members.fetch();
   const query=normalizePointsName(memberQuery);
-  const directId=memberQuery.match(/^<?@!?(\\d{15,22})>?$/)?.[1];
+  const directId=memberQuery.match(/^<?@!?(\d{15,22})>?$/)?.[1];
   let matches=directId?[members.get(directId)].filter(Boolean):[...members.values()].filter(member=>{
     const names=[member.displayName,member.user?.globalName,member.user?.username,member.nickname].filter(Boolean).map(normalizePointsName);
     return names.some(name=>name===query||(query.length>=3&&(name.includes(query)||query.includes(name))));
@@ -460,7 +460,7 @@ async function prepareDisciplinaryDraft(question,interaction,config,settings,int
   return {action:intent.action,warningLevel:intent.action==="dismiss"?3:intent.level,memberId:String(member.id),memberName:String(member.displayName||member.user.username),reason,details,requestId:crypto.randomUUID(),cardless:intent.action==="dismiss"};
 }
 async function submitDisciplinaryAction(interaction,config,draft) {
-  const base=String(config.siteUrl||"").replace(/\\/+$/,"");
+  const base=String(config.siteUrl||"").replace(/\/+$/,"");
   if(!base||!config.token)throw new Error("اتصال OPS AI بالموقع غير مُعد؛ ما اتنفذش الإجراء.");
   const body={actor_id:String(interaction.user.id),actor_name:String(interaction.member?.displayName||interaction.user.globalName||interaction.user.username),actor_role_id:config.websiteAdminRoleId,action:draft.action,warning_level:draft.warningLevel,discord_user_id:draft.memberId,reason:draft.reason,details:draft.details,request_id:draft.requestId,...(draft.cardless?{ops_ai_cardless:true}:{})};
   const timestamp=String(Date.now()),serialized=JSON.stringify(body);
@@ -1153,7 +1153,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       if(requestedDiscipline?.ambiguous)throw new Error("حدد طلبًا واحدًا: إنذار 1 أو إنذار 2 أو فصل.");
       if(requestedDiscipline||session.pendingDisciplinaryQuestion){
         if(!hasWebsiteAdmin(interaction,config.websiteAdminRoleId))throw new Error("تنفيذ التحذير أو الفصل عبر OPS AI متاح لمالك السيرفر أو مسؤول الموقع فقط.");
-        const combined=session.pendingDisciplinaryQuestion?session.pendingDisciplinaryQuestion+"\\nتوضيح المستخدم: "+question:question;
+        const combined=session.pendingDisciplinaryQuestion?session.pendingDisciplinaryQuestion+"\nتوضيح المستخدم: "+question:question;
         const intent=disciplinaryIntent(combined);
         if(!intent||intent.ambiguous)throw new Error("حدد نوع الإجراء بوضوح: إنذار 1 أو إنذار 2 أو فصل.");
         const settings=await getOpsAiSettings();
@@ -1180,7 +1180,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         session.pendingDisciplinaryQuestion=null;
         session.pendingDisciplinary=draft;
         const actionLabel=draft.action==="dismiss"?"فصل":"إنذار "+draft.warningLevel;
-        const preview="هينفذ OPS AI الإجراء التالي بعد تأكيدك:\\n**الإجراء:** "+actionLabel+"\\n**العضو:** "+cleanText(draft.memberName,100)+"\\n**السبب:** "+cleanText(draft.reason,600)+(draft.details?"\\n**التفاصيل:** "+cleanText(draft.details,500):"")+(draft.cardless?"\\nسيصل إشعار Discord كرسالة رسمية من دون بطاقة صورة.":"")+"\\nاضغط تأكيد التنفيذ لو عايز أكمل. ما فيش تغيير هيحصل قبل التأكيد.";
+        const preview="هينفذ OPS AI الإجراء التالي بعد تأكيدك:\n**الإجراء:** "+actionLabel+"\n**العضو:** "+cleanText(draft.memberName,100)+"\n**السبب:** "+cleanText(draft.reason,600)+(draft.details?"\n**التفاصيل:** "+cleanText(draft.details,500):"")+(draft.cardless?"\nسيصل إشعار Discord كرسالة رسمية من دون بطاقة صورة.":"")+"\nاضغط تأكيد التنفيذ لو عايز أكمل. ما فيش تغيير هيحصل قبل التأكيد.";
         await interaction.editReply({content:preview,components:disciplinaryConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
         return true;
       }
