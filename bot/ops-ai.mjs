@@ -251,6 +251,73 @@ async function saveAnnouncementToPortal(interaction, config, announcement) {
   }
   throw new Error("تغيّرت بيانات الموقع أثناء الحفظ. الإعلان ما اتحفظش؛ جرّب تاني.");
 }
+function isPortalLawCreateRequest(text) {
+  const value = String(text || "");
+  if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للنسخ\s+فقط|من\s+غير\s+حفظ|مش\s+عايز.*قانون|لا\s+تنشئ.*قانون)/i.test(value)) return false;
+  const asksForLaw = /(?:قانون|قوانين|law|laws)/i.test(value);
+  const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|portal)/i.test(value);
+  const asksToCreate = /(?:اعمل|اعملي|أنشئ|انشئ|إنشاء|إضافة|اضافة|سجل|احفظ|ضيف|أضف|create|add|save)/i.test(value);
+  return asksForLaw && asksForPortal && asksToCreate;
+}
+function parseLawContent(content) {
+  const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
+  let parsed;
+  try { parsed = JSON.parse(value); } catch { throw new Error("ما حفظتش القانون لأن محتواه ما وصلش بالتنسيق المطلوب. جرّب الطلب تاني."); }
+  const title = cleanText(parsed.title, 160).trim();
+  const body = cleanText(parsed.body, 6000).trim();
+  if (!title || !body) throw new Error("ما حفظتش القانون لأن الاسم أو نص القانون ناقص.");
+  return { id: "LAW-" + String(Date.now()).slice(-6), title, description: "", body, type: "law" };
+}
+async function saveLawToPortal(interaction, config, law) {
+  const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
+  const key = String(config.supabaseServiceRoleKey || "");
+  if (!base || !key) throw new Error("اتصال حفظ القوانين في الموقع غير مُعد. لم يتم حفظ القانون.");
+  const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
+  const endpoint = base + "/rest/v1/app_state";
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const read = await fetch(endpoint + "?id=eq.main&select=data,updated_at&limit=1", { headers, signal: AbortSignal.timeout(12000) });
+    if (!read.ok) throw new Error("تعذر قراءة سجل القوانين من الموقع.");
+    const current = (await read.json())[0];
+    if (!current?.updated_at) throw new Error("سجل بيانات الموقع الرئيسي غير متاح.");
+    const data = current.data && typeof current.data === "object" ? current.data : {};
+    const rules = Array.isArray(data.rules) ? data.rules : [];
+    if (rules.some(item => String(item?.id || "") === law.id)) return law;
+    const nextData = { ...data, rules: [law, ...rules] };
+    const filter = new URLSearchParams({ id: "eq.main", updated_at: "eq." + current.updated_at });
+    const updatedAt = new Date(Math.max(Date.now(), Date.parse(current.updated_at) + 1)).toISOString();
+    const write = await fetch(endpoint + "?" + filter.toString(), {
+      method: "PATCH",
+      headers: { ...headers, Prefer: "return=representation" },
+      body: JSON.stringify({ data: nextData, updated_at: updatedAt, updated_by: String(interaction.member?.displayName || interaction.user.username || "OPS AI") }),
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!write.ok) throw new Error("تعذر حفظ القانون في قسم القوانين والأوامر بالموقع.");
+    if (!(await write.json()).length) continue;
+    const audit = await fetch(base + "/rest/v1/audit_logs", {
+      method: "POST",
+      headers: { ...headers, Prefer: "return=minimal" },
+      body: JSON.stringify({
+        actor_discord_id: String(interaction.user.id),
+        actor_name: String(interaction.member?.displayName || interaction.user.username || "OPS AI"),
+        action: "create",
+        entity_type: "portal_rules",
+        entity_id: law.id,
+        details: {
+          type: "إضافة قانون من OPS AI",
+          detail: "إضافة القانون «" + law.title.slice(0, 160) + "» إلى قسم القوانين والأوامر بالموقع.",
+          ref: law.id,
+          collection: "rules",
+          collection_label: "القوانين والأوامر",
+          target_name: law.title
+        }
+      }),
+      signal: AbortSignal.timeout(10000)
+    }).catch(() => null);
+    if (!audit?.ok) console.warn("ops_ai_law_audit_write_failed", { status: audit?.status || null });
+    return law;
+  }
+  throw new Error("تغيّرت بيانات الموقع أثناء الحفظ. القانون ما اتحفظش؛ جرّب تاني.");
+}
 function isOperationCreationRequest(text) {
   const value=String(text||"");
   if(/(?:مش عايز|لا أريد|لا تنشئ|ما تعملش|متعملش|don't create|do not create).{0,50}(?:عملية|operation)/i.test(value))return false;
@@ -403,6 +470,25 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const question=cleanText(interaction.fields.getTextInputValue("question"),2000).trim();
       if(!question)throw new Error("اكتب رسالتك أولًا.");
+      if(isPortalLawCreateRequest(question)){
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إضافة القوانين للموقع عبر OPS AI متاحة لحاملي رتبة 👑 المصرّح بها فقط.");
+        const settings=await getOpsAiSettings();
+        const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:hasWebsiteAdmin(interaction,roleId)};
+        const content=await generateOpsAiReply({
+          messages:[{role:"user",content:question}],
+          user,
+          settings,
+          taskInstruction:"المستخدم يطلب إضافة قانون جديد داخل قسم «القوانين والأوامر» في موقع REDLINE OPS. أخرج JSON صالحًا فقط دون Markdown أو تحية، بمفتاحين فقط: title وbody. صغ عنوانًا رسميًا واضحًا ونصًا عربيًا منظمًا اعتمادًا على كلام المستخدم فقط، ولا تخلطه بإعلان أو تقرير أو تعميم. هذا قانون لسيرفر FiveM RP وللسيناريوهات داخل اللعبة فقط؛ لا تقدمه كنصيحة أو توجيه واقعي. وضّح تدرج التحذير وعدم استخدام القوة لمجرد حمل السلاح، واشتراط وجود تهديد مباشر داخل السيناريو قبل استخدام القوة، مع الالتزام بقواعد السيرفر والتناسب. لا تضف عقوبات أو إجراءات غير مذكورة ولا تخترع تفاصيل."
+        });
+        const law=parseLawContent(content);
+        const saved=await saveLawToPortal(interaction,config,law);
+        const confirmation="✅ أضفت القانون **"+cleanText(saved.title,160)+"** إلى قسم **القوانين والأوامر** بالموقع. القانون خاص بسيناريوهات FiveM RP داخل اللعبة، وما اتبعتوش إلى أي روم ديسكورد.";
+        session.messages.push({role:"user",content:question},{role:"assistant",content:confirmation});
+        if(session.messages.length>settings.maxHistoryMessages)session.messages=session.messages.slice(-settings.maxHistoryMessages);
+        await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        log("ops_ai_law_saved",{lawId:saved.id,userId:interaction.user.id});
+        return true;
+      }
       if(isPortalReportDraftRequest(question)){
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إنشاء التقارير في الموقع عبر OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.");
         const settings=await getOpsAiSettings();
