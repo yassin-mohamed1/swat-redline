@@ -383,7 +383,7 @@ async function prepareSheriffPointsDraft(question, interaction, config, settings
   const month=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit"}).format(now);
   const memberId=String(member.discord_user_id);
   const currentPoints=data.events.filter(e=>!e.voided&&e.memberId===memberId&&e.createdAt&&new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit"}).format(new Date(e.createdAt))===month).reduce((sum,e)=>sum+Number(e.points||0),0);
-  return {memberId,memberName:String(member.display_name||member.username),callsign:String(member.callsign||""),rank:(member.rank_role_names||[]).join("، "),reasonId:reason.id,reason:reason.label,points:reason.points,category:reason.category,severe:reason.severe,requestedPoints,evidence,reference:String(parsed.reference||"").trim(),note:String(parsed.note||"").trim(),currentPoints,month,actorName:String(interaction.member?.displayName||interaction.user.globalName||interaction.user.username||"OPS AI")};
+  return {memberId,memberName:String(member.display_name||member.username),callsign:String(member.callsign||""),rank:(member.rank_role_names||[]).join("، "),reasonId:reason.id,reason:reason.label,points:reason.points,category:reason.category,severe:reason.severe,requestedPoints,evidence,reference:String(parsed.reference||"").trim()||("OPS-AI-"+String(interaction.id)),note:String(parsed.note||"").trim(),currentPoints,month,actorName:String(interaction.member?.displayName||interaction.user.globalName||interaction.user.username||"OPS AI")};
 }
 async function saveSheriffPointsAward(interaction,config,draft) {
   const data=await loadSheriffPointsData(config);
