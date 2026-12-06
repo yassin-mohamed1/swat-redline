@@ -265,7 +265,7 @@ function isPortalDailyCommandCreateRequest(text) {
   const value = String(text || "");
   if (/(?:تقرير|تقارير|report|إعلان|اعلان|عملية جديدة|إنشاء عملية|قانون جديد|إنشاء قانون)/i.test(value)) return false;
   if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للنسخ\s+فقط|من\s+غير\s+حفظ|مش\s+عايز.*(?:أمر|امر|تعليمات)|ما\s+تضيفش.*(?:أمر|امر)|لا\s+تنشئ.*(?:أمر|امر))/i.test(value)) return false;
-  const asksForCommand = /(?:أمر|امر|أوامر اليوم|اوامر اليوم|أمر يومي|امر يومي|daily command)/i.test(value);
+  const asksForCommand = /(?:أمر\s+(?:جديد|يومي)|امر\s+(?:جديد|يومي)|أوامر\s+اليوم|اوامر\s+اليوم|(?:أضيف|اضيف|تضيف|تضيفي|اعمل|اعملي|تعملي|إنشاء|إضافة|اضافة).{0,20}(?:أمر|امر)|daily command)/i.test(value);
   const asksForPortal = /(?:الموقع|بوابة\s+REDLINE|في\s+الموقع|داخل\s+الموقع|من\s+الموقع|على\s+الموقع|portal)/i.test(value);
   const asksToCreate = /(?:عايزك?|محتاج|اعمل|اعملي|تعملي|تعمل|أنشئ|انشئ|إنشاء|إضافة|اضافة|أضيف|اضيف|ضيف|تضيف|حط|سجل|احفظ|create|add|save)/i.test(value);
   const explicitlyNew = /(?:أمر|امر|أوامر اليوم|اوامر اليوم).{0,45}(?:جديد|جديدة|إضافة|اضافة|تضيف|أضيف|اضيف|أنشئ|اعمل|اعملي|تعملي)/i.test(value);
