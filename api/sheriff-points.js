@@ -376,3 +376,5 @@ async function sheriffPointsHandler(req, res) {
   } catch(error){return res.status(error.status||502).json({error:error.message||"�㨑� ���� ����."});}
 }
 
+
+export default sheriffPointsHandler;
