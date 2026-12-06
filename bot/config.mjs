@@ -27,6 +27,7 @@ export function readConfig(env = process.env) {
     guildId: String(env.DISCORD_GUILD_ID || ""),
     opsAiChannelId: String(env.OPS_AI_CHANNEL_ID || "1579041553656057928"),
     websiteAdminRoleId: String(env.DISCORD_WEBSITE_ADMIN_ROLE_ID || ""),
+    discordAiAdminRoleId: String(env.DISCORD_OPS_AI_ADMIN_ROLE_ID || "1561481078445973564"),
     managerRoleId: String(env.DISCORD_WARNING_MANAGER_ROLE_ID || ""),
     leaveRequestChannelId: String(env.LEAVE_REQUEST_CHANNEL_ID || ""),
     resignationRequestChannelId: String(env.RESIGNATION_REQUEST_CHANNEL_ID || "1575682539564171324"),
