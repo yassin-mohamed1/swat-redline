@@ -121,12 +121,7 @@ function updateMessageEditorCopy(html) {
 
 async function fetchStaticAsset(request, env) {
   const url = new URL(request.url);
-  // Resolve the portal root through the versioned index asset. Cloudflare's
-  // root fallback can retain an older cached document after a deployment.
-  const assetRequest = url.pathname === "/"
-    ? new Request(new URL(`/index.html${url.search}`, request.url), request)
-    : request;
-  const response = await env.ASSETS.fetch(assetRequest);
+  const response = await env.ASSETS.fetch(request);
   const contentType = response.headers.get("content-type") || "";
   if (!response.ok || !contentType.toLowerCase().includes("text/html")) return response;
 
