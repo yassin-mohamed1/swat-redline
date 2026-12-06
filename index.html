@@ -4011,8 +4011,10 @@ async function saveAttendanceExemptions(){
 
 async function openAttendanceLeaveModal(){
  if(!currentCanManageWarnings){toast('لا تملك صلاحية إدارة طلبات الإجازة.');return;}
- if(!attendanceData.members.length)await renderAttendance();
  document.getElementById('attendanceLeaveModalBack')?.classList.add('open');
+ // Show the manager first; loading the attendance roster can take time and
+ // should not make the button appear unresponsive.
+ if(!attendanceData.members.length)await renderAttendance();
  const memberSelect=document.getElementById('attendanceLeaveMember');
  if(memberSelect){
   const previous=memberSelect.value;
