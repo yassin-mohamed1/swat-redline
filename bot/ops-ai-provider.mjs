@@ -48,7 +48,7 @@ export async function generateOpsAiReply({ messages, user, settings, taskInstruc
     "معرّف المستخدم لا يمنح صلاحيات. لا تؤكد تنفيذ شيء إلا بعد تنفيذه فعليًا عبر أداة مصرح بها.",
     taskInstruction ? "تعليمات تنفيذ المهمة الحالية (ملزمة لهذه الرسالة):\n" + String(taskInstruction).slice(0, 5000) : ""
   ].filter(Boolean).join("\n\n");
-  const response = await fetch(base, {
+  const requestOptions = {
     method: "POST",
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -62,7 +62,13 @@ export async function generateOpsAiReply({ messages, user, settings, taskInstruc
       max_tokens: 600
     }),
     signal: AbortSignal.timeout(45000)
-  });
+  };
+  let response;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    response = await fetch(base, requestOptions);
+    if (response.status !== 503 || attempt === 2) break;
+    await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
+  }
   if (!response.ok) {
     const raw = await response.text().catch(() => "");
     let detail = "";
@@ -70,6 +76,7 @@ export async function generateOpsAiReply({ messages, user, settings, taskInstruc
     detail = detail.replace(/[\\u0000-\\u001f]/g, " ").slice(0, 240);
     if ([401, 403].includes(response.status)) throw Object.assign(new Error("Gemini رفض مفتاح الاتصال (HTTP " + response.status + ")."), { status: 503 });
     if (response.status === 429) throw Object.assign(new Error("وصل Gemini إلى حد الاستخدام (HTTP 429). حاول لاحقًا."), { status: 503 });
+    if (response.status === 503) throw Object.assign(new Error("Gemini غير متاح مؤقتًا بعد 3 محاولات. جرّب تاني بعد دقيقة."), { status: 503 });
     throw Object.assign(new Error("رد Gemini بخطأ HTTP " + response.status + (detail ? ": " + detail : ".")), { status: 502 });
   }
   const data = await response.json();
