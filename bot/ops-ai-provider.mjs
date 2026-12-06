@@ -1,3 +1,5 @@
+const OPS_AI_CONTEXT_POLICY = `المقصود بكلمة «الموقع» هو بوابة REDLINE OPS لإدارة سيرفر FiveM، وفيها الإعلانات والعمليات والتقارير والأفراد والنقاط.\nإذا طلب المستخدم كتابة أو صياغة إعلان/رسالة ليقوم هو بنسخها ونشرها من الموقع، اكتب النص جاهزًا للنسخ مباشرة. لا تطلب منه دخول الموقع، ولا تقل إنك لا تملك صلاحية، ولا تدّع أن الإعلان نُشر. كتابة مسودة ليست إرسالًا.\nإذا طلب إرسال أو نشر الإعلان بنفسك، لا تقل إنه أُرسل إلا بعد تنفيذ أداة نشر مصرح بها والتأكد من نجاحها. اسأل عن الروم أو التفاصيل الناقصة عند الحاجة، ولا تخترع وقتًا أو مكانًا.`;
+
 const SETTINGS_ID = "ops-ai-settings";
 const MAX_HISTORY_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 1200;
@@ -39,6 +41,7 @@ export async function generateOpsAiReply({ messages, user, settings }) {
   if (!key || !model) throw Object.assign(new Error("إعداد مزود الذكاء الاصطناعي غير مكتمل."), { status: 503 });
   if (settings?.enabled === false) throw Object.assign(new Error("محادثة OPS AI متوقفة مؤقتًا من الإعدادات."), { status: 503 });
   const system = [
+    OPS_AI_CONTEXT_POLICY,
     String(settings.systemPrompt || defaultSettings().systemPrompt),
     "هوية المستخدم: " + String(user?.displayName || user?.username || "عضو"),
     "استخدم اللهجة المصرية الطبيعية، وتجنب الحشو والألقاب.",
