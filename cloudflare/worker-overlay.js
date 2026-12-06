@@ -3509,7 +3509,7 @@ export async function transformUpdatedIndexResponse(response) {
   if(html.includes(navOld))html=html.replace(navOld,'<button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات والاستقالات</button>');
   if(html.includes(navOld))html=html.replace(navOld,'<button data-page="leaves" id="leavesNav"><span class="ico">▣</span> الإجازات والاستقالات</button>');
   const leavesPageStart=html.indexOf('<section class="page" id="page-leaves">');
-  const leavesPageEnd=html.indexOf('<section class="page" id="page-audit">',leavesPageStart);
+  const leavesPageEnd=html.indexOf('<div class="modalback" id="attendanceLeaveModalBack"',leavesPageStart);
   if(leavesPageStart>=0&&leavesPageEnd>leavesPageStart){
     html=html.slice(0,leavesPageStart)+RESIGNATION_PAGE_HTML+html.slice(leavesPageEnd);
   }else{
