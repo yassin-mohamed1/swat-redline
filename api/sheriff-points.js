@@ -7,280 +7,280 @@ const SHERIFF_POINTS_CATALOG = [
   {
     "id": "r1",
     "category": "activity",
-    "label": "��ퟤ� �ꧡ ���",
+    "label": "التواجد لمدة ساعة",
     "points": 5,
     "severe": false
   },
   {
     "id": "r2",
     "category": "activity",
-    "label": "��ퟤ� �� ����� ����",
+    "label": "التواجد في اجتماع رسمي",
     "points": 10,
     "severe": false
   },
   {
     "id": "r3",
     "category": "activity",
-    "label": "��꬟�� �� ����",
+    "label": "المشاركة في دورية",
     "points": 10,
     "severe": false
   },
   {
     "id": "r4",
     "category": "activity",
-    "label": "�� ����",
+    "label": "قيادة دورية",
     "points": 15,
     "severe": false
   },
   {
     "id": "r5",
     "category": "activity",
-    "label": "��꬟�� �� ��� ����",
+    "label": "المشاركة في تفتيش أمني",
     "points": 10,
     "severe": false
   },
   {
     "id": "r6",
     "category": "activity",
-    "label": "��� ��� ���",
+    "label": "إقامة نقطة تفتيش",
     "points": 15,
     "severe": false
   },
   {
     "id": "r7",
     "category": "activity",
-    "label": "��꬟�� �� ꧟��",
+    "label": "المشاركة في مداهمة",
     "points": 25,
     "severe": false
   },
   {
     "id": "r8",
     "category": "activity",
-    "label": "�� ���� ꧟��",
+    "label": "قيادة عملية مداهمة",
     "points": 35,
     "severe": false
   },
   {
     "id": "r9",
     "category": "activity",
-    "label": "��꬟�� �� �៩��",
+    "label": "المشاركة في مطاردة",
     "points": 15,
     "severe": false
   },
   {
     "id": "r10",
     "category": "activity",
-    "label": "���� ��� �����",
+    "label": "القبض على مطلوب",
     "points": 15,
     "severe": false
   },
   {
     "id": "r11",
     "category": "activity",
-    "label": "����� ꬢ�� �� �� �隧�",
+    "label": "تسليم مشتبه به مع الأدلة",
     "points": 15,
     "severe": false
   },
   {
     "id": "r12",
     "category": "activity",
-    "label": "��� �隧� ��럞�",
+    "label": "جمع الأدلة الجنائية",
     "points": 15,
     "severe": false
   },
   {
     "id": "r13",
     "category": "activity",
-    "label": "�颥��� �� ꬢ�� ��",
+    "label": "التحقيق مع مشتبه به",
     "points": 15,
     "severe": false
   },
   {
     "id": "r14",
     "category": "activity",
-    "label": "���� ���� �꩟砡",
+    "label": "عملية ترصد ومراقبة",
     "points": 20,
     "severe": false
   },
   {
     "id": "r15",
     "category": "activity",
-    "label": "�㧟� ��� ����������",
+    "label": "إعداد تقرير استخباراتي",
     "points": 20,
     "severe": false
   },
   {
     "id": "r16",
     "category": "activity",
-    "label": "�� ���� 㭟�� �� 묟� ������",
+    "label": "كشف موقع عصابة أو نشاط إجرامي",
     "points": 25,
     "severe": false
   },
   {
     "id": "r17",
     "category": "activity",
-    "label": "��꬟�� �� ��� ���� ���",
+    "label": "المشاركة في حماية شخصية مهمة",
     "points": 15,
     "severe": false
   },
   {
     "id": "r18",
     "category": "activity",
-    "label": "��꬟�� �� ���� ��矨",
+    "label": "المشاركة في عملية إنقاذ",
     "points": 20,
     "severe": false
   },
   {
     "id": "r19",
     "category": "activity",
-    "label": "���� ���",
+    "label": "تدريب عسكري",
     "points": 15,
     "severe": false
   },
   {
     "id": "r20",
     "category": "activity",
-    "label": "���� �婟� ���",
+    "label": "تدريب أفراد جدد",
     "points": 20,
     "severe": false
   },
   {
     "id": "r21",
     "category": "discipline",
-    "label": "��颪�� ���� �驫��",
+    "label": "الالتزام بالزي الرسمي",
     "points": 5,
     "severe": false
   },
   {
     "id": "r22",
     "category": "discipline",
-    "label": "��颪�� ���� ����",
+    "label": "الالتزام بأوامر القيادة",
     "points": 10,
     "severe": false
   },
   {
     "id": "r23",
     "category": "discipline",
-    "label": "������ �驢� �����",
+    "label": "احترام الرتب العسكرية",
     "points": 10,
     "severe": false
   },
   {
     "id": "r24",
     "category": "discipline",
-    "label": "������� ��韫��� ���� �������",
+    "label": "استخدام اللاسلكي بشكل احترافي",
     "points": 10,
     "severe": false
   },
   {
     "id": "r25",
     "category": "discipline",
-    "label": "����� ��ꥢ�� �� ��������",
+    "label": "التعامل المحترف مع المواطنين",
     "points": 10,
     "severe": false
   },
   {
     "id": "r26",
     "category": "discipline",
-    "label": "��颪�� ������ ���� �ꧡ �����",
+    "label": "الالتزام بقوانين القسم لمدة أسبوع",
     "points": 20,
     "severe": false
   },
   {
     "id": "r27",
     "category": "discipline",
-    "label": "���� ��� ���� ���",
+    "label": "تقديم تقرير يومي كامل",
     "points": 10,
     "severe": false
   },
   {
     "id": "r28",
     "category": "discipline",
-    "label": "���� ��ꫛ��� ��럘 �����",
+    "label": "تحمل المسؤولية أثناء العمليات",
     "points": 15,
     "severe": false
   },
   {
     "id": "r29",
     "category": "discipline",
-    "label": "꫟㧡 ��韘 ����",
+    "label": "مساعدة زملاء القسم",
     "points": 10,
     "severe": false
   },
   {
     "id": "r30",
     "category": "discipline",
-    "label": "���ࠟ� ��颪�� ��� ���",
+    "label": "الانضباط والالتزام طوال الشهر",
     "points": 30,
     "severe": false
   },
   {
     "id": "r31",
     "category": "violation",
-    "label": "��� ��� 㨩",
+    "label": "الغياب دون عذر",
     "points": -15,
     "severe": false
   },
   {
     "id": "r32",
     "category": "violation",
-    "label": "�� ��颪�� ���� �驫��",
+    "label": "عدم الالتزام بالزي الرسمي",
     "points": -10,
     "severe": false
   },
   {
     "id": "r33",
     "category": "violation",
-    "label": "ꦟ�� ��� ����",
+    "label": "مخالفة أوامر القيادة",
     "points": -20,
     "severe": false
   },
   {
     "id": "r34",
     "category": "violation",
-    "label": "����� ������� ��韥",
+    "label": "إساءة استخدام الصلاحيات",
     "points": -25,
     "severe": true
   },
   {
     "id": "r35",
     "category": "violation",
-    "label": "���� 럩 ��� ꠩� RP",
+    "label": "إطلاق نار دون مبرر RP",
     "points": -30,
     "severe": true
   },
   {
     "id": "r36",
     "category": "violation",
-    "label": "�� ������ �驢�",
+    "label": "عدم احترام الرتب",
     "points": -15,
     "severe": false
   },
   {
     "id": "r37",
     "category": "violation",
-    "label": "����� ������� ��韫���",
+    "label": "إساءة استخدام اللاسلكي",
     "points": -10,
     "severe": false
   },
   {
     "id": "r38",
     "category": "violation",
-    "label": "��� ������ ��� ���",
+    "label": "ترك العملية دون إذن",
     "points": -25,
     "severe": false
   },
   {
     "id": "r39",
     "category": "violation",
-    "label": "������ ���뭠",
+    "label": "استغلال المنصب",
     "points": -40,
     "severe": true
   },
   {
     "id": "r40",
     "category": "violation",
-    "label": "ꦟ�� ���� ������ ����",
+    "label": "مخالفة جسيمة لقوانين القسم",
     "points": -50,
     "severe": true
   }
@@ -297,22 +297,23 @@ function session3(req) {
   if(!user.id||!user.username||!user.issuedAt||Date.now()-user.issuedAt>8*60*60*1000||user.issuedAt>Date.now()+60000||(!isOwner&&user.roleId!==process.env.DISCORD_ROLE_ID))return null;
   return {...user,isOwner,displayName:user.displayName||user.username};
 }
+// Included in worker bundle; uses the portal's existing auth and database helpers.
 async function sheriffPointsHandler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const user = session3(req);
-  if (!user) return res.status(401).json({error:"���� �駦�� ����."});
+  if (!user) return res.status(401).json({error:"سجّل الدخول أولًا."});
   try {
     if (!user.isOwner) {
-      if (!await isWebsiteAdmin(user)) return res.status(403).json({error:"����� ����� ꢟ�� ��� ������ ����� ���."});
+      if (!await isWebsiteAdmin(user)) return res.status(403).json({error:"إدارة النقاط متاحة لقيادة الموقع المخوّلة فقط."});
       await requireActivePortalStaff(user);
     }
     if (!["GET","POST"].includes(req.method)) return res.status(405).json({error:"Method not allowed"});
     if (req.method === "POST" && !requireSameOrigin(req,res)) return;
     const base=process.env.SUPABASE_URL?.replace(/\/+$/,""), token=process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if(!base||!token) return res.status(503).json({error:"�㨩 �韢��� ���� �����."});
+    if(!base||!token) return res.status(503).json({error:"تعذر الاتصال بسجل النقاط."});
     const db=async(path,options={})=>{
       const r=await fetch(base+"/rest/v1/"+path,{...options,headers:{apikey:token,Authorization:"Bearer "+token,"Content-Type":"application/json",...options.headers},signal:AbortSignal.timeout(15000)});
-      if(!r.ok){const e=Error(r.status===409?"�� ������ ꫤ�� ������? �� ������ ����� ꩡ ����.":"�㨑� ��� �� 穟�� ��� �����.");e.status=r.status===409?409:502;throw e;}
+      if(!r.ok){const e=Error(r.status===409?"هذه العملية مسجّلة بالفعل؛ لم تُحتسب النقاط مرة ثانية.":"تعذّر حفظ أو قراءة سجل النقاط.");e.status=r.status===409?409:502;throw e;}
       return r.status===204?[]:await r.json();
     };
     const all=async(table,query)=>{const rows=[];for(let offset=0;;offset+=500){const page=await db(table+"?"+query+"&limit=500&offset="+offset);rows.push(...page);if(page.length<500)return rows;}};
@@ -348,33 +349,32 @@ async function sheriffPointsHandler(req, res) {
     }
     const body=req.body||{};
     if(body.action==="void"){
-      if(!/^[a-f0-9]{64}$/.test(body.id||"")||typeof body.note!=="string"||body.note.trim().length<3||body.note.length>1000)return res.status(400).json({error:"�袠 ��� ��䟘 �����."});
+      if(!/^[a-f0-9]{64}$/.test(body.id||"")||typeof body.note!=="string"||body.note.trim().length<3||body.note.length>1000)return res.status(400).json({error:"اكتب سبب إلغاء النقاط."});
       const original=await db("site_settings?key=eq.sheriffLedger.event."+body.id+"&select=value");
-      if(!original.length)return res.status(404).json({error:"�髤� �� �����."});
+      if(!original.length)return res.status(404).json({error:"السجل غير موجود."});
       const value={kind:"void",target:body.id,note:body.note.trim(),actorId:user.id,actor:user.displayName||user.username,createdAt:new Date().toISOString()};
       await db("site_settings",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({key:"sheriffLedger.void."+body.id,value,updated_by:user.id,updated_at:value.createdAt})});
       return res.status(200).json({ok:true});
     }
-    if(body.action!=="award")return res.status(400).json({error:"����� �� ���."});
+    if(body.action!=="award")return res.status(400).json({error:"إجراء غير صالح."});
     const member=members.find(m=>String(m.discord_user_id)===String(body.memberId));
-    if(!member)return res.status(400).json({error:"���� ���� ��� ������� �� ��� �鬩��."});
-    if(!Array.isArray(body.reasonIds)||!body.reasonIds.length||body.reasonIds.length>40||new Set(body.reasonIds).size!==body.reasonIds.length)return res.status(400).json({error:"���� ���� �������� ��� �詟�."});
+    if(!member)return res.status(400).json({error:"اختر عسكريًا نشطًا ومُعيّنًا في قطاع الشريف."});
+    if(!Array.isArray(body.reasonIds)||!body.reasonIds.length||body.reasonIds.length>40||new Set(body.reasonIds).size!==body.reasonIds.length)return res.status(400).json({error:"اختر الأنشطة المطلوبة دون تكرار."});
     const reasons=body.reasonIds.map(id=>SHERIFF_POINTS_CATALOG.find(r=>r.id===id));
-    if(reasons.some(r=>!r))return res.status(400).json({error:"��� ����� �� ���."});
+    if(reasons.some(r=>!r))return res.status(400).json({error:"سبب النقاط غير صالح."});
     if(body.reference == null) body.reference="";
-    if(typeof body.reference!=="string"||body.reference.length>160)return res.status(400).json({error:"ꩤ� ��묟� 鸞 �� �� �� 160 ����."});
-    if(typeof body.note!=="string"||body.note.length>1000||typeof body.evidence!=="string"||body.evidence.trim().length<3||body.evidence.length>1000)return res.status(400).json({error:"��� ��� ������ �� ���� �����? ��韥⟢ � ������ 1000 ���."});
-    if(body.confirmed!==true)return res.status(400).json({error:"鸞 ���� ������ ��꬟�� ������ ��� ������ AFK."});
+    if(typeof body.reference!=="string"||body.reference.length>160)return res.status(400).json({error:"مرجع النشاط يجب ألا يزيد عن 160 حرفًا."});
+    if(typeof body.note!=="string"||body.note.length>1000||typeof body.evidence!=="string"||body.evidence.trim().length<3||body.evidence.length>1000)return res.status(400).json({error:"أضف وصف التوثيق أو رابط الدليل، وملاحظات لا تتجاوز 1000 حرف."});
+    if(body.confirmed!==true)return res.status(400).json({error:"يجب تأكيد التوثيق والمشاركة الفعلية وعدم احتساب AFK."});
     const now=new Date().toISOString(), ref=body.reference.normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ");
     const rows=reasons.map(r=>{
       const id=crypto3.createHash("sha256").update(JSON.stringify([String(body.memberId),r.id,ref||crypto3.randomUUID()])).digest("hex");
-      return {key:"sheriffLedger.event."+id,value:{kind:"award",id,memberId:String(body.memberId),memberName:member.display_name||member.username,rank:(member.rank_role_names||[]).join(" ? "),reasonId:r.id,reason:r.label,points:r.points,category:r.category,severe:r.severe,reference:body.reference.trim(),evidence:body.evidence.trim(),note:body.note.trim(),createdAt:now,actorId:user.id,actor:user.displayName||user.username}};
+      return {key:"sheriffLedger.event."+id,value:{kind:"award",id,memberId:String(body.memberId),memberName:member.display_name||member.username,rank:(member.rank_role_names||[]).join(" • "),reasonId:r.id,reason:r.label,points:r.points,category:r.category,severe:r.severe,reference:body.reference.trim(),evidence:body.evidence.trim(),note:body.note.trim(),createdAt:now,actorId:user.id,actor:user.displayName||user.username}};
     });
     // Plain INSERT is atomic for a batch; the existing primary key prevents duplicate awards.
     await db("site_settings",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(rows.map(row=>({...row,updated_by:user.id,updated_at:now})))});
     return res.status(200).json({ok:true,total:reasons.reduce((s,r)=>s+r.points,0),count:rows.length});
-  } catch(error){return res.status(error.status||502).json({error:error.message||"�㨑� ���� ����."});}
+  } catch(error){return res.status(error.status||502).json({error:error.message||"تعذّر تنفيذ الطلب."});}
 }
-
 
 export default sheriffPointsHandler;
