@@ -280,14 +280,14 @@ function isPortalDailyCommandCreateRequest(text) {
 function isPortalResignationRequest(text) {
   const value = String(text || "");
   if (/(?:مجرد\\s+(?:اكتب|صياغة)|اكتب\\s+(?:نموذج|نص)|عايز\\s+صيغة|لا\\s+تسجل|من\\s+غير\\s+حفظ)/i.test(value)) return false;
-  const asksForResignation = /(?:طلب\\s+استقالة|استقالة|استقالتي|استقيل|resignation)/i.test(value);
-  if (!asksForResignation) return false;
+  const resignationTerm = /(?:طلب\\s+استقال(?:ة|ه|تي)|استقال(?:ة|ه|تي)|استقيل|resignation)/i;
+  if (!resignationTerm.test(value)) return false;
   const explicitAction = /(?:قدّم|قدم|أقدم|اقدم|اعمل|اعملي|تعملي|تعمل|سجل|ابعت|ابعث|إرسال|ارسال|نفذ|تنفيذ|submit|send|file)/i.test(value);
   const asksToDo = /(?:عايز|عايزة|محتاج|محتاجة|ممكن|لو\\s+سمحت|من\\s+فضلك|please|want|need)/i.test(value);
-  const negatedIntent = /(?:مش\\s+عايز(?:ة)?\\s+(?:استقيل|أستقيل|استقالة)|مش\\s+حابه?\\s+(?:أستقيل|استقيل)|لا\\s+أريد\\s+الاستقالة)/i.test(value);
+  const negatedIntent = /(?:مش\\s+عايز(?:ة)?\\s+(?:استقيل|أستقيل|استقال(?:ة|ه))|مش\\s+حابه?\\s+(?:أستقيل|استقيل)|لا\\s+أريد\\s+الاستقالة)/i.test(value);
   // Explicit creation verbs make a test actionable despite a disclaimer; a bare negation or question remains informational.
   if (explicitAction) return true;
-  return asksToDo && !negatedIntent && /(?:طلب\\s+استقالة|استقالتي|resignation)/i.test(value);
+  return asksToDo && !negatedIntent && resignationTerm.test(value);
 }
 function parseDailyCommandContent(content) {
   const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
