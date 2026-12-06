@@ -38,7 +38,7 @@ export function readConfig(env = process.env) {
     voiceAlertTargetId: String(env.DISCORD_VOICE_ALERT_TARGET_ID || ""),
     supabaseUrl: String(env.SUPABASE_URL || "").replace(/\/+$/, ""),
     supabaseServiceRoleKey: String(env.SUPABASE_SERVICE_ROLE_KEY || ""),
-    siteUrl: String(env.SITE_URL || "https://swat-redline.swat-redline.workers.dev").replace(/\\/+$/, ""),
+    siteUrl: String(env.SITE_URL || "https://swat-redline.swat-redline.workers.dev").replace(/\/+$/, ""),
     cycleMs: numberSetting(env, "ATTENTION_ALERT_CYCLE_MS", DEFAULTS.cycleMs, 1_000, 60_000),
     dwellMs: numberSetting(env, "ATTENTION_ALERT_DWELL_MS", DEFAULTS.dwellMs, 0, 10_000),
     maxDurationMs: numberSetting(env, "ATTENTION_ALERT_MAX_DURATION_MS", DEFAULTS.maxDurationMs, 0, 900_000),
