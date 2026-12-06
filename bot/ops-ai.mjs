@@ -83,18 +83,22 @@ function isPortalAnnouncementDraftRequest(text) {
   return asksForAnnouncement && asksForPortal;
 }
 function parseAnnouncementContent(content, interaction) {
-  const lines = String(content || "").trim().split(/\r?\n/);
-  const first = (lines.shift() || "").replace(/^[#*_\s]+|[#*_\s]+$/g, "").trim();
-  while (lines.length && !lines[0].trim()) lines.shift();
-  const description = lines.join("\n").trim();
-  if (!first || !description) throw new Error("تعذر تجهيز عنوان ووصف واضحين للإعلان. جرّب طلبه بصياغة تانية.");
-  if (first.length > 200 || description.length > 4000) throw new Error("عنوان الإعلان أو وصفه أطول من الحد اللي يقبله الموقع.");
+  const value = String(content || "").trim();
+  const titleMatch = value.match(/(?:^|\n)العنوان\s*[:：]\s*([^\n]+)/i);
+  const detailsMatch = value.match(/(?:^|\n)التفاصيل\s*[:：]\s*([\s\S]+)$/i);
+  const title = String(titleMatch?.[1] || "").replace(/^[#*_\s]+|[#*_\s]+$/g, "").trim();
+  const description = String(detailsMatch?.[1] || "").trim();
+  if (!title || !description) throw new Error("ما حفظتش الإعلان لأن الرد ما طلعش بعنوان وتفاصيل منفصلين. أعد الطلب بصياغة أوضح.");
+  if (/(?:ولا يهمك|تمام|فهمت قصدك|أكيد|حاضر|يا ياسين|جاهز أساعدك|تفضل)/i.test(title)) {
+    throw new Error("ما حفظتش الإعلان لأن العنوان طلع كلام محادثة مش عنوان إعلان. أعد المحاولة.");
+  }
+  if (title.length > 200 || description.length > 4000) throw new Error("عنوان الإعلان أو تفاصيله أطول من الحد اللي يقبله الموقع.");
   const now = new Date().toISOString();
   return {
     id: "ANN-" + crypto.randomUUID(),
     type: "announcement",
     typeLabel: "إعلان",
-    title: first,
+    title,
     description,
     dateTime: "",
     owner: String(interaction.member?.displayName || interaction.user.globalName || interaction.user.username || "OPS AI").slice(0, 120),
@@ -313,12 +317,12 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("حفظ مسودات الإعلانات في الموقع عبر OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.");
         const settings=await getOpsAiSettings();
         const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:hasWebsiteAdmin(interaction,roleId)};
-        const announcementMessages=[...session.messages,{role:"user",content:question}];
+        const announcementMessages=[{role:"user",content:question}];
         const content=await generateOpsAiReply({
           messages:announcementMessages,
           user,
           settings,
-          taskInstruction:"اكتب إعلانًا مناسبًا لطلب المستخدم. أخرج سطرًا أول واحدًا للعنوان، ثم سطرًا فارغًا، ثم وصف الإعلان فقط. لا تضف شرحًا خارج العنوان والوصف. لا تخترع موعدًا أو مكانًا؛ إذا احتاجهما الإعلان ولم يذكرهما فاكتب بوضوح أن الموعد أو المكان سيُعلن لاحقًا، ولا تضع أقواسًا أو بيانات وهمية."
+          taskInstruction:"حوّل طلب المستخدم الحالي فقط إلى إعلان جاهز لقسم الإعلانات بالموقع. لا تستخدم أي رد سابق من المساعد ولا تكتب إقرارًا أو تحية أو اسم المستخدم. أخرج بالصيغة الحرفية التالية: العنوان: [عنوان موضوعي قصير للإعلان]\nالتفاصيل: [محتوى الإعلان المستند إلى كلام المستخدم فقط]. لا تخلط العنوان بنص التفاصيل. لا تخترع موعدًا أو مكانًا أو حقائق غير مذكورة؛ اذكر أنها ستُحدد لاحقًا عند الحاجة. إذا لم يتضمن طلب المستخدم معلومات كافية لصياغة الإعلان، اسأل المستخدم بدل إنشاء سجل."
         });
         const record=parseAnnouncementContent(content,interaction);
         const saved=await saveAnnouncementToPortal(interaction,config,record);
