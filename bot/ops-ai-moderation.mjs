@@ -1,4 +1,81 @@
-import { PermissionFlagsBits } from "discord.js";
+import { ChannelType, PermissionFlagsBits } from "discord.js";
+
+export function parseDiscordVoiceRoundTripRequest(text) {
+  const value = String(text || "").trim();
+  if (/(?:ما\s*(?:تنقلوش|تحركوش|تودّيه|ترجعوش)|لا\s*(?:تنقل|تحرك|تودي)|مش\s+عايز|هل|تقدر|ممكن|ازاي|كيف)/i.test(value)) return null;
+  if (!/(?:انقل|نقّل|نقله|حرّك|حرك|ودّيه|وديه|توديه|move)/i.test(value)) return null;
+  if (!/(?:روم\s*صوت|رومة\s*صوت|قناة\s*صوت|صوتية|voice)/i.test(value)) return null;
+  if (!/(?:رجّعه|رجعه|ترجعه|ارجعه|رجّع(?:ه)?\s+تاني|تاني\s+مكانه|مكانه|return|back)/i.test(value)) return null;
+  const targetId = value.match(/<@!?(\d{15,22})>/)?.[1] || value.match(/(?:^|\s)(\d{15,22})(?:\s|$)/)?.[1] || null;
+  const destinationChannelId = value.match(/<#(\d{15,22})>/)?.[1] || null;
+  const delayMatch = value.match(/(\d{1,2})\s*(?:ثانية|ثواني|ثانيه|ثوانٍ|seconds?|secs?)/i);
+  const returnDelayMs = delayMatch ? Math.max(1000, Math.min(15000, Number(delayMatch[1]) * 1000)) : 3000;
+  return { action: "voice-round-trip", targetId, destinationChannelId, returnDelayMs };
+}
+
+export async function prepareDiscordVoiceRoundTrip(interaction, request) {
+  if (!request.targetId) throw new Error("منشن العضو أو اكتب Discord ID بتاعه عشان أحدده.");
+  const member = await interaction.guild.members.fetch(request.targetId).catch(() => null);
+  if (!member) throw new Error("العضو ده مش موجود في السيرفر الحالي.");
+  const source = member.voice?.channel;
+  if (!source) throw new Error("العضو مش موجود حاليًا في روم صوتية، فما أقدرش أنقله وأرجعه.");
+  const bot = interaction.guild.members.me || await interaction.guild.members.fetchMe();
+  if (!bot.permissions.has(PermissionFlagsBits.MoveMembers)) throw new Error("البوت محتاج صلاحية **Move Members** عشان ينقل العضو.");
+
+  const channels = await interaction.guild.channels.fetch().catch(() => interaction.guild.channels.cache);
+  let destination;
+  if (request.destinationChannelId) {
+    destination = channels.get(request.destinationChannelId) || await interaction.guild.channels.fetch(request.destinationChannelId).catch(() => null);
+    if (!destination || destination.type !== ChannelType.GuildVoice || String(destination.guildId) !== String(interaction.guildId)) throw new Error("الروم المحددة مش روم صوتية عادية في السيرفر الحالي.");
+    if (String(destination.id) === String(source.id)) throw new Error("حدد روم صوتية مختلفة عن الروم الحالية.");
+    if (!member.permissionsIn(destination).has(PermissionFlagsBits.Connect)) throw new Error("العضو ما عندوش صلاحية دخول الروم الصوتية المحددة.");
+  } else {
+    const candidates = [...channels.values()].filter(channel =>
+      channel.type === ChannelType.GuildVoice &&
+      String(channel.guildId) === String(interaction.guildId) &&
+      String(channel.id) !== String(source.id) &&
+      String(channel.id) !== String(interaction.guild.afkChannelId || "") &&
+      member.permissionsIn(channel).has(PermissionFlagsBits.Connect)
+    );
+    candidates.sort((a, b) => a.members.size - b.members.size || a.position - b.position);
+    destination = candidates[0];
+    if (!destination) throw new Error("ما لقيتش روم صوتية تانية العضو يقدر يدخلها. حدّد روم بـ #منشن أو راجع صلاحيات Connect.");
+  }
+  const targetName = String(member.displayName || member.user?.globalName || member.user?.username || member.id);
+  return {
+    action: "voice-round-trip",
+    targetId: String(member.id),
+    targetName,
+    sourceChannelId: String(source.id),
+    sourceChannelName: String(source.name || source.id),
+    destinationChannelId: String(destination.id),
+    destinationChannelName: String(destination.name || destination.id),
+    returnDelayMs: Math.max(1000, Math.min(15000, Number(request.returnDelayMs) || 3000))
+  };
+}
+
+export async function executeDiscordVoiceRoundTrip(interaction, draft) {
+  const member = await interaction.guild.members.fetch(draft.targetId).catch(() => null);
+  if (!member || String(member.voice?.channelId || "") !== String(draft.sourceChannelId)) throw new Error("العضو لم يعد في الروم الصوتية الأصلية؛ ما نقلتوش.");
+  const bot = interaction.guild.members.me || await interaction.guild.members.fetchMe();
+  if (!bot.permissions.has(PermissionFlagsBits.MoveMembers)) throw new Error("صلاحية Move Members اتشالت من البوت؛ ما نقلتوش.");
+  const destination = await interaction.guild.channels.fetch(draft.destinationChannelId).catch(() => null);
+  const source = await interaction.guild.channels.fetch(draft.sourceChannelId).catch(() => null);
+  if (!destination || destination.type !== ChannelType.GuildVoice || !source || source.type !== ChannelType.GuildVoice || !member.permissionsIn(destination).has(PermissionFlagsBits.Connect)) throw new Error("الروم أو صلاحيات الدخول اتغيرت؛ ما نقلتوش.");
+
+  await member.voice.setChannel(destination.id, `OPS AI voice round trip requested by ${interaction.user.id}`);
+  await new Promise(resolve => setTimeout(resolve, draft.returnDelayMs));
+  const refreshed = await interaction.guild.members.fetch(draft.targetId).catch(() => null);
+  if (!refreshed || String(refreshed.voice?.channelId || "") !== String(destination.id)) {
+    return { moved: true, returned: false, reason: "member_moved" };
+  }
+  try {
+    await refreshed.voice.setChannel(source.id, `OPS AI voice round trip return requested by ${interaction.user.id}`);
+    return { moved: true, returned: true };
+  } catch {
+    return { moved: true, returned: false, reason: "return_failed" };
+  }
+}
 
 export function parseDiscordModerationRequest(text) {
   const value = String(text || "").trim();

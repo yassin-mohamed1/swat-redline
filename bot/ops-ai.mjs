@@ -4,7 +4,7 @@ import { generateOpsAiReply, getOpsAiSettings } from "./ops-ai-provider.mjs";
 import { getOpsAiPublicKnowledge } from "./ops-ai-knowledge.mjs";
 import { isSevereOpsAiInsult, muteOpsAiChannelMember, reconcileOpsAiChannelMutes } from "./ops-ai-channel-mute.mjs";
 import { buildOpsAiReplyDialogue } from "./ops-ai-dialogue.mjs";
-import { parseDiscordModerationRequest, prepareDiscordModeration, executeDiscordModeration, parseDiscordChannelDeleteRequest, prepareDiscordChannelDeletion, executeDiscordChannelDeletion, parseDiscordChannelHistoryClearRequest, prepareDiscordChannelHistoryClear, executeDiscordChannelHistoryClear, parseDiscordDirectMessageRequest, prepareDiscordDirectMessage, executeDiscordDirectMessage } from "./ops-ai-moderation.mjs";
+import { parseDiscordModerationRequest, prepareDiscordModeration, executeDiscordModeration, parseDiscordChannelDeleteRequest, prepareDiscordChannelDeletion, executeDiscordChannelDeletion, parseDiscordChannelHistoryClearRequest, prepareDiscordChannelHistoryClear, executeDiscordChannelHistoryClear, parseDiscordDirectMessageRequest, prepareDiscordDirectMessage, executeDiscordDirectMessage, parseDiscordVoiceRoundTripRequest, prepareDiscordVoiceRoundTrip, executeDiscordVoiceRoundTrip } from "./ops-ai-moderation.mjs";
 import { isSiteNoticeCreateRequest, buildSiteNoticeDraft, saveSiteNoticeDraft } from "./ops-ai-site-notice.mjs";
 
 const PANEL_BUTTON = "ops_ai_open_private";
@@ -1163,6 +1163,19 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         log("ops_ai_discord_dm_sent",{actorId:interaction.user.id,targetId:draft.targetId});
         return true;
       }
+      if(draft.action==="voice-round-trip"){
+        const result=await executeDiscordVoiceRoundTrip(interaction,draft);
+        session.pendingModeration=null;
+        const confirmation=result.returned
+          ?"✅ نقلت **"+cleanText(draft.targetName,100)+"** من **"+cleanText(draft.sourceChannelName,100)+"** إلى **"+cleanText(draft.destinationChannelName,100)+"** ورجعته مكانه."
+          :result.reason==="return_failed"
+            ?"⚠️ نقلت **"+cleanText(draft.targetName,100)+"** إلى **"+cleanText(draft.destinationChannelName,100)+"**، لكن Discord رفض إرجاعه. رجّعه يدويًا للروم الأصلية **"+cleanText(draft.sourceChannelName,100)+"**."
+            :"✅ نقلت **"+cleanText(draft.targetName,100)+"** إلى **"+cleanText(draft.destinationChannelName,100)+"**، لكنه خرج أو اتنقل لروم تانية قبل ميعاد الرجوع، فسيبته مكانه الحالي.";
+        session.messages.push({role:"assistant",content:confirmation});
+        await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        log("ops_ai_discord_voice_round_trip_completed",{actorId:interaction.user.id,targetId:draft.targetId,sourceChannelId:draft.sourceChannelId,destinationChannelId:draft.destinationChannelId,returned:result.returned});
+        return true;
+      }
       if(draft.action==="delete-channel")await executeDiscordChannelDeletion(interaction,draft);
       else await executeDiscordModeration(interaction,draft);
       session.pendingModeration=null;
@@ -1340,6 +1353,15 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         const answer="🔗 رابط بوابة REDLINE OPS الرسمي:\n"+siteUrl;
         session.messages.push({role:"user",content:question},{role:"assistant",content:answer});
         await interaction.editReply({content:answer,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
+      const voiceRoundTrip=parseDiscordVoiceRoundTripRequest(question);
+      if(voiceRoundTrip){
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("نقل الأعضاء بين الرومات الصوتية عبر OPS AI متاح لحاملي رتبة إدارة Discord أو Administrator فقط.");
+        const draft=await prepareDiscordVoiceRoundTrip(interaction,voiceRoundTrip);
+        session.pendingModeration=draft;
+        const preview="هحرك **"+cleanText(draft.targetName,100)+"** من **"+cleanText(draft.sourceChannelName,100)+"** إلى **"+cleanText(draft.destinationChannelName,100)+"** لمدة "+(draft.returnDelayMs/1000)+" ثواني، وبعدها أرجعه للروم الأصلية. لو العضو خرج أو اتحرك بنفسه لروم تانية، مش هغيّر مكانه بعدها. اضغط تأكيد النقل.";
+        await interaction.editReply({content:preview,components:moderationConfirmButtons(sessionId,"تأكيد النقل والإرجاع"),allowedMentions:{parse:[]}}).catch(()=>{});
         return true;
       }
       const directMessageRequest=parseDiscordDirectMessageRequest(question);
