@@ -4,7 +4,7 @@ import { generateOpsAiReply, getOpsAiSettings } from "./ops-ai-provider.mjs";
 import { getOpsAiPublicKnowledge } from "./ops-ai-knowledge.mjs";
 import { isSevereOpsAiInsult, muteOpsAiChannelMember, reconcileOpsAiChannelMutes } from "./ops-ai-channel-mute.mjs";
 import { buildOpsAiReplyDialogue } from "./ops-ai-dialogue.mjs";
-import { parseDiscordModerationRequest, prepareDiscordModeration, executeDiscordModeration } from "./ops-ai-moderation.mjs";
+import { parseDiscordModerationRequest, prepareDiscordModeration, executeDiscordModeration, parseDiscordChannelDeleteRequest, prepareDiscordChannelDeletion, executeDiscordChannelDeletion } from "./ops-ai-moderation.mjs";
 import { isSiteNoticeCreateRequest, buildSiteNoticeDraft, saveSiteNoticeDraft } from "./ops-ai-site-notice.mjs";
 
 const PANEL_BUTTON = "ops_ai_open_private";
@@ -23,6 +23,7 @@ function hasWebsiteAdmin(interaction, roleId) {
   return Boolean(roleId && roleIds.includes(String(roleId)));
 }
 function hasDiscordAiAdminRole(interaction, roleId) {
+  if (interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) return true;
   const roles = interaction.member?.roles;
   const roleIds = Array.isArray(roles) ? roles.map(String) : roles?.cache ? [...roles.cache.keys()].map(String) : [];
   return Boolean(roleId && roleIds.includes(String(roleId)));
@@ -1145,10 +1146,12 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     }
     try{
       const draft=session.pendingModeration;
-      await executeDiscordModeration(interaction,draft);
+      if(draft.action==="delete-channel")await executeDiscordChannelDeletion(interaction,draft);
+      else await executeDiscordModeration(interaction,draft);
       session.pendingModeration=null;
       const result=draft.action==="ban"?"✅ تم حظر":"✅ تم إعطاء timeout لمدة 5 دقائق لـ";
-      await interaction.editReply({content:result+" **"+cleanText(draft.targetName,100)+"** في Discord.",components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+      const confirmation=draft.action==="delete-channel"?"✅ اتحذفت الروم **#"+cleanText(draft.targetName,100)+"** من Discord.":result+" **"+cleanText(draft.targetName,100)+"** في Discord.";
+      await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       log("ops_ai_discord_moderation_completed",{action:draft.action,actorId:interaction.user.id,targetId:draft.targetId});
     }catch(error){
       await interaction.editReply({content:cleanText(error?.message||"تعذر تنفيذ إجراء Discord.",1800),components:moderationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
@@ -1314,10 +1317,22 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         await interaction.editReply({content:answer,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
         return true;
       }
+      const channelDeletion=parseDiscordChannelDeleteRequest(question);
+      if(channelDeletion){
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("حذف روم من Discord متاح لحاملي رتبة إدارة Discord أو Administrator فقط.");
+        const draft=await prepareDiscordChannelDeletion(interaction,channelDeletion);
+        session.pendingModeration=draft;
+        await interaction.editReply({content:"⚠️ هحذف الروم **#"+cleanText(draft.targetName,100)+"** نهائيًا (`"+draft.targetId+"`). حذف الروم لا يمكن التراجع عنه من OPS AI. اضغط تأكيد الحذف لو ده قصدك.",components:moderationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
       const moderationRequest=parseDiscordModerationRequest(question);
       if(moderationRequest){
         if(moderationRequest.ambiguous)throw new Error("حدد إجراء واحدًا: حظر أو timeout.");
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("تنفيذ أوامر إدارة Discord متاح لحاملي رتبة الإدارة المصرح بها فقط.");
+        if(!moderationRequest.targetId&&interaction.publicDialogue?.hasReplyContext){
+          const priorMentions=interaction.publicDialogue.messages.flatMap(item=>[...String(item.content||"").matchAll(/<@!?(\d{15,22})>/g)].map(match=>match[1]));
+          if(priorMentions.length)moderationRequest.targetId=priorMentions.at(-1);
+        }
         const draft=await prepareDiscordModeration(interaction,moderationRequest);
         session.pendingModeration=draft;
         const actionLabel=draft.action==="ban"?"حظر نهائي من السيرفر":"timeout لخمس دقائق في السيرفر";
