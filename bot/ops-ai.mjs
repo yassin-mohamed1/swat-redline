@@ -1,9 +1,11 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, PermissionFlagsBits } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, PermissionFlagsBits } from "discord.js";
 import { createHash, createHmac } from "node:crypto";
 import { generateOpsAiReply, getOpsAiSettings } from "./ops-ai-provider.mjs";
 
 const PANEL_BUTTON = "ops_ai_open_private";
 const sessions = new Map();
+const publicSessionsByUser = new Map();
+const publicTurnsInProgress = new Set();
 const MAX_TURNS = 12;
 const MAX_AGE_MS = 30 * 60 * 1000;
 
@@ -20,17 +22,18 @@ function hasDiscordAiAdminRole(interaction, roleId) {
   const roleIds = Array.isArray(roles) ? roles.map(String) : roles?.cache ? [...roles.cache.keys()].map(String) : [];
   return Boolean(roleId && roleIds.includes(String(roleId)));
 }
-function newSession(userId) {
+function newSession(userId, isPublic = false) {
   const id = crypto.randomUUID();
-  sessions.set(id, { userId: String(userId), messages: [], createdAt: Date.now(), expiresAt: Date.now() + MAX_AGE_MS });
+  sessions.set(id, { userId: String(userId), isPublic, messages: [], createdAt: Date.now(), expiresAt: Date.now() + MAX_AGE_MS });
   return id;
 }
 function getSession(id, userId) {
   const entry = sessions.get(String(id));
-  if (!entry || entry.userId !== String(userId) || entry.expiresAt <= Date.now()) {
+  if (entry?.expiresAt <= Date.now()) {
     sessions.delete(String(id));
     return null;
   }
+  if (!entry || entry.userId !== String(userId)) return null;
   entry.expiresAt = Date.now() + MAX_AGE_MS;
   return entry;
 }
@@ -38,6 +41,7 @@ function collectExpiredSessions() {
   for (const [id, entry] of sessions) if (entry.expiresAt <= Date.now()) sessions.delete(id);
 }
 function replyButtons(sessionId) {
+  if (sessions.get(sessionId)?.isPublic) return [];
   return [new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("ops_ai_ask:" + sessionId).setLabel("اكتب رسالة أخرى").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("ops_ai_end:" + sessionId).setLabel("إنهاء المحادثة").setStyle(ButtonStyle.Secondary)
@@ -941,11 +945,6 @@ async function createPrivateChannel(interaction, name) {
   });
   return channel;
 }
-async function savePanelMessage(config, messageId) {
-  const base=config.supabaseUrl,key=config.supabaseServiceRoleKey;
-  if(!base||!key)return;
-  await fetch(base+"/rest/v1/app_state?on_conflict=id",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id:"ops-ai-discord-panel",data:{channelId:config.opsAiChannelId,messageId},updated_at:new Date().toISOString(),updated_by:"system"})});
-}
 async function getPanelMessage(config) {
   const response=await fetch(config.supabaseUrl+"/rest/v1/app_state?id=eq.ops-ai-discord-panel&select=data&limit=1",{headers:{apikey:config.supabaseServiceRoleKey,Authorization:"Bearer "+config.supabaseServiceRoleKey}});
   if(!response.ok)return null;const rows=await response.json();return rows[0]?.data||null;
@@ -956,14 +955,56 @@ export async function ensureOpsAiPanel(client, config, log = () => {}) {
   const channel=await client.channels.fetch(channelId).catch(()=>null);
   if(!channel?.isTextBased?.()||typeof channel.send!=="function")throw new Error("OPS AI channel is unavailable to the bot");
   const permissions=channel.permissionsFor(client.user);
-  if(!permissions?.has(PermissionFlagsBits.ViewChannel)||!permissions?.has(PermissionFlagsBits.SendMessages)||!permissions?.has(PermissionFlagsBits.EmbedLinks))throw new Error("Bot needs View Channel, Send Messages and Embed Links in OPS AI");
+  if(!permissions?.has(PermissionFlagsBits.ViewChannel)||!permissions?.has(PermissionFlagsBits.SendMessages)||!permissions?.has(PermissionFlagsBits.ReadMessageHistory))throw new Error("Bot needs View Channel, Send Messages and Read Message History in OPS AI");
+  const everyone = channel.guild.roles.everyone;
+  const publicPermissions = channel.permissionsFor(everyone);
+  if(!publicPermissions?.has(PermissionFlagsBits.ViewChannel)||!publicPermissions?.has(PermissionFlagsBits.SendMessages)||!publicPermissions?.has(PermissionFlagsBits.ReadMessageHistory)){
+    const botMember=channel.guild.members.me||await channel.guild.members.fetchMe();
+    if(!botMember.permissions.has(PermissionFlagsBits.ManageRoles))throw new Error("Bot needs Manage Roles to open OPS AI to server members");
+    await channel.permissionOverwrites.edit(everyone,{ViewChannel:true,SendMessages:true,ReadMessageHistory:true},{reason:"Make OPS AI chat visible to server members"});
+  }
   const stored=await getPanelMessage(config).catch(()=>null);
   let message=stored?.channelId===channelId&&stored?.messageId?await channel.messages.fetch(stored.messageId).catch(()=>null):null;
-  const embed=new EmbedBuilder().setColor(0xef334e).setTitle("✦ OPS AI | مساعد REDLINE").setDescription("ابدأ محادثة كتابية خاصة ومؤقتة مع المساعد. ردوده تظهر لك وحدك باستخدام رسالة Discord تفاعلية خاصة.").addFields({name:"الخصوصية",value:"لن تظهر رسائلك أو ردود المساعد لبقية أعضاء الروم.",inline:true},{name:"مدة الجلسة",value:"تنتهي تلقائيًا بعد 30 دقيقة من عدم النشاط.",inline:true}).setFooter({text:"اضغط الزر لفتح محادثة خاصة"});
-  const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(PANEL_BUTTON).setLabel("فتح محادثة خاصة").setStyle(ButtonStyle.Danger));
-  const payload={embeds:[embed],components:[row],allowedMentions:{parse:[]}};
-  if(message)await message.edit(payload);else{message=await channel.send(payload);await savePanelMessage(config,message.id);}
-  log("ops_ai_panel_ready",{channelId});
+  if(message)await message.delete();
+  log("ops_ai_public_channel_ready",{channelId});
+}
+
+export async function handleOpsAiMessage(message,{config,roleId,log=()=>{}}){
+  if(message.author?.bot||String(message.guildId)!==String(config.guildId)||String(message.channelId)!==String(config.opsAiChannelId))return false;
+  if(!message.mentions?.users?.has(message.client.user.id))return false;
+  const userId=String(message.author.id);
+  const question=String(message.content||"").replace(new RegExp("<@!?"+message.client.user.id+">","g"),"").trim();
+  if(!question){await message.reply({content:"اكتب سؤالك بعد منشن البوت.",allowedMentions:{parse:[]}});return true;}
+  if(publicTurnsInProgress.has(userId)){await message.reply({content:"استنى ردي على رسالتك السابقة، وبعدها ابعت سؤالك الجديد.",allowedMentions:{parse:[]}});return true;}
+  publicTurnsInProgress.add(userId);
+  try{
+    collectExpiredSessions();
+    let sessionId=publicSessionsByUser.get(userId);
+    if(!getSession(sessionId,userId)||!sessions.get(sessionId)?.isPublic){
+      sessionId=newSession(userId,true);
+      publicSessionsByUser.set(userId,sessionId);
+    }
+    let replyMessage;
+    const adapter={
+      customId:"ops_ai_submit:"+sessionId,
+      channelId:message.channelId,guildId:message.guildId,guild:message.guild,
+      user:message.author,member:message.member,memberPermissions:message.member?.permissions,
+      fields:{getTextInputValue:()=>question},
+      isButton:()=>false,isModalSubmit:()=>true,inGuild:()=>Boolean(message.guildId),
+      deferReply:async()=>{await message.channel.sendTyping().catch(()=>{});},
+      editReply:async payload=>{
+        const publicPayload={...payload,allowedMentions:{parse:[]}};
+        if(replyMessage)return replyMessage.edit(publicPayload);
+        replyMessage=await message.reply(publicPayload);
+        return replyMessage;
+      }
+    };
+    await handleOpsAiInteraction(adapter,{config,roleId,log});
+  }catch(error){
+    log("ops_ai_public_message_failed",{userId,status:error?.status||error?.code||null});
+    await message.reply({content:"تعذّر الرد دلوقتي. جرّب تاني.",allowedMentions:{parse:[]}}).catch(()=>{});
+  }finally{publicTurnsInProgress.delete(userId);}
+  return true;
 }
 export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>{}}) {
   if(!interaction.isButton()&&!interaction.isModalSubmit())return false;

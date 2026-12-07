@@ -27,7 +27,7 @@ import { isTargetVoiceEntry, sendVoiceEntryDm } from "./voice-entry-alert.mjs";
 import { fetchBotControlSettings } from "./control-settings.mjs";
 import { ServerLogDispatcher } from "./server-logs.mjs";
 import { renderWelcomeImage, renderWelcomeText } from "./welcome-image.mjs";
-import { ensureOpsAiPanel, handleOpsAiInteraction } from "./ops-ai.mjs";
+import { ensureOpsAiPanel, handleOpsAiInteraction, handleOpsAiMessage } from "./ops-ai.mjs";
 
 const COMMAND_NAME = "S.W.A.T. Attention Alert";
 const LEAVE_PANEL_BUTTON_ID = "swat_leave_request_open";
@@ -950,6 +950,10 @@ client.once(Events.ClientReady, async readyClient => {
 
 client.on(Events.GuildMemberAdd, member => { void sendWelcome(member); });
 client.on(Events.GuildMemberRemove, member => { void sendGoodbye(member); });
+client.on(Events.MessageCreate, message => {
+  if(!leaseHealthy||stopping)return;
+  void handleOpsAiMessage(message,{config,roleId:config.websiteAdminRoleId,log:(event,details)=>safeLog("warn",event,details)});
+});
 
 client.on(Events.InteractionCreate, async interaction => {
   if (await handleOpsAiInteraction(interaction, { config, roleId: config.websiteAdminRoleId, log: (event, details) => safeLog("warn", event, details) })) return;
