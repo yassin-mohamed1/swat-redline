@@ -28,6 +28,7 @@ import { fetchBotControlSettings } from "./control-settings.mjs";
 import { ServerLogDispatcher } from "./server-logs.mjs";
 import { renderWelcomeImage, renderWelcomeText } from "./welcome-image.mjs";
 import { ensureOpsAiPanel, handleOpsAiInteraction, handleOpsAiMessage, maintainOpsAiChannelMutes } from "./ops-ai.mjs";
+import { clearDiscordChannelHistory } from "./ops-ai-moderation.mjs";
 
 const COMMAND_NAME = "S.W.A.T. Attention Alert";
 const LEAVE_PANEL_BUTTON_ID = "swat_leave_request_open";
@@ -65,6 +66,8 @@ let voiceAlertReconcileTimer = null;
 let lastVoicePresenceDiagnosticAt = 0;
 let welcomeSettingsTimer = null;
 let opsAiMuteTimer = null;
+let opsAiHistoryCleanupTimer = null;
+let opsAiHistoryCleanupBusy = false;
 let welcomeSettingsRefreshBusy = false;
 let welcomeSettings = null;
 let botControlSettings = null;
@@ -481,6 +484,37 @@ async function clearAdminAlertsChannelHistoryOnce(guild, channel) {
   safeLog(failed ? "warn" : "info", "admin_alerts_history_cleanup_completed", { channelId: channel.id, deleted, failed });
   if (failed) throw new Error("admin_alerts_cleanup_incomplete_" + failed);
   return { deleted, failed };
+}
+
+async function clearOpsAiChannelHistoryOnce(guild) {
+  if (!leaseHealthy || stopping || opsAiHistoryCleanupBusy) return;
+  opsAiHistoryCleanupBusy = true;
+  try {
+    const channel = await guild.channels.fetch(config.opsAiChannelId).catch(() => null);
+    if (!channel || String(channel.guildId) !== String(guild.id) || !channel.isTextBased?.() || !channel.messages?.fetch) {
+      throw new Error("ops_ai_cleanup_channel_unavailable");
+    }
+    const bot = guild.members.me || await guild.members.fetchMe();
+    const permissions = channel.permissionsFor(bot);
+    if (!permissions?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageMessages])) {
+      throw new Error("ops_ai_cleanup_permissions_missing");
+    }
+    const result = await clearDiscordChannelHistory(channel);
+    safeLog(result.failed ? "warn" : "info", "ops_ai_hourly_history_cleanup_completed", {
+      channelId: channel.id,
+      scanned: result.scanned,
+      deleted: result.deleted,
+      failed: result.failed
+    });
+  } catch (error) {
+    safeLog("error", "ops_ai_hourly_history_cleanup_failed", {
+      channelId: config.opsAiChannelId,
+      status: error?.status || error?.code || null,
+      message: error?.message || "unknown"
+    });
+  } finally {
+    opsAiHistoryCleanupBusy = false;
+  }
 }
 
 async function reconcileResolvedVoiceMissingAlerts(channel) {
@@ -936,6 +970,9 @@ client.once(Events.ClientReady, async readyClient => {
     } catch (opsAiError) {
       safeLog("error", "ops_ai_panel_startup_failed", { channelId: config.opsAiChannelId, status: opsAiError?.status || null, message: opsAiError?.message || "unknown" });
     }
+    void clearOpsAiChannelHistoryOnce(guild);
+    opsAiHistoryCleanupTimer = setInterval(() => { void clearOpsAiChannelHistoryOnce(guild); }, 60 * 60 * 1000);
+    opsAiHistoryCleanupTimer.unref?.();
     opsAiMuteTimer = setInterval(() => {
       if(!leaseHealthy||stopping)return;
       void maintainOpsAiChannelMutes(client,config,(event,details)=>safeLog("warn",event,details)).catch(error=>safeLog("warn","ops_ai_channel_mute_reconcile_failed",{status:error?.status||error?.code||null}));
@@ -1034,6 +1071,7 @@ async function shutdown(reason = "bot_shutdown") {
   clearInterval(voiceAlertReconcileTimer);
   clearInterval(welcomeSettingsTimer);
   clearInterval(opsAiMuteTimer);
+  clearInterval(opsAiHistoryCleanupTimer);
   serverLogDispatcher.detach();
   leaseSupervisor?.stop();
   if (manager) await manager.stopAll(reason);
