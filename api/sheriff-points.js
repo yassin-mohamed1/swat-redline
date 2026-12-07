@@ -1,7 +1,7 @@
 import crypto3 from "node:crypto";
 import { requireSameOrigin } from "../lib/request-security.js";
 import { isWebsiteAdmin, requireActivePortalStaff } from "../lib/portal-admin.js";
-import { refreshSheriffPointsBoard } from "../lib/sheriff-points-live-sync.mjs";
+import { refreshSheriffPointsBoard } from "../cloudflare/sheriff-points-live-sync.mjs";
 
 const SHERIFF_POINTS_CATALOG = [
   {

@@ -1,4 +1,4 @@
-import { discordApiRequest } from "./discord-rest.js";
+import { discordApiRequest } from "../lib/discord-rest.js";
 import { syncPointsBoard } from "./sheriff-points-discord.mjs";
 // Refresh the published board using stored Sheriff assignments and ledger entries.
 async function refreshSheriffPointsBoard() {
