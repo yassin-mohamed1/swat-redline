@@ -84,11 +84,24 @@ export async function generateOpsAiReply({ messages, user, settings, taskInstruc
     let detail = "";
     try {
       const payload = JSON.parse(raw);
-      detail = String(payload?.error?.message || payload?.message || payload?.error_description || payload?.error?.status || "");
+      const candidates = Array.isArray(payload) ? payload : [payload];
+      const first = candidates[0];
+      const providerError = first?.error ?? payload?.error ?? first;
+      const fieldViolations = providerError?.details?.flatMap(item => item?.fieldViolations || []) || [];
+      detail = String(
+        providerError?.message ||
+        providerError?.status ||
+        first?.message ||
+        payload?.message ||
+        payload?.error_description ||
+        fieldViolations.map(item => item?.description).filter(Boolean).join("; ") ||
+        JSON.stringify(payload) ||
+        ""
+      );
     } catch {
       detail = raw;
     }
-    detail = detail.replace(/[\u0000-\u001f]/g, " ").replaceAll(key, "[مخفي]").trim().slice(0, 240);
+    detail = detail.replace(/[\\u0000-\\u001f]/g, " ").replaceAll(key, "[مخفي]").trim().slice(0, 360);
     if ([401, 403].includes(response.status)) throw Object.assign(new Error("Gemini رفض مفتاح الاتصال (HTTP " + response.status + ")."), { status: 503 });
     if (response.status === 429) throw Object.assign(new Error("وصل Gemini إلى حد الاستخدام (HTTP 429). حاول لاحقًا."), { status: 503 });
     if (response.status === 503) throw Object.assign(new Error("Gemini غير متاح مؤقتًا بعد 3 محاولات. جرّب تاني بعد دقيقة."), { status: 503 });
