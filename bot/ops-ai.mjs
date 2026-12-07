@@ -1149,7 +1149,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       if(draft.action==="clear-channel-history"){
         const cleared=await executeDiscordChannelHistoryClear(interaction,draft);
         session.pendingModeration=null;
-        const summary="✅ مسحت "+cleared.deleted+" رسالة من **#"+cleanText(draft.targetName,100)+"**."+(cleared.failed?" تعذر مسح "+cleared.failed+" رسالة بسبب قيود Discord.":"");
+        const summary="✅ راجعت "+cleared.scanned+" رسالة، ومسحت "+cleared.deleted+" من **#"+cleanText(draft.targetName,100)+"**."+(cleared.failed?" تعذر مسح "+cleared.failed+" رسالة بسبب قيود Discord.":" السجل اتمسح بالكامل.");
         await interaction.editReply({content:summary,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
         log("ops_ai_discord_channel_history_cleared",{actorId:interaction.user.id,targetId:draft.targetId,deleted:cleared.deleted,failed:cleared.failed});
         return true;

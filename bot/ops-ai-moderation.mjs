@@ -48,23 +48,31 @@ export async function executeDiscordChannelHistoryClear(interaction, draft) {
   const permissions = channel.permissionsFor(bot);
   if (!permissions?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageMessages])) throw new Error("صلاحيات البوت اتغيرت؛ ما اتمسحش أي سجل.");
   const fourteenDays = 14 * 24 * 60 * 60 * 1000;
+  const messages = new Map();
+  const seenCursors = new Set();
   let before;
-  let deleted = 0;
-  let failed = 0;
   while (true) {
     const page = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
     if (!page.size) break;
-    before = page.last()?.id;
-    const recent = page.filter(message => Date.now() - message.createdTimestamp < fourteenDays);
-    const old = page.filter(message => Date.now() - message.createdTimestamp >= fourteenDays);
-    if (recent.size) {
-      try { deleted += (await channel.bulkDelete(recent, true)).size; }
-      catch { for (const message of recent.values()) { try { await message.delete(); deleted++; } catch { failed++; } } }
-    }
-    for (const message of old.values()) { try { await message.delete(); deleted++; } catch { failed++; } }
+    for (const message of page.values()) messages.set(String(message.id), message);
+    const next = page.last()?.id;
+    if (!next || String(next) === String(before || "") || seenCursors.has(String(next))) break;
+    seenCursors.add(String(next));
+    before = String(next);
     if (page.size < 100) break;
   }
-  return { deleted, failed };
+  let deleted = 0;
+  let failed = 0;
+  const all = [...messages.values()];
+  const recent = all.filter(message => Date.now() - message.createdTimestamp < fourteenDays);
+  const old = all.filter(message => Date.now() - message.createdTimestamp >= fourteenDays);
+  for (let offset = 0; offset < recent.length; offset += 100) {
+    const batch = recent.slice(offset, offset + 100);
+    try { deleted += (await channel.bulkDelete(batch, true)).size; }
+    catch { for (const message of batch) { try { await message.delete(); deleted++; } catch { failed++; } } }
+  }
+  for (const message of old) { try { await message.delete(); deleted++; } catch { failed++; } }
+  return { deleted, failed, scanned: messages.size };
 }
 
 export async function prepareDiscordChannelDeletion(interaction, request) {
