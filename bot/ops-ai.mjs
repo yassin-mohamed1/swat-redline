@@ -5,6 +5,7 @@ import { getOpsAiPublicKnowledge } from "./ops-ai-knowledge.mjs";
 import { isSevereOpsAiInsult, muteOpsAiChannelMember, reconcileOpsAiChannelMutes } from "./ops-ai-channel-mute.mjs";
 import { buildOpsAiReplyDialogue } from "./ops-ai-dialogue.mjs";
 import { parseDiscordModerationRequest, prepareDiscordModeration, executeDiscordModeration } from "./ops-ai-moderation.mjs";
+import { isSiteNoticeCreateRequest, buildSiteNoticeDraft, saveSiteNoticeDraft } from "./ops-ai-site-notice.mjs";
 
 const PANEL_BUTTON = "ops_ai_open_private";
 const sessions = new Map();
@@ -468,6 +469,12 @@ function moderationConfirmButtons(sessionId) {
     new ButtonBuilder().setCustomId("ops_ai_modcancel:"+sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
   )];
 }
+function siteNoticeConfirmButtons(sessionId) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("ops_ai_noticeconfirm:"+sessionId).setLabel("تأكيد حفظ التعميم بالموقع").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("ops_ai_noticecancel:"+sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
+  )];
+}
 function parseDisciplinaryJson(content) {
   const value=String(content||"").trim().replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,"");
   try{return JSON.parse(value);}catch{throw new Error("ما قدرتش أقرأ تفاصيل الإجراء التأديبي. وضّح اسم العضو والسبب.");}
@@ -516,6 +523,7 @@ async function submitDisciplinaryAction(interaction,config,draft) {
 
 function isOtherExplicitOpsTask(text) {
   return parseDiscordModerationRequest(text) !== null ||
+    isSiteNoticeCreateRequest(text) ||
     disciplinaryIntent(text) !== null ||
     isPointAdjustmentRequest(text) ||
     isPortalResignationRequest(text) ||
@@ -1058,7 +1066,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{await interaction.showModal(createQuestionModal(sessionId));}catch(error){sessions.delete(sessionId);log("ops_ai_modal_open_failed",{status:error?.code||error?.status||null});}
     return true;
   }
-  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel|resignconfirm|resigncancel|leaveconfirm|leavecancel|pointsconfirm|pointscancel|disciplineconfirm|disciplinecancel|modconfirm|modcancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
+  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel|resignconfirm|resigncancel|leaveconfirm|leavecancel|pointsconfirm|pointscancel|disciplineconfirm|disciplinecancel|modconfirm|modcancel|noticeconfirm|noticecancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
   if(!match)return false;
   const [,action,sessionId]=match,session=getSession(sessionId,interaction.user.id);
   if(action==="end"){
@@ -1068,6 +1076,35 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
   }
   if(!session){
     await interaction.reply({content:"انتهت الجلسة المؤقتة. اضغط زر فتح محادثة خاصة وابدأ من جديد.",flags:MessageFlags.Ephemeral}).catch(()=>{});
+    return true;
+  }
+
+  if((action==="noticeconfirm"||action==="noticecancel")&&interaction.isButton()){
+    if(!hasWebsiteAdmin(interaction,config.websiteAdminRoleId)){
+      await interaction.reply({content:"حفظ التعاميم الرسمية متاح لمالك السيرفر أو Website Admin فقط.",flags:MessageFlags.Ephemeral}).catch(()=>{});
+      return true;
+    }
+    await interaction.deferUpdate().catch(()=>null);
+    if(action==="noticecancel"){
+      session.pendingSiteNotice=null;
+      await interaction.editReply({content:"تم إلغاء التعميم؛ ما اتحفظش شيء.",components:replyButtons(sessionId)}).catch(()=>{});
+      return true;
+    }
+    if(!session.pendingSiteNotice){
+      await interaction.editReply({content:"انتهت مسودة التعميم. ابعت الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});
+      return true;
+    }
+    try{
+      const draft=session.pendingSiteNotice;
+      await saveSiteNoticeDraft(config,draft,interaction.user.id);
+      session.pendingSiteNotice=null;
+      const answer="✅ حفظت التعميم **"+cleanText(draft.title,180)+"** في قسم **التنبيهات والتعاميم** بالموقع. لم يُنشر في Discord؛ النشر من صفحة التعميم في الموقع.";
+      session.messages.push({role:"assistant",content:answer});
+      await interaction.editReply({content:answer,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+      log("ops_ai_site_notice_saved",{noticeId:draft.id,actorId:interaction.user.id});
+    }catch(error){
+      await interaction.editReply({content:cleanText(error?.message||"تعذر حفظ التعميم.",1800),components:siteNoticeConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+    }
     return true;
   }
 
@@ -1265,6 +1302,18 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         const actionLabel=draft.action==="ban"?"حظر نهائي من السيرفر":"timeout لخمس دقائق في السيرفر";
         const preview="هطبق **"+actionLabel+"** على **"+cleanText(draft.targetName,100)+"** (`"+draft.targetId+"`). اضغط تأكيد عشان أنفذ الإجراء.";
         await interaction.editReply({content:preview,components:moderationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
+      if(isSiteNoticeCreateRequest(question)){
+        if(!hasWebsiteAdmin(interaction,config.websiteAdminRoleId))throw new Error("حفظ التعاميم الرسمية متاح لمالك السيرفر أو Website Admin فقط.");
+        const settings=await getOpsAiSettings();
+        const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.username,isWebsiteAdmin:true};
+        const content=await generateOpsAiReply({messages:[{role:"user",content:question}],user,settings,
+          taskInstruction:"استخرج تعميمًا رسميًا من طلب المستخدم الحالي فقط. أخرج سطرين بالصيغة: العنوان: [عنوان موضوعي قصير] ثم التفاصيل: [التفاصيل التي ذكرها المستخدم]. لا تضف موعدًا أو أسماء أو وقائع لم تُذكر. لا تضع تحية أو إقرارًا أو تعليقًا خارج هذين السطرين."});
+        const draft=buildSiteNoticeDraft(content,interaction);
+        session.pendingSiteNotice=draft;
+        const preview="هحفظ **تعميمًا بالموقع** بعنوان **"+cleanText(draft.title,200)+"**:\n"+cleanText(draft.description,1100)+"\n\nالتأكيد يحفظ السجل فقط، بدون نشر في Discord.";
+        await interaction.editReply({content:preview,components:siteNoticeConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
         return true;
       }
       const hasDifferentIntent = isOtherExplicitOpsTask(question);
