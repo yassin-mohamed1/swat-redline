@@ -4,7 +4,7 @@ import { generateOpsAiReply, getOpsAiSettings } from "./ops-ai-provider.mjs";
 import { getOpsAiPublicKnowledge } from "./ops-ai-knowledge.mjs";
 import { isSevereOpsAiInsult, muteOpsAiChannelMember, reconcileOpsAiChannelMutes } from "./ops-ai-channel-mute.mjs";
 import { buildOpsAiReplyDialogue } from "./ops-ai-dialogue.mjs";
-import { parseDiscordModerationRequest, prepareDiscordModeration, executeDiscordModeration, parseDiscordChannelDeleteRequest, prepareDiscordChannelDeletion, executeDiscordChannelDeletion, parseDiscordChannelHistoryClearRequest, prepareDiscordChannelHistoryClear, executeDiscordChannelHistoryClear } from "./ops-ai-moderation.mjs";
+import { parseDiscordModerationRequest, prepareDiscordModeration, executeDiscordModeration, parseDiscordChannelDeleteRequest, prepareDiscordChannelDeletion, executeDiscordChannelDeletion, parseDiscordChannelHistoryClearRequest, prepareDiscordChannelHistoryClear, executeDiscordChannelHistoryClear, parseDiscordDirectMessageRequest, prepareDiscordDirectMessage, executeDiscordDirectMessage } from "./ops-ai-moderation.mjs";
 import { isSiteNoticeCreateRequest, buildSiteNoticeDraft, saveSiteNoticeDraft } from "./ops-ai-site-notice.mjs";
 
 const PANEL_BUTTON = "ops_ai_open_private";
@@ -484,9 +484,9 @@ function disciplinaryConfirmButtons(sessionId) {
     new ButtonBuilder().setCustomId("ops_ai_disciplinecancel:"+sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
   )];
 }
-function moderationConfirmButtons(sessionId) {
+function moderationConfirmButtons(sessionId, confirmLabel = "تأكيد تنفيذ Discord") {
   return [new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("ops_ai_modconfirm:"+sessionId).setLabel("تأكيد تنفيذ Discord").setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId("ops_ai_modconfirm:"+sessionId).setLabel(confirmLabel).setStyle(ButtonStyle.Danger),
     new ButtonBuilder().setCustomId("ops_ai_modcancel:"+sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
   )];
 }
@@ -1154,6 +1154,15 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         log("ops_ai_discord_channel_history_cleared",{actorId:interaction.user.id,targetId:draft.targetId,deleted:cleared.deleted,failed:cleared.failed});
         return true;
       }
+      if(draft.action==="send-dm"){
+        await executeDiscordDirectMessage(interaction,draft);
+        session.pendingModeration=null;
+        const confirmation="✅ بعتّ DM إلى **"+cleanText(draft.targetName,100)+"**. لو Discord رافض استقبال رسائل خاصة من البوت، هقولك بدل ما أعتبرها اتبعتت.";
+        session.messages.push({role:"assistant",content:confirmation});
+        await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        log("ops_ai_discord_dm_sent",{actorId:interaction.user.id,targetId:draft.targetId});
+        return true;
+      }
       if(draft.action==="delete-channel")await executeDiscordChannelDeletion(interaction,draft);
       else await executeDiscordModeration(interaction,draft);
       session.pendingModeration=null;
@@ -1331,6 +1340,15 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         const answer="🔗 رابط بوابة REDLINE OPS الرسمي:\n"+siteUrl;
         session.messages.push({role:"user",content:question},{role:"assistant",content:answer});
         await interaction.editReply({content:answer,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
+      const directMessageRequest=parseDiscordDirectMessageRequest(question);
+      if(directMessageRequest){
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إرسال رسالة DM من OPS AI متاح لحاملي رتبة إدارة Discord أو Administrator فقط.");
+        const draft=await prepareDiscordDirectMessage(interaction,directMessageRequest);
+        session.pendingModeration=draft;
+        const preview="📨 هبعت DM إلى **"+cleanText(draft.targetName,100)+"** بالنص ده:\n> "+cleanText(draft.content,1700)+"\n\nهيتبعت باسم البوت، مع توضيح إنه بطلب منك. اضغط تأكيد الإرسال.";
+        await interaction.editReply({content:preview,components:moderationConfirmButtons(sessionId,"تأكيد إرسال DM"),allowedMentions:{parse:[]}}).catch(()=>{});
         return true;
       }
       const channelDeletion=parseDiscordChannelDeleteRequest(question);
