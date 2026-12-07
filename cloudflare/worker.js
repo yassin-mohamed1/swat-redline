@@ -146,9 +146,13 @@ async function fetchStaticAsset(request, env) {
   })();
   if (!["/", "/index.html", "/_redline-command"].includes(url.pathname)) return output;
   const transformed = await transformUpdatedIndexResponse(output);
-  const html = await transformed.text();
+  const transformedHtml = await transformed.text();
   const scripts = ['<script src="/ops-ai-ui.js" defer></script>', '<script src="/sheriff-points-ui.js" defer></script>'];
-  const updatedHtml = scripts.reduce((result, script) => result.includes(script.slice(0, 26)) ? result : result.replace("</body>", script + "</body>"), html);
+  const bodyEnd = transformedHtml.toLowerCase().lastIndexOf("</body>");
+  const missingScripts = scripts.filter(script => !transformedHtml.includes(script.slice(0, 26)));
+  const updatedHtml = bodyEnd < 0 || missingScripts.length === 0
+    ? transformedHtml
+    : transformedHtml.slice(0, bodyEnd) + missingScripts.join("") + transformedHtml.slice(bodyEnd);
   const headers = new Headers(transformed.headers);
   headers.delete("content-length");
   headers.set("cache-control", "no-store");
