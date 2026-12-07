@@ -3489,9 +3489,9 @@ export async function transformUpdatedIndexResponse(response) {
   const attendanceLeaveOld='  loadAttendanceLeaveRequests();\n }catch(error){';
   if(html.includes(attendanceLeaveOld))html=html.replace(attendanceLeaveOld,'  await loadAttendanceLeaveRequests();\n }catch(error){');
   const splashFinishOld='  }finally{\n    portalBootReady=true;\n    document.getElementById(\'portalSplash\')?.classList.add(\'is-ready\');\n    setTimeout(()=>{portalSplashHoldElapsed=true;dismissPortalSplash();},10000);\n  }';
-  const splashFinishNew='  }finally{\n    window.__redlineBootCompleted=true;\n    portalBootReady=true;\n    dismissPortalSplash();\n  }';
+  const splashFinishNew='  }finally{\n    window.__redlineBootCompleted=true;\n    portalBootReady=true;\n    portalSplashHoldElapsed=true;\n    dismissPortalSplash();\n  }';
   if(html.includes(splashFinishOld))html=html.replace(splashFinishOld,splashFinishNew);
-  else if(!html.includes('portalBootReady=true;\n    dismissPortalSplash();'))console.warn("Splash completion block was not found.");
+  else if(!html.includes('portalBootReady=true;\n    portalSplashHoldElapsed=true;\n    dismissPortalSplash();'))console.warn("Splash completion block was not found.");
 
   const sheriffRoleValidationOld='if(action==="save_department_assignment"&&!rankRoleIds.length){deptStatus("اختر رتبة Discord واحدة على الأقل.","error");return;}';
   const sheriffRoleValidationNew='if(action==="save_department_assignment"&&dept!=="sheriff"&&dept!=="fbi"&&!rankRoleIds.length){deptStatus("اختر رتبة Discord واحدة على الأقل.","error");return;}';
