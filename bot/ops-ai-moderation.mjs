@@ -12,6 +12,29 @@ export function parseDiscordModerationRequest(text) {
   return { action: ban ? "ban" : "timeout", targetId };
 }
 
+export function parseDiscordChannelDeleteRequest(text) {
+  const value = String(text || "").trim();
+  if (/(?:ما\s*(?:تمسحش|تحذفش)|لا\s*(?:تمسح|تحذف)|مش\s+عايز|هل|تقدر|ممكن|ازاي|كيف)/i.test(value)) return null;
+  if (!/(?:امسح|إمسح|احذف|إحذف|حذف|مسح|delete|remove)/i.test(value) || !/(?:روم|رومه|رومة|شات|قناة|channel)/i.test(value)) return null;
+  const targetId = value.match(/<#(\d{15,22})>/)?.[1] || value.match(/(?:^|\s)(\d{15,22})(?:\s|$)/)?.[1] || null;
+  return { action: "delete-channel", targetId };
+}
+
+export async function prepareDiscordChannelDeletion(interaction, request) {
+  if (!request.targetId) throw new Error("منشن الروم أو اكتب Discord ID بتاعها عشان أحدد الروم المقصودة.");
+  const channel = await interaction.guild.channels.fetch(request.targetId).catch(() => null);
+  if (!channel || String(channel.guildId) !== String(interaction.guildId)) throw new Error("الروم دي مش موجودة في السيرفر الحالي.");
+  if (channel.isThread?.()) throw new Error("حذف المواضيع مش متاح من OPS AI حاليًا.");
+  if (!channel.deletable) throw new Error("البوت معندوش صلاحية حذف الروم دي أو Discord مانع الحذف.");
+  return { action: "delete-channel", targetId: String(channel.id), targetName: String(channel.name || channel.id), channelType: channel.type };
+}
+
+export async function executeDiscordChannelDeletion(interaction, draft) {
+  const channel = await interaction.guild.channels.fetch(draft.targetId).catch(() => null);
+  if (!channel || String(channel.guildId) !== String(interaction.guildId) || !channel.deletable) throw new Error("الروم لم تعد متاحة للحذف؛ ما اتنفذش أي تغيير.");
+  await channel.delete(`OPS AI: requested by ${interaction.user.id}`);
+}
+
 export async function prepareDiscordModeration(interaction, request) {
   if (!request.targetId) throw new Error("منشن العضو المطلوب أو اكتب Discord ID بتاعه؛ مش هختار شخص من اسم محتمل.");
   if (request.targetId === interaction.user.id) throw new Error("ما ينفعش تطبق الإجراء على نفسك.");
