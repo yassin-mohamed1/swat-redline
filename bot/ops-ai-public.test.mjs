@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ensureOpsAiPanel, handleOpsAiMessage, handleOpsAiInteraction } from "./ops-ai.mjs";
+import { ensureOpsAiPanel, handleOpsAiMessage, handleOpsAiInteraction, isPortalReportDraftRequest, isSiteLinkRequest } from "./ops-ai.mjs";
 import { PermissionFlagsBits } from "discord.js";
 
 const config = {
@@ -51,6 +51,55 @@ test("replying to the bot keeps the public conversation even without a fresh men
   }) };
   assert.equal(await handleOpsAiMessage(addressed.message, { config }), true);
   assert.match(addressed.replies[0].content, /https:\/\/swat-redline/);
+});
+
+test("Egyptian report request and site link use their real routes", async () => {
+  assert.equal(isPortalReportDraftRequest("عملي تقرير في دعوة حجز نجار سرق سيارة وهدد مواطن"), true);
+  assert.equal(isSiteLinkRequest("لينك موقع"), true);
+  const addressed = makeMessage(`<@${botId}> لينك موقع`, true);
+  assert.equal(await handleOpsAiMessage(addressed.message, { config }), true);
+  assert.equal(addressed.replies[0].content, "🔗 رابط بوابة REDLINE OPS الرسمي:\nhttps://swat-redline.swat-redline.workers.dev");
+});
+
+test("active portal member's report is saved and verified before OPS AI claims success", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousKey = process.env.OPS_AI_API_KEY;
+  const previousModel = process.env.OPS_AI_MODEL;
+  const previousBase = process.env.OPS_AI_API_BASE_URL;
+  const previousSupabaseUrl = process.env.SUPABASE_URL;
+  const previousSupabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.OPS_AI_API_KEY = "test-key";
+  process.env.OPS_AI_MODEL = "test-model";
+  process.env.OPS_AI_API_BASE_URL = "https://ai.example.test/v1/chat/completions";
+  process.env.SUPABASE_URL = "https://db.example.test";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-key";
+  let savedReport = null;
+  globalThis.fetch = async (url, options = {}) => {
+    const target = String(url);
+    if (target.includes("staff_profiles")) return new Response(JSON.stringify([{ is_active: true, is_banned: false }]));
+    if (target.includes("ops-ai-settings")) return new Response(JSON.stringify([{ data: { model: "test-model" } }]));
+    if (target.includes("ai.example.test")) return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ title: "بلاغ سرقة سيارة", reportType: "case", summary: "بلاغ عن سرقة سيارة وتهديد مواطن", content: "ورد بلاغ عن سرقة سيارة وتهديد مواطن.", findings: "قيد التحديث", recommendations: "قيد التحديث" }) } }] }));
+    if (target.includes("audit_logs")) return new Response(null, { status: 201 });
+    if (options.method === "PATCH") { savedReport = JSON.parse(options.body).data.reports[0]; return new Response(JSON.stringify([{ id: "main" }])); }
+    if (target.includes("app_state") && target.includes("select=data&limit=1")) return new Response(JSON.stringify([{ data: { reports: savedReport ? [savedReport] : [] } }]));
+    if (target.includes("app_state")) return new Response(JSON.stringify([{ data: { reports: [] }, updated_at: "2026-12-07T10:00:00.000Z" }]));
+    throw new Error("Unexpected test request: " + target);
+  };
+  try {
+    const addressed = makeMessage(`<@${botId}> عملي تقرير في دعوة حجز نجار سرق سيارة وهدد مواطن`, true);
+    addressed.message.member.displayName = "Toxic";
+    const reportConfig = { ...config, supabaseUrl: "https://db.example.test", supabaseServiceRoleKey: "test-key" };
+    assert.equal(await handleOpsAiMessage(addressed.message, { config: reportConfig }), true);
+    assert.ok(savedReport, JSON.stringify(addressed.replies));
+    assert.equal(savedReport.title, "بلاغ سرقة سيارة");
+    assert.match(addressed.replies[0].content, /بعد التحقق من ظهوره في السجل/);
+    assert.match(addressed.replies[0].content, new RegExp(savedReport.id));
+  } finally {
+    globalThis.fetch = previousFetch;
+    for (const [key, value] of [["OPS_AI_API_KEY", previousKey], ["OPS_AI_MODEL", previousModel], ["OPS_AI_API_BASE_URL", previousBase], ["SUPABASE_URL", previousSupabaseUrl], ["SUPABASE_SERVICE_ROLE_KEY", previousSupabaseKey]]) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
 });
 
 test("public admin timeout needs confirmation and executes only for the initiating admin", async () => {
