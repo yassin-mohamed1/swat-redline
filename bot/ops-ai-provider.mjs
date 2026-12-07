@@ -37,7 +37,12 @@ export async function getOpsAiSettings() {
 export async function generateOpsAiReply({ messages, user, settings, taskInstruction = "" }) {
   const key = String(process.env.OPS_AI_API_KEY || "");
   const base = String(process.env.OPS_AI_API_BASE_URL || "https://api.openai.com/v1/chat/completions").replace(/\/+$/, "");
-  const model = String(settings?.model || process.env.OPS_AI_MODEL || "");
+  const configuredModel = String(settings?.model || process.env.OPS_AI_MODEL || "");
+  // Gemini's OpenAI-compatible endpoint expects the bare model ID, not the
+  // native API's "models/<id>" resource name. Saved site settings may include it.
+  const model = /generativelanguage\\.googleapis\\.com/i.test(base) && /\\/openai\\//i.test(base)
+    ? configuredModel.replace(/^models\\//i, "")
+    : configuredModel;
   if (!key || !model) throw Object.assign(new Error("إعداد مزود الذكاء الاصطناعي غير مكتمل."), { status: 503 });
   if (settings?.enabled === false) throw Object.assign(new Error("محادثة OPS AI متوقفة مؤقتًا من الإعدادات."), { status: 503 });
   const system = [
