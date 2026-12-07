@@ -48,32 +48,47 @@ export async function generateOpsAiReply({ messages, user, settings, taskInstruc
     "معرّف المستخدم لا يمنح صلاحيات. لا تؤكد تنفيذ شيء إلا بعد تنفيذه فعليًا عبر أداة مصرح بها.",
     taskInstruction ? "تعليمات تنفيذ المهمة الحالية (ملزمة لهذه الرسالة):\n" + String(taskInstruction).slice(0, 5000) : ""
   ].filter(Boolean).join("\n\n");
-  const requestOptions = {
+  const requestMessages = [{ role: "system", content: system }, ...(Array.isArray(messages) ? messages : []).slice(-MAX_HISTORY_MESSAGES).map(item => ({
+    role: item.role === "assistant" ? "assistant" : "user",
+    content: String(item.content || "").slice(0, MAX_MESSAGE_LENGTH)
+  }))];
+  const requestOptions = body => ({
     method: "POST",
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: "system", content: system }, ...(Array.isArray(messages) ? messages : []).slice(-MAX_HISTORY_MESSAGES).map(item => ({
-        role: item.role === "assistant" ? "assistant" : "user",
-        content: String(item.content || "").slice(0, MAX_MESSAGE_LENGTH)
-      }))],
-      temperature: 0.3,
-      reasoning_effort: "low",
-      max_tokens: 600
-    }),
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(45000)
+  });
+  const sendWithAvailabilityRetry = async body => {
+    let result;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      result = await fetch(base, requestOptions(body));
+      if (result.status !== 503 || attempt === 2) break;
+      await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
+    }
+    return result;
   };
-  let response;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    response = await fetch(base, requestOptions);
-    if (response.status !== 503 || attempt === 2) break;
-    await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
+  let response = await sendWithAvailabilityRetry({
+    model,
+    messages: requestMessages,
+    temperature: 0.3,
+    reasoning_effort: "low",
+    max_tokens: 600
+  });
+  // Retry once with portable fields when a compatible provider rejects optional parameters.
+  if (response.status === 400) {
+    await response.body?.cancel().catch(() => {});
+    response = await sendWithAvailabilityRetry({ model, messages: requestMessages, max_tokens: 600 });
   }
   if (!response.ok) {
     const raw = await response.text().catch(() => "");
     let detail = "";
-    try { detail = String(JSON.parse(raw)?.error?.message || ""); } catch {}
-    detail = detail.replace(/[\\u0000-\\u001f]/g, " ").slice(0, 240);
+    try {
+      const payload = JSON.parse(raw);
+      detail = String(payload?.error?.message || payload?.message || payload?.error_description || payload?.error?.status || "");
+    } catch {
+      detail = raw;
+    }
+    detail = detail.replace(/[\u0000-\u001f]/g, " ").replaceAll(key, "[مخفي]").trim().slice(0, 240);
     if ([401, 403].includes(response.status)) throw Object.assign(new Error("Gemini رفض مفتاح الاتصال (HTTP " + response.status + ")."), { status: 503 });
     if (response.status === 429) throw Object.assign(new Error("وصل Gemini إلى حد الاستخدام (HTTP 429). حاول لاحقًا."), { status: 503 });
     if (response.status === 503) throw Object.assign(new Error("Gemini غير متاح مؤقتًا بعد 3 محاولات. جرّب تاني بعد دقيقة."), { status: 503 });
