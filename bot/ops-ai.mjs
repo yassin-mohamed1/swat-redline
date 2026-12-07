@@ -4,7 +4,7 @@ import { generateOpsAiReply, getOpsAiSettings } from "./ops-ai-provider.mjs";
 import { getOpsAiPublicKnowledge } from "./ops-ai-knowledge.mjs";
 import { isSevereOpsAiInsult, muteOpsAiChannelMember, reconcileOpsAiChannelMutes } from "./ops-ai-channel-mute.mjs";
 import { buildOpsAiReplyDialogue } from "./ops-ai-dialogue.mjs";
-import { parseDiscordModerationRequest, prepareDiscordModeration, executeDiscordModeration, parseDiscordChannelDeleteRequest, prepareDiscordChannelDeletion, executeDiscordChannelDeletion } from "./ops-ai-moderation.mjs";
+import { parseDiscordModerationRequest, prepareDiscordModeration, executeDiscordModeration, parseDiscordChannelDeleteRequest, prepareDiscordChannelDeletion, executeDiscordChannelDeletion, parseDiscordChannelHistoryClearRequest, prepareDiscordChannelHistoryClear, executeDiscordChannelHistoryClear } from "./ops-ai-moderation.mjs";
 import { isSiteNoticeCreateRequest, buildSiteNoticeDraft, saveSiteNoticeDraft } from "./ops-ai-site-notice.mjs";
 
 const PANEL_BUTTON = "ops_ai_open_private";
@@ -1146,6 +1146,14 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     }
     try{
       const draft=session.pendingModeration;
+      if(draft.action==="clear-channel-history"){
+        const cleared=await executeDiscordChannelHistoryClear(interaction,draft);
+        session.pendingModeration=null;
+        const summary="✅ مسحت "+cleared.deleted+" رسالة من **#"+cleanText(draft.targetName,100)+"**."+(cleared.failed?" تعذر مسح "+cleared.failed+" رسالة بسبب قيود Discord.":"");
+        await interaction.editReply({content:summary,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        log("ops_ai_discord_channel_history_cleared",{actorId:interaction.user.id,targetId:draft.targetId,deleted:cleared.deleted,failed:cleared.failed});
+        return true;
+      }
       if(draft.action==="delete-channel")await executeDiscordChannelDeletion(interaction,draft);
       else await executeDiscordModeration(interaction,draft);
       session.pendingModeration=null;
@@ -1309,6 +1317,14 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const question=cleanText(interaction.fields.getTextInputValue("question"),2000).trim();
       if(!question)throw new Error("اكتب رسالتك أولًا.");
+      const clearHistory=parseDiscordChannelHistoryClearRequest(question);
+      if(clearHistory){
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("مسح سجل رسائل Discord متاح لحاملي رتبة إدارة Discord أو Administrator فقط.");
+        const draft=await prepareDiscordChannelHistoryClear(interaction,clearHistory);
+        session.pendingModeration=draft;
+        await interaction.editReply({content:"⚠️ هيمسح كل الرسائل في **#"+cleanText(draft.targetName,100)+"**؛ الروم نفسها هتفضل موجودة. ده حذف نهائي للرسائل. اضغط تأكيد مسح الرسائل لو ده قصدك.",components:moderationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
       if(isSiteLinkRequest(question)){
         const settings=await getOpsAiSettings().catch(()=>null);
         const siteUrl=String(settings?.siteUrl||config.siteUrl||"https://swat-redline.swat-redline.workers.dev").replace(/\/+$/ ,"");

@@ -20,6 +20,53 @@ export function parseDiscordChannelDeleteRequest(text) {
   return { action: "delete-channel", targetId };
 }
 
+export function parseDiscordChannelHistoryClearRequest(text) {
+  const value = String(text || "").trim();
+  if (/(?:ما\s*(?:تمسحش|تحذفش)|لا\s*(?:تمسح|تحذف)|مش\s+عايز|هل|تقدر|ممكن|ازاي|كيف)/i.test(value)) return null;
+  if (!/(?:امسح|إمسح|احذف|إحذف|فضّي|فضي|clear|delete|remove)/i.test(value)) return null;
+  if (!/(?:الشات|الرسايل|الرسائل|الكلام|المحادثات|سجل|history|messages)/i.test(value)) return null;
+  if (!/(?:الروم|القناة|الشات|channel|هنا|دي|ده)/i.test(value)) return null;
+  const targetId = value.match(/<#(\d{15,22})>/)?.[1] || value.match(/(?:^|\s)(\d{15,22})(?:\s|$)/)?.[1] || null;
+  return { action: "clear-channel-history", targetId, useCurrentChannel: !targetId };
+}
+
+export async function prepareDiscordChannelHistoryClear(interaction, request) {
+  const targetId = request.targetId || (request.useCurrentChannel ? interaction.channelId : null);
+  if (!targetId) throw new Error("منشن الروم أو اكتب أمر مسح سجل الروم الحالية.");
+  const channel = await interaction.guild.channels.fetch(targetId).catch(() => null);
+  if (!channel || String(channel.guildId) !== String(interaction.guildId) || !channel.isTextBased?.() || !channel.messages?.fetch) throw new Error("الروم النصية دي مش موجودة في السيرفر الحالي.");
+  const bot = interaction.guild.members.me || await interaction.guild.members.fetchMe();
+  const permissions = channel.permissionsFor(bot);
+  if (!permissions?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageMessages])) throw new Error("البوت محتاج صلاحيات مشاهدة الروم وقراءة سجلها وإدارة الرسائل عشان يمسح الشات.");
+  return { action: "clear-channel-history", targetId: String(channel.id), targetName: String(channel.name || channel.id) };
+}
+
+export async function executeDiscordChannelHistoryClear(interaction, draft) {
+  const channel = await interaction.guild.channels.fetch(draft.targetId).catch(() => null);
+  if (!channel || String(channel.guildId) !== String(interaction.guildId) || !channel.isTextBased?.() || !channel.messages?.fetch) throw new Error("الروم لم تعد متاحة؛ ما اتمسحش أي سجل.");
+  const bot = interaction.guild.members.me || await interaction.guild.members.fetchMe();
+  const permissions = channel.permissionsFor(bot);
+  if (!permissions?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageMessages])) throw new Error("صلاحيات البوت اتغيرت؛ ما اتمسحش أي سجل.");
+  const fourteenDays = 14 * 24 * 60 * 60 * 1000;
+  let before;
+  let deleted = 0;
+  let failed = 0;
+  while (true) {
+    const page = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
+    if (!page.size) break;
+    before = page.last()?.id;
+    const recent = page.filter(message => Date.now() - message.createdTimestamp < fourteenDays);
+    const old = page.filter(message => Date.now() - message.createdTimestamp >= fourteenDays);
+    if (recent.size) {
+      try { deleted += (await channel.bulkDelete(recent, true)).size; }
+      catch { for (const message of recent.values()) { try { await message.delete(); deleted++; } catch { failed++; } } }
+    }
+    for (const message of old.values()) { try { await message.delete(); deleted++; } catch { failed++; } }
+    if (page.size < 100) break;
+  }
+  return { deleted, failed };
+}
+
 export async function prepareDiscordChannelDeletion(interaction, request) {
   if (!request.targetId) throw new Error("منشن الروم أو اكتب Discord ID بتاعها عشان أحدد الروم المقصودة.");
   const channel = await interaction.guild.channels.fetch(request.targetId).catch(() => null);
