@@ -2,6 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilde
 import { createHash, createHmac } from "node:crypto";
 import { generateOpsAiReply, getOpsAiSettings } from "./ops-ai-provider.mjs";
 import { getOpsAiPublicKnowledge } from "./ops-ai-knowledge.mjs";
+import { isSevereOpsAiInsult, muteOpsAiChannelMember, reconcileOpsAiChannelMutes } from "./ops-ai-channel-mute.mjs";
 
 const PANEL_BUTTON = "ops_ai_open_private";
 const sessions = new Map();
@@ -967,7 +968,13 @@ export async function ensureOpsAiPanel(client, config, log = () => {}) {
   const stored=await getPanelMessage(config).catch(()=>null);
   let message=stored?.channelId===channelId&&stored?.messageId?await channel.messages.fetch(stored.messageId).catch(()=>null):null;
   if(message)await message.delete();
+  await reconcileOpsAiChannelMutes(channel,config,Date.now(),log).catch(error=>log("ops_ai_channel_mute_reconcile_failed",{status:error?.status||error?.code||null}));
   log("ops_ai_public_channel_ready",{channelId});
+}
+
+export async function maintainOpsAiChannelMutes(client,config,log=()=>{}){
+  const channel=await client.channels.fetch(String(config.opsAiChannelId)).catch(()=>null);
+  if(channel)await reconcileOpsAiChannelMutes(channel,config,Date.now(),log);
 }
 
 export async function handleOpsAiMessage(message,{config,roleId,log=()=>{}}){
@@ -976,6 +983,28 @@ export async function handleOpsAiMessage(message,{config,roleId,log=()=>{}}){
   const userId=String(message.author.id);
   const question=String(message.content||"").replace(new RegExp("<@!?"+message.client.user.id+">","g"),"").trim();
   if(!question){await message.reply({content:"اكتب سؤالك بعد منشن البوت.",allowedMentions:{parse:[]}});return true;}
+  if(isSevereOpsAiInsult(question)){
+    try{
+      const result=await muteOpsAiChannelMember(message,config);
+      if(result.applied){
+        await message.reply({content:"خد خمس دقايق راحة من الكتابة في **روم OPS AI بس**. تقدر تكتب في باقي الرومات، والكتابة هنا هترجع تلقائيًا.",allowedMentions:{parse:[]}});
+        log("ops_ai_channel_mute_applied",{userId:message.author.id,channelId:message.channelId});
+        return true;
+      }
+      if(result.reason==="already_muted")return true;
+      if(result.reason==="administrator"){
+        await message.reply({content:"صلاحية Administrator بتتجاوز منع الكتابة في الروم، فمش هقولك إني منعتك وأنا ما قدرتش. خلّينا نهزر من غير شتيمة ثقيلة.",allowedMentions:{parse:[]}});
+        return true;
+      }
+      log("ops_ai_channel_mute_unavailable",{userId:message.author.id,reason:result.reason});
+      await message.reply({content:"ما قدرتش أطبق منع الكتابة في الروم حاليًا؛ محتاج صلاحية إدارة أذونات الروم.",allowedMentions:{parse:[]}}).catch(()=>{});
+      return true;
+    }catch(error){
+      log("ops_ai_channel_mute_failed",{userId:message.author.id,status:error?.status||error?.code||null});
+      await message.reply({content:"ما قدرتش أطبق منع الكتابة المؤقت حاليًا؛ الإجراء ما اتنفّذش.",allowedMentions:{parse:[]}}).catch(()=>{});
+      return true;
+    }
+  }
   if(publicTurnsInProgress.has(userId)){await message.reply({content:"استنى ردي على رسالتك السابقة، وبعدها ابعت سؤالك الجديد.",allowedMentions:{parse:[]}});return true;}
   publicTurnsInProgress.add(userId);
   try{

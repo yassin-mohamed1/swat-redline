@@ -64,3 +64,28 @@ test("OPS AI opens the channel to members and removes the old private-chat panel
     globalThis.fetch = previousFetch;
   }
 });
+
+test("a severe insult to the mentioned bot mutes only its channel before calling AI", async () => {
+  const previousFetch = globalThis.fetch;
+  const { message, replies } = makeMessage(`<@${botId}> يا ابن الوسخة`, true);
+  const edits = [];
+  message.member.id = message.author.id;
+  message.guild = { ownerId: "333333333333333333", members: { me: {} } };
+  message.channel.id = config.opsAiChannelId;
+  message.channel.permissionsFor = () => ({ has: () => true });
+  message.channel.permissionOverwrites = {
+    cache: new Map(),
+    edit: async (id, flags) => { edits.push({ id, flags }); }
+  };
+  globalThis.fetch = async (_url, options) => {
+    if (options.method === "POST") return new Response(null, { status: 201 });
+    return new Response("[]", { status: 200 });
+  };
+  try {
+    assert.equal(await handleOpsAiMessage(message, { config: { ...config, supabaseUrl: "https://test.supabase.co", supabaseServiceRoleKey: "test" } }), true);
+    assert.equal(edits.length, 1);
+    assert.equal(edits[0].id, message.author.id);
+    assert.equal(edits[0].flags.SendMessages, false);
+    assert.match(replies[0].content, /خمس دقايق.*روم OPS AI بس/);
+  } finally { globalThis.fetch = previousFetch; }
+});
