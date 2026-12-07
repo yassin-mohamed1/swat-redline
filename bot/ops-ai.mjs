@@ -1307,7 +1307,8 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       const question=cleanText(interaction.fields.getTextInputValue("question"),2000).trim();
       if(!question)throw new Error("اكتب رسالتك أولًا.");
       if(isSiteLinkRequest(question)){
-        const siteUrl=String(config.siteUrl||"https://swat-redline.swat-redline.workers.dev").replace(/\/+$/ ,"");
+        const settings=await getOpsAiSettings().catch(()=>null);
+        const siteUrl=String(settings?.siteUrl||config.siteUrl||"https://swat-redline.swat-redline.workers.dev").replace(/\/+$/ ,"");
         const answer="🔗 رابط بوابة REDLINE OPS الرسمي:\n"+siteUrl;
         session.messages.push({role:"user",content:question},{role:"assistant",content:answer});
         await interaction.editReply({content:answer,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
