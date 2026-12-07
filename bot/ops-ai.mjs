@@ -98,12 +98,12 @@ function extractChannelName(text) {
   return normalizeChannelName(raw);
 }
 
-function isPortalReportDraftRequest(text) {
+export function isPortalReportDraftRequest(text) {
   const value = String(text || "");
   if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+النص\s+فقط|للنسخ\s+فقط|من\s+غير\s+حفظ|مش\s+عايز.*تقرير|لا\s+تنشئ.*تقرير|كنت\s+بختبر|ما\s+قدرتش|مش\s+عارف\s+يعمل)/i.test(value)) return false;
   if (/(?:إعلان|اعلان|قانون|قوانين|عملية جديدة|إنشاء عملية)/i.test(value)) return false;
   const asksForReport = /(?:تقرير|تقارير|report)/i.test(value);
-  const asksToCreate = /(?:اعمل|اعملي|أنشئ|انشئ|إنشاء|إضافة|اضافة|سجل|احفظ|ضيف|أضف|ابعت|ابعث|عايز(?:ك)?|محتاج|create|add|save|submit)/i.test(value);
+  const asksToCreate = /(?:اعمل|اعملي|اعمللي|عملي|أنشئ|انشئ|إنشاء|إضافة|اضافة|سجل|احفظ|ضيف|أضف|ابعت|ابعث|اكتب|اكتبلي|عايز(?:ك)?|محتاج|create|add|save|submit)/i.test(value);
   const asksForDiscord = /(?:(?:في|على|إلى|الى|داخل|بروم|قناة)\s*(?:ديسكورد|discord)|discord\s+(?:channel|server))/i.test(value) &&
     !/(?:ما\s+تبعتش|لا\s+ترسل|عدم\s+إرسال|من\s+غير\s+إرسال|بدون\s+إرسال|مش\s+عايز.*إرسال)[^.!؟?\n]{0,60}(?:ديسكورد|discord)/i.test(value);
   return asksForReport && asksToCreate && !asksForDiscord;
@@ -163,7 +163,7 @@ async function saveReportToPortal(interaction, config, report) {
     if (!current?.updated_at) throw new Error("سجل بيانات الموقع الرئيسي غير متاح.");
     const data = current.data && typeof current.data === "object" ? current.data : {};
     const reports = Array.isArray(data.reports) ? data.reports : [];
-    if (reports.some(item => String(item?.id || "") === report.id)) return report;
+    if (reports.some(item => String(item?.id || "") === report.id)) throw new Error("رقم التقرير موجود بالفعل؛ أعد الطلب لتوليد رقم جديد.");
     const nextData = { ...data, reports: [report, ...reports] };
     const filter = new URLSearchParams({ id: "eq.main", updated_at: "eq." + current.updated_at });
     const updatedAt = new Date(Math.max(Date.now(), Date.parse(current.updated_at) + 1)).toISOString();
@@ -175,6 +175,10 @@ async function saveReportToPortal(interaction, config, report) {
     });
     if (!write.ok) throw new Error("تعذر حفظ التقرير في قسم التقارير بالموقع.");
     if (!(await write.json()).length) continue;
+    const verify = await fetch(endpoint + "?id=eq.main&select=data&limit=1", { headers, signal: AbortSignal.timeout(12000) });
+    if (!verify.ok || !(await verify.json())[0]?.data?.reports?.some(item => String(item?.id || "") === report.id)) {
+      throw new Error("الموقع لم يؤكد ظهور التقرير في السجل. راجع قسم التقارير قبل إعادة المحاولة.");
+    }
     const audit = await fetch(base + "/rest/v1/audit_logs", {
       method: "POST",
       headers: { ...headers, Prefer: "return=minimal" },
@@ -327,9 +331,25 @@ function isPointAdjustmentRequest(text) {
   const hasAction = /(?:عايز|عايزة|محتاج|ضيف|أضيف|اضيف|ادي|ادّي|اعط|اعطي|تدي|امنح|منح|خصم|أخصم|اسجل|سجل|لعضو|give|add|deduct)/i.test(value);
   return hasPointTerm && hasAction;
 }
-function isSiteLinkRequest(text) {
+export function isSiteLinkRequest(text) {
   const value = String(text || "");
-  return /(?:لينك|رابط|link|url)/i.test(value) && /(?:الموقع|بوابة|سايت|ويب|REDLINE(?:\s+OPS)?|website|portal|site)/i.test(value);
+  return /(?:لينك|رابط|link|url)/i.test(value) && /(?:(?:ال)?موقع|بوابة|سايت|ويب|REDLINE(?:\s+OPS)?|website|portal|site)/i.test(value);
+}
+
+async function requireActiveReportCreator(interaction, config) {
+  if (String(interaction.guild?.ownerId || "") === String(interaction.user.id)) return;
+  const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
+  const key = String(config.supabaseServiceRoleKey || "");
+  if (!base || !key) throw new Error("تعذر التحقق من عضويتك بالموقع؛ التقرير ما اتحفظش.");
+  const params = new URLSearchParams({ discord_user_id: "eq." + String(interaction.user.id), select: "is_active,is_banned", limit: "1" });
+  const response = await fetch(base + "/rest/v1/staff_profiles?" + params, {
+    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error("تعذر التحقق من عضويتك بالموقع؛ التقرير ما اتحفظش.");
+  const profile = (await response.json())[0];
+  if (!profile || profile.is_active === false || profile.is_banned === true) {
+    throw new Error("حفظ التقارير متاح للأعضاء النشطين المسجلين بالموقع فقط؛ التقرير ما اتحفظش.");
+  }
 }
 const SHERIFF_POINTS_CATALOG = [{"id":"r1","category":"activity","label":"التواجد لمدة ساعة","points":5,"severe":false},{"id":"r2","category":"activity","label":"التواجد في اجتماع رسمي","points":10,"severe":false},{"id":"r3","category":"activity","label":"المشاركة في دورية","points":10,"severe":false},{"id":"r4","category":"activity","label":"قيادة دورية","points":15,"severe":false},{"id":"r5","category":"activity","label":"المشاركة في تفتيش أمني","points":10,"severe":false},{"id":"r6","category":"activity","label":"إقامة نقطة تفتيش","points":15,"severe":false},{"id":"r7","category":"activity","label":"المشاركة في مداهمة","points":25,"severe":false},{"id":"r8","category":"activity","label":"قيادة عملية مداهمة","points":35,"severe":false},{"id":"r9","category":"activity","label":"المشاركة في مطاردة","points":15,"severe":false},{"id":"r10","category":"activity","label":"القبض على مطلوب","points":15,"severe":false},{"id":"r11","category":"activity","label":"تسليم مشتبه به مع الأدلة","points":15,"severe":false},{"id":"r12","category":"activity","label":"جمع الأدلة الجنائية","points":15,"severe":false},{"id":"r13","category":"activity","label":"التحقيق مع مشتبه به","points":15,"severe":false},{"id":"r14","category":"activity","label":"عملية ترصد ومراقبة","points":20,"severe":false},{"id":"r15","category":"activity","label":"إعداد تقرير استخباراتي","points":20,"severe":false},{"id":"r16","category":"activity","label":"كشف موقع عصابة أو نشاط إجرامي","points":25,"severe":false},{"id":"r17","category":"activity","label":"المشاركة في حماية شخصية مهمة","points":15,"severe":false},{"id":"r18","category":"activity","label":"المشاركة في عملية إنقاذ","points":20,"severe":false},{"id":"r19","category":"activity","label":"تدريب عسكري","points":15,"severe":false},{"id":"r20","category":"activity","label":"تدريب أفراد جدد","points":20,"severe":false},{"id":"r21","category":"discipline","label":"الالتزام بالزي الرسمي","points":5,"severe":false},{"id":"r22","category":"discipline","label":"الالتزام بأوامر القيادة","points":10,"severe":false},{"id":"r23","category":"discipline","label":"احترام الرتب العسكرية","points":10,"severe":false},{"id":"r24","category":"discipline","label":"استخدام اللاسلكي بشكل احترافي","points":10,"severe":false},{"id":"r25","category":"discipline","label":"التعامل المحترف مع المواطنين","points":10,"severe":false},{"id":"r26","category":"discipline","label":"الالتزام بقوانين القسم لمدة أسبوع","points":20,"severe":false},{"id":"r27","category":"discipline","label":"تقديم تقرير يومي كامل","points":10,"severe":false},{"id":"r28","category":"discipline","label":"تحمل المسؤولية أثناء العمليات","points":15,"severe":false},{"id":"r29","category":"discipline","label":"مساعدة زملاء القسم","points":10,"severe":false},{"id":"r30","category":"discipline","label":"الانضباط والالتزام طوال الشهر","points":30,"severe":false},{"id":"r31","category":"violation","label":"الغياب دون عذر","points":-15,"severe":false},{"id":"r32","category":"violation","label":"عدم الالتزام بالزي الرسمي","points":-10,"severe":false},{"id":"r33","category":"violation","label":"مخالفة أوامر القيادة","points":-20,"severe":false},{"id":"r34","category":"violation","label":"إساءة استخدام الصلاحيات","points":-25,"severe":true},{"id":"r35","category":"violation","label":"إطلاق نار دون مبرر RP","points":-30,"severe":true},{"id":"r36","category":"violation","label":"عدم احترام الرتب","points":-15,"severe":false},{"id":"r37","category":"violation","label":"إساءة استخدام اللاسلكي","points":-10,"severe":false},{"id":"r38","category":"violation","label":"ترك العملية دون إذن","points":-25,"severe":false},{"id":"r39","category":"violation","label":"استغلال المنصب","points":-40,"severe":true},{"id":"r40","category":"violation","label":"مخالفة جسيمة لقوانين القسم","points":-50,"severe":true}];
 
@@ -1476,7 +1496,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         return true;
       }
       if(isPortalReportDraftRequest(question)){
-        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إنشاء التقارير في الموقع عبر OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.");
+        await requireActiveReportCreator(interaction,config);
         const settings=await getOpsAiSettings();
         const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:hasWebsiteAdmin(interaction,roleId)};
         const content=await generateOpsAiReply({
@@ -1487,7 +1507,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         });
         const report=parseReportContent(content,interaction);
         const saved=await saveReportToPortal(interaction,config,report);
-        const confirmation="✅ تم إنشاء التقرير **"+cleanText(saved.title,180)+"** وحفظه كمسودة في قسم **التقارير** بالموقع. أي معلومة ناقصة اتسجلت كـ«غير معروف» أو «قيد التحديث»، وما اتبعتش أي رسالة للديسكورد.";
+        const confirmation="✅ تم إنشاء التقرير **"+cleanText(saved.title,180)+"** برقم `"+saved.id+"` وحفظه كمسودة في قسم **التقارير** بالموقع بعد التحقق من ظهوره في السجل. أي معلومة ناقصة اتسجلت كـ«غير معروف» أو «قيد التحديث»، وما اتبعتش أي رسالة للديسكورد.";
         session.messages.push({role:"user",content:question},{role:"assistant",content:confirmation});
         if(session.messages.length>settings.maxHistoryMessages)session.messages=session.messages.slice(-settings.maxHistoryMessages);
         await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
