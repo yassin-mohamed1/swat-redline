@@ -2009,7 +2009,7 @@ body.redline-card-manager-open{overflow:hidden}
    <div><label for="warningLevelSelect">الإجراء التأديبي</label><select id="warningLevelSelect" class="warning-input" style="width:100%;margin-top:6px" onchange="refreshWarningForm()"><option value="1">الإنذار الأول</option><option value="2">الإنذار الثاني</option><option value="3">الفصل</option></select><div class="muted" id="warningDurationNotice" style="margin-top:6px;font-size:12px">الإنذار الأول ساري لمدة 30 يومًا.</div></div>
    <div><label for="warningReason">سبب الإجراء <span style="color:var(--red)">*</span></label><textarea id="warningReason" class="warning-input" rows="3" maxlength="1000" placeholder="اكتب سبب المخالفة..." style="width:100%;margin-top:6px;resize:vertical"></textarea></div>
    <div><label for="warningDetails">تفاصيل إضافية (اختياري)</label><textarea id="warningDetails" class="warning-input" rows="2" maxlength="3000" placeholder="ملخص الأدلة أو أي معلومات إضافية..." style="width:100%;margin-top:6px;resize:vertical"></textarea></div>
-   <div id="warningDismissNotice" class="tag red" style="display:none;white-space:normal;line-height:1.7">الفصل: يؤدي هذا الإجراء إلى إزالة جميع رتب ديسكورد التي يستطيع البوت إزالتها، مع تسجيل السبب.</div>
+   <div id="warningDismissNotice" class="tag red" style="display:none;white-space:normal;line-height:1.7">الفصل يزيل رتب ديسكورد التي يستطيع البوت إزالتها. إذا كان هناك إنذار معلّق، سيُلغى طلبه مع حفظ سجله ثم يُنفذ الفصل.</div>
    <div style="display:flex;gap:9px;flex-wrap:wrap">
     <button class="btn primary" id="warningIssueButton" type="button" onclick="submitWarningAction('issue')">إصدار الإنذار</button>
     <button class="btn danger" id="warningDismissButton" type="button" style="display:none" onclick="submitWarningAction('dismiss')">تنفيذ قرار الفصل</button>
@@ -3675,8 +3675,9 @@ function refreshWarningForm(){
  const name=subject?.display_name||selected?.display_name||selected?.username||'عضو ديسكورد';
  const restartingDismissed=Boolean(subject?.status==='dismissed'&&level===1);
  const pendingAction=warningData.actions.find(item=>String(item.discord_user_id)===id&&item.status==='pending');
+ const pendingWarningWillBeSuperseded=level===3&&pendingAction?.action_type==='warning';
  const pendingLabel=pendingAction?.action_type==='dismissal'?'طلب فصل معلّق':pendingAction?.action_type==='warning'?'طلب '+warningLevelLabel(pendingAction.warning_level)+' معلّق':'طلب تأديبي سابق معلّق';
- if(info)info.textContent=!id?'اختر عضوًا للمتابعة.':(pendingAction?pendingLabel+' منذ '+fmtAdminDate(pendingAction.created_at)+'؛ استكمل هذا الطلب بعد مطابقة Discord قبل إصدار إجراء جديد.':restartingDismissed?'سجل سابق: العضو مفصول. يمكنك بدء دورة إنذارات جديدة بإصدار الإنذار الأول.':subject?'المستوى الحالي: '+warningLevelLabel(subject.warning_level)+' • الحالة: '+warningStatusLabel(subject.status):'العضو: '+name+' • لا يوجد له سجل إنذارات سابق')+' • معرّف ديسكورد: '+id;
+ if(info)info.textContent=!id?'اختر عضوًا للمتابعة.':(pendingWarningWillBeSuperseded?pendingLabel+' منذ '+fmtAdminDate(pendingAction.created_at)+'؛ يمكنك الفصل مباشرةً، وسيُلغى طلب الإنذار مع الاحتفاظ بسجله.':pendingAction?pendingLabel+' منذ '+fmtAdminDate(pendingAction.created_at)+'؛ استكمل هذا الطلب بعد مطابقة Discord قبل إصدار إجراء جديد.':restartingDismissed?'سجل سابق: العضو مفصول. يمكنك بدء دورة إنذارات جديدة بإصدار الإنذار الأول.':subject?'المستوى الحالي: '+warningLevelLabel(subject.warning_level)+' • الحالة: '+warningStatusLabel(subject.status):'العضو: '+name+' • لا يوجد له سجل إنذارات سابق')+' • معرّف ديسكورد: '+id;
  if(notice)notice.style.display=level===3?'inline-flex':'none';
  if(dismiss)dismiss.style.display=level===3?'inline-flex':'none';
  if(issue){issue.style.display=level===3?'none':'inline-flex';issue.textContent='إصدار '+warningLevelLabel(level);}
@@ -3684,7 +3685,7 @@ function refreshWarningForm(){
  const canIssue=Boolean(id)&&!pendingAction&&(!isDismissed||restartingDismissed)&&level<=2;
  if(resume){resume.style.display=pendingAction?'inline-flex':'none';resume.disabled=!id||!pendingAction?.id;resume.textContent=pendingAction?.action_type==='dismissal'?'استكمال طلب الفصل المعلّق':pendingAction?.action_type==='warning'?'استكمال '+warningLevelLabel(pendingAction.warning_level)+' المعلّق':'استكمال الإجراء المعلّق';}
  if(issue){issue.disabled=!canIssue;issue.textContent=restartingDismissed?'بدء دورة جديدة • إصدار الإنذار الأول':'إصدار '+warningLevelLabel(level);}
- if(dismiss)dismiss.disabled=!id||Boolean(pendingAction)||isDismissed||level!==3;
+ if(dismiss)dismiss.disabled=!id||(Boolean(pendingAction)&&pendingAction.action_type!=='warning')||isDismissed||level!==3;
 }
 function attentionAlertDuration(startedAt){const started=Date.parse(startedAt||'');if(!Number.isFinite(started))return '—';const total=Math.max(0,Math.floor((Date.now()-started)/1000)),minutes=Math.floor(total/60),seconds=total%60,hours=Math.floor(minutes/60),remainingMinutes=minutes%60;return hours?String(hours).padStart(2,'0')+':'+String(remainingMinutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0'):String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0')}
 function renderAttentionAlertRows(){const tbody=document.getElementById('attentionAlertRows'),count=document.getElementById('attentionAlertCount'),status=document.getElementById('attentionAlertStatus');if(!tbody)return;const english=typeof currentPortalLanguage==='function'&&currentPortalLanguage()==='en';if(count)count.textContent=english?attentionAlerts.length+' active':attentionAlerts.length+' نشط';if(status)status.textContent=attentionAlertsLastError||'';if(!attentionAlerts.length){tbody.innerHTML='<tr><td colspan="8">'+(english?'No active attention alerts.':'لا توجد تنبيهات انتباه نشطة.')+'</td></tr>';return}tbody.innerHTML=attentionAlerts.map(alert=>{const stopRequested=Boolean(alert.stop_requested_at),started=Date.parse(alert.started_at||''),startedLabel=Number.isFinite(started)?new Date(started).toLocaleString(english?'en-US':'ar-SA',{timeZone:'Asia/Riyadh',year:'numeric',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';const statusLabel=stopRequested?(english?'Stopping':'قيد الإيقاف'):(english?'Active':'نشط'),buttonLabel=stopRequested?(english?'Stopping…':'جارٍ الإيقاف…'):(english?'Stop Alert':'إيقاف التنبيه');return '<tr><td class="attention-alert-name">'+esc(alert.member_name||'Discord user')+'</td><td class="attention-alert-id">'+esc(alert.discord_user_id||'')+'</td><td>'+esc(alert.original_channel_name||alert.original_channel_id||'—')+'</td><td>'+esc(startedLabel)+'</td><td>'+attentionAlertDuration(alert.started_at)+'</td><td>'+esc(alert.started_by_name||'—')+'</td><td><span class="attention-alert-status'+(stopRequested?' pending':'')+'">'+statusLabel+'</span></td><td><button class="btn danger attention-alert-stop" type="button" onclick="stopAttentionAlert('+jsArg(alert.id)+',this)"'+(stopRequested?' disabled':'')+'>'+buttonLabel+'</button></td></tr>'}).join('');}
@@ -5003,9 +5004,15 @@ async function submitWarningAction(action){
  if(action==='issue'&&level!==1&&level!==2){toast('اختر الإنذار الأول أو الإنذار الثاني.');return}
  const label=action==='dismiss'?'فصل هذا العضو':restartingDismissed?'بدء دورة إنذارات جديدة بإصدار الإنذار الأول':'إصدار '+warningLevelLabel(level);
  const labelEnglish=action==='dismiss'?'fire this member':restartingDismissed?'start a new warning cycle by issuing Warning 1':'issue Warning '+level;
- const confirmation=currentPortalLanguage()==='ar'
+ let confirmation=currentPortalLanguage()==='ar'
   ?'هل أنت متأكد من '+label+'؟\n\nالسبب: '+reason
   :'Are you sure you want to '+labelEnglish+'?\n\nReason: '+reason;
+ const pendingAction=warningData.actions.find(item=>String(item.discord_user_id)===id&&item.status==='pending');
+ if(action==='dismiss'&&pendingAction?.action_type==='warning'){
+  confirmation+=currentPortalLanguage()==='ar'
+   ?'\n\nسيُلغى طلب الإنذار المعلّق مع الاحتفاظ بسجله، ثم يُنفذ الفصل.'
+   :'\n\nThe pending warning request will be voided with its history preserved, then the dismissal will proceed.';
+ }
  if(!confirm(confirmation))return;
  const buttons=['warningIssueButton','warningDismissButton','warningResumeButton'].map(id=>document.getElementById(id)).filter(Boolean);
  buttons.forEach(b=>b.disabled=true);
@@ -5019,14 +5026,19 @@ async function submitWarningAction(action){
   if(response.status===409)await renderWarnings();
   if(data.pending_action){warningData.actions=[...warningData.actions.filter(item=>String(item.discord_user_id)!==id||item.status!=='pending'),data.pending_action];refreshWarningForm();}
   if(!response.ok||!data.ok)throw new Error(data.error||'تعذّر تنفيذ الإجراء التأديبي.');
-  const actionText=action==='dismiss'?'تم فصل العضو':'تم إصدار '+warningLevelLabel(level);
+  const supersededPendingWarning=action==='dismiss'&&pendingAction?.action_type==='warning';
+  const actionText=action==='dismiss'
+   ?supersededPendingWarning?'تم فصل العضو وإلغاء طلب الإنذار المعلّق مع حفظ سجله':'تم فصل العضو'
+   :'تم إصدار '+warningLevelLabel(level);
   const dmText=data.dm_status==='failed'?' تعذّر إرسال الرسالة الخاصة، لكن هذا لا يمنع تسجيل الإجراء.':data.dm_status==='skipped'?' لم تُرسل رسالة خاصة احترامًا لتفضيل العضو.':' وتم إرسال الإشعار الخاص.';
   const channelText=' وتم نشر إعلان قناة التحذيرات.';
   if(status)status.textContent=actionText+'.'+dmText+channelText+(action==='dismiss'?'':' ينتهي بعد '+warningDurationDays(level)+' يومًا.');
   if(data.channel_status==='failed')toast('تم تحديث الرتب، لكن تعذّر نشر الإعلان في ديسكورد. راجع صلاحيات البوت في القناة.');
   else if(data.dm_status==='failed')toast(actionText+' وتحديث الرتبة ونشر إعلان قناة التحذيرات، لكن تعذّر إرسال الخاص.');
   else if(data.dm_status==='skipped')toast(actionText+' بنجاح، وتم احترام إيقاف الرسائل الخاصة لدى العضو.');
-  else toast(action==='dismiss'?'تم تنفيذ قرار الفصل بنجاح.':'تم إصدار الإنذار بنجاح.');
+  else toast(action==='dismiss'
+   ?supersededPendingWarning?'تم تنفيذ قرار الفصل وإلغاء طلب الإنذار المعلّق مع حفظ سجله.':'تم تنفيذ قرار الفصل بنجاح.'
+   :'تم إصدار الإنذار بنجاح.');
   document.getElementById('warningReason').value='';document.getElementById('warningDetails').value='';
   await renderWarnings();
  }catch(error){if(status)status.textContent=error.message||'تعذّر إتمام الإجراء.';toast(error.message||'فشل تنفيذ الإجراء.');}
