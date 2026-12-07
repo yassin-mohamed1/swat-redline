@@ -4,8 +4,10 @@ export function parseDiscordVoiceRoundTripRequest(text) {
   const value = String(text || "").trim();
   if (/(?:ما\s*(?:تنقلوش|تحركوش|تودّيه|ترجعوش)|لا\s*(?:تنقل|تحرك|تودي)|مش\s+عايز|هل|تقدر|ممكن|ازاي|كيف)/i.test(value)) return null;
   if (!/(?:انقل|نقّل|نقله|حرّك|حرك|ودّيه|وديه|توديه|move)/i.test(value)) return null;
-  if (!/(?:روم\s*صوت|رومة\s*صوت|قناة\s*صوت|صوتية|voice)/i.test(value)) return null;
-  if (!/(?:رجّعه|رجعه|ترجعه|ارجعه|رجّع(?:ه)?\s+تاني|تاني\s+مكانه|مكانه|return|back)/i.test(value)) return null;
+  // In this feature, a request to move a member between rooms means voice rooms;
+  // users commonly shorten "روم صوتية" to just "روم" in Discord chat.
+  if (!/(?:روم(?:ة)?(?:\s*صوت(?:ية)?)?|قناة(?:\s*صوت(?:ية)?)?|صوتية|voice|room|channel)/i.test(value)) return null;
+  if (!/(?:رجّعه|رجعه|ترجعه|ارجعه|وارجعه|رجّع(?:ه)?\s+تاني|تاني\s+مكانه|مكانه|return|back)/i.test(value)) return null;
   const targetId = value.match(/<@!?(\d{15,22})>/)?.[1] || value.match(/(?:^|\s)(\d{15,22})(?:\s|$)/)?.[1] || null;
   const destinationChannelId = value.match(/<#(\d{15,22})>/)?.[1] || null;
   const delayMatch = value.match(/(\d{1,2})\s*(?:ثانية|ثواني|ثانيه|ثوانٍ|seconds?|secs?)/i);
