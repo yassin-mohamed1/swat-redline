@@ -317,6 +317,14 @@ async function sheriffPointsHandler(req, res) {
       return r.status===204?[]:await r.json();
     };
     const all=async(table,query)=>{const rows=[];for(let offset=0;;offset+=500){const page=await db(table+"?"+query+"&limit=500&offset="+offset);rows.push(...page);if(page.length<500)return rows;}};
+    const notifyPoints=async(memberId,delta,reason)=>{
+      const rows=await all("site_settings","key=like.sheriffLedger.*&select=key,value&order=key.asc"),voids=new Map(rows.filter(r=>r.value.kind==="void").map(r=>[r.value.target,r.value]));let total=0;
+      for(const row of rows){const e=row.value;if(e.kind==="award"&&String(e.memberId)===String(memberId)&&!voids.has(e.id))total+=Number(e.points)||0;}
+      const token=process.env.DISCORD_BOT_TOKEN;if(!token)throw Error("Discord bot unavailable");
+      const request=async(path,payload)=>{const response=await fetch("https://discord.com/api/v10"+path,{method:"POST",headers:{Authorization:"Bot "+token,"Content-Type":"application/json","User-Agent":"DiscordBot (https://swat-redline.swat-redline.workers.dev, 1.0.0)"},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});const data=await response.json().catch(()=>({}));if(!response.ok)throw Error("Discord DM failed ("+response.status+")");return data;};
+      const cp=(...n)=>String.fromCodePoint(...n),nl=String.fromCharCode(10),content=cp(1578,1605,32,1578,1581,1583,1610,1579,32,1606,1602,1575,1591,1603)+nl+cp(1575,1604,1578,1594,1610,1610,1585)+": "+(delta>0?"+":"")+delta+" "+cp(1606,1602,1591,1577)+nl+cp(1575,1604,1573,1580,1605,1575,1604,1610,32,1575,1604,1581,1575,1604,1610)+": "+total+" "+cp(1606,1602,1591,1577)+(reason?nl+cp(1575,1604,1587,1576,1576)+": "+reason:"");
+      const channel=await request("/users/@me/channels",{recipient_id:String(memberId)});await request("/channels/"+channel.id+"/messages",{content,allowed_mentions:{parse:[]}});return total;
+    };
     if(req.method==="POST"&&req.body?.action==="publish_board"){
       await refreshSheriffPointsBoard();
       return res.status(200).json({ok:true});
@@ -354,7 +362,9 @@ async function sheriffPointsHandler(req, res) {
       if(!original.length)return res.status(404).json({error:"السجل غير موجود."});
       const value={kind:"void",target:body.id,note:body.note.trim(),actorId:user.id,actor:user.displayName||user.username,createdAt:new Date().toISOString()};
       await db("site_settings",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({key:"sheriffLedger.void."+body.id,value,updated_by:user.id,updated_at:value.createdAt})});
-      return res.status(200).json({ok:true});
+      try{await refreshSheriffPointsBoard();}catch(e){console.error("Points board refresh after void failed",e.message);}
+      let dmSent=false;try{await notifyPoints(original[0].value.memberId,-Number(original[0].value.points||0),"إلغاء: "+original[0].value.reason);dmSent=true;}catch(e){console.error("Points DM failed",e.message);}
+      return res.status(200).json({ok:true,dmSent});
     }
     if(body.action!=="award")return res.status(400).json({error:"إجراء غير صالح."});
     const member=members.find(m=>String(m.discord_user_id)===String(body.memberId));
@@ -362,10 +372,9 @@ async function sheriffPointsHandler(req, res) {
     if(!Array.isArray(body.reasonIds)||!body.reasonIds.length||body.reasonIds.length>40||new Set(body.reasonIds).size!==body.reasonIds.length)return res.status(400).json({error:"اختر الأنشطة المطلوبة دون تكرار."});
     const reasons=body.reasonIds.map(id=>SHERIFF_POINTS_CATALOG.find(r=>r.id===id));
     if(reasons.some(r=>!r))return res.status(400).json({error:"سبب النقاط غير صالح."});
-    if(body.reference == null) body.reference="";
+    if(body.reference == null) body.reference="";if(body.evidence == null) body.evidence="";if(body.note == null) body.note="";
     if(typeof body.reference!=="string"||body.reference.length>160)return res.status(400).json({error:"مرجع النشاط يجب ألا يزيد عن 160 حرفًا."});
-    if(typeof body.note!=="string"||body.note.length>1000||typeof body.evidence!=="string"||body.evidence.trim().length<3||body.evidence.length>1000)return res.status(400).json({error:"أضف وصف التوثيق أو رابط الدليل، وملاحظات لا تتجاوز 1000 حرف."});
-    if(body.confirmed!==true)return res.status(400).json({error:"يجب تأكيد التوثيق والمشاركة الفعلية وعدم احتساب AFK."});
+    if(typeof body.evidence!=="string"||body.evidence.length>1000||typeof body.note!=="string"||body.note.length>1000)return res.status(400).json({error:"لا يمكن أن يتجاوز التوثيق أو ملاحظات القيادة 1000 حرف."});
     const now=new Date().toISOString(), ref=body.reference.normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ");
     const rows=reasons.map(r=>{
       const id=crypto3.createHash("sha256").update(JSON.stringify([String(body.memberId),r.id,ref||crypto3.randomUUID()])).digest("hex");
@@ -373,7 +382,9 @@ async function sheriffPointsHandler(req, res) {
     });
     // Plain INSERT is atomic for a batch; the existing primary key prevents duplicate awards.
     await db("site_settings",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(rows.map(row=>({...row,updated_by:user.id,updated_at:now})))});
-    return res.status(200).json({ok:true,total:reasons.reduce((s,r)=>s+r.points,0),count:rows.length});
+    try{await refreshSheriffPointsBoard();}catch(e){console.error("Points board refresh after award failed",e.message);}
+    let dmSent=false;try{await notifyPoints(member.discord_user_id,reasons.reduce((s,r)=>s+r.points,0),reasons.map(r=>r.label).join("، "));dmSent=true;}catch(e){console.error("Points DM failed",e.message);}
+    return res.status(200).json({ok:true,total:reasons.reduce((s,r)=>s+r.points,0),count:rows.length,dmSent});
   } catch(error){return res.status(error.status||502).json({error:error.message||"تعذّر تنفيذ الطلب."});}
 }
 
