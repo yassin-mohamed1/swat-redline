@@ -33,6 +33,7 @@ export async function prepareDiscordVoiceRoundTrip(interaction, request) {
     if (!member.permissionsIn(destination).has(PermissionFlagsBits.Connect)) throw new Error("العضو ما عندوش صلاحية دخول الروم الصوتية المحددة.");
   } else {
     const candidates = [...channels.values()].filter(channel =>
+      Boolean(channel) &&
       channel.type === ChannelType.GuildVoice &&
       String(channel.guildId) === String(interaction.guildId) &&
       String(channel.id) !== String(source.id) &&
