@@ -47,6 +47,11 @@ export async function executeDiscordChannelHistoryClear(interaction, draft) {
   const bot = interaction.guild.members.me || await interaction.guild.members.fetchMe();
   const permissions = channel.permissionsFor(bot);
   if (!permissions?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageMessages])) throw new Error("صلاحيات البوت اتغيرت؛ ما اتمسحش أي سجل.");
+  return clearDiscordChannelHistory(channel);
+}
+
+export async function clearDiscordChannelHistory(channel) {
+  if (!channel?.isTextBased?.() || !channel.messages?.fetch || !channel.bulkDelete) throw new Error("القناة النصية غير متاحة لمسح سجلها.");
   const fourteenDays = 14 * 24 * 60 * 60 * 1000;
   const messages = new Map();
   const seenCursors = new Set();
