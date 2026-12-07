@@ -27,7 +27,7 @@ import { isTargetVoiceEntry, sendVoiceEntryDm } from "./voice-entry-alert.mjs";
 import { fetchBotControlSettings } from "./control-settings.mjs";
 import { ServerLogDispatcher } from "./server-logs.mjs";
 import { renderWelcomeImage, renderWelcomeText } from "./welcome-image.mjs";
-import { ensureOpsAiPanel, handleOpsAiInteraction } from "./ops-ai.mjs";
+import { ensureOpsAiPanel, handleOpsAiInteraction, handleOpsAiMessage, maintainOpsAiChannelMutes } from "./ops-ai.mjs";
 
 const COMMAND_NAME = "S.W.A.T. Attention Alert";
 const LEAVE_PANEL_BUTTON_ID = "swat_leave_request_open";
@@ -64,6 +64,7 @@ let voicePresenceTimer = null;
 let voiceAlertReconcileTimer = null;
 let lastVoicePresenceDiagnosticAt = 0;
 let welcomeSettingsTimer = null;
+let opsAiMuteTimer = null;
 let welcomeSettingsRefreshBusy = false;
 let welcomeSettings = null;
 let botControlSettings = null;
@@ -935,6 +936,11 @@ client.once(Events.ClientReady, async readyClient => {
     } catch (opsAiError) {
       safeLog("error", "ops_ai_panel_startup_failed", { channelId: config.opsAiChannelId, status: opsAiError?.status || null, message: opsAiError?.message || "unknown" });
     }
+    opsAiMuteTimer = setInterval(() => {
+      if(!leaseHealthy||stopping)return;
+      void maintainOpsAiChannelMutes(client,config,(event,details)=>safeLog("warn",event,details)).catch(error=>safeLog("warn","ops_ai_channel_mute_reconcile_failed",{status:error?.status||error?.code||null}));
+    },15_000);
+    opsAiMuteTimer.unref?.();
     if (!leaseHealthy || stopping) throw new Error("worker_lease_lost_during_startup");
     welcomeSettingsTimer = setInterval(() => { void refreshWelcomeSettings(); }, 15_000);
     welcomeSettingsTimer.unref?.();
@@ -950,6 +956,10 @@ client.once(Events.ClientReady, async readyClient => {
 
 client.on(Events.GuildMemberAdd, member => { void sendWelcome(member); });
 client.on(Events.GuildMemberRemove, member => { void sendGoodbye(member); });
+client.on(Events.MessageCreate, message => {
+  if(!leaseHealthy||stopping)return;
+  void handleOpsAiMessage(message,{config,roleId:config.websiteAdminRoleId,log:(event,details)=>safeLog("warn",event,details)});
+});
 
 client.on(Events.InteractionCreate, async interaction => {
   if (await handleOpsAiInteraction(interaction, { config, roleId: config.websiteAdminRoleId, log: (event, details) => safeLog("warn", event, details) })) return;
@@ -1023,6 +1033,7 @@ async function shutdown(reason = "bot_shutdown") {
   clearInterval(voicePresenceTimer);
   clearInterval(voiceAlertReconcileTimer);
   clearInterval(welcomeSettingsTimer);
+  clearInterval(opsAiMuteTimer);
   serverLogDispatcher.detach();
   leaseSupervisor?.stop();
   if (manager) await manager.stopAll(reason);

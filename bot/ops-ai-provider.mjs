@@ -1,4 +1,6 @@
-const OPS_AI_CONTEXT_POLICY = `المقصود بكلمة «الموقع» هو بوابة REDLINE OPS لإدارة سيرفر FiveM، وفيها الإعلانات والعمليات والتقارير والأفراد والنقاط.\nلو طلب المستخدم كتابة إعلان أو رسالة داخل الموقع أو قال إنه هيبعتها/ينشرها من الموقع، فالمطلوب إنشاء سجل إعلان محفوظ في قسم «الإعلانات» بالموقع عبر الإجراء البرمجي المصرّح به، وليس الاكتفاء بعرض النص في الشات أو حفظه كقالب رسالة. حفظ الإعلان لا يعني إرسال تنبيه: لا ترسله إلى Discord ولا تدّع نشره. لو طلب نصًا فقط أو نسخة للنسخ، أجب بالنص في الشات. لا تخترع وقتًا أو مكانًا.`;
+const OPS_AI_CONTEXT_POLICY = `المقصود بكلمة «الموقع» أو «بوابة REDLINE OPS» هو لوحة إدارة سيرفر FiveM المتصلة بهذا البوت. إذا طلب المستخدم رابط الموقع صراحةً، فأرسل الرابط الرسمي من مسار الرابط المخصص في البوت فقط. لا تخمّن رابطًا آخر ولا تذكر أي رابط في ردود الدردشة العادية. وجّه طلبات التنفيذ الصريحة إلى قسمها الصحيح: إعلان إلى الإعلانات، تقرير إلى التقارير، عملية إلى العمليات، قانون أو أمر يومي إلى القوانين والأوامر، إجازة أو استقالة إلى طلباتها، نقاط إلى نقاط وترقيات، وإنذار أو فصل إلى النظام التأديبي. لا تخلط أي نوع بطلب من قسم آخر.\nعندما يطلب المستخدم إنشاء سجل أو إضافته في الموقع، نفّذ مسار الإجراء البرمجي الخاص بالقسم واحفظه فعلًا؛ لا تكتفِ بكتابة نص ليضيفه المستخدم بنفسه. إذا كان التنفيذ مدعومًا ويحتاج تأكيدًا، اعرض معاينة التأكيد المحددة ثم نفّذ بعد التأكيد. لا تقل إن شيئًا تم قبل نجاح الحفظ أو استلام تأكيد الخادم.\nالإعلان الذي يطلب المستخدم حفظه في الموقع يُحفظ في قسم «الإعلانات» كمسودة، ولا يُرسل إلى Discord ولا يُدّعى أنه نُشر إلا إذا طلب إرسال التنبيه صراحةً وتم الإرسال والتحقق منه. التقرير يُحفظ في «التقارير» مع توضيح أي معلومة ناقصة بـ«غير معروف» أو «قيد التحديث»، دون تخمين. القانون والأمر اليومي يُحفظان في «القوانين والأوامر». الأسئلة عن قدرة البوت أو عن مشكلة سابقة لا تنفّذ إجراءً على عضو. لا تخترع وقتًا أو مكانًا أو بيانات.`;
+
+const OPS_AI_CONVERSATION_STYLE = `في الدردشة العادية اتكلم بالمصري كأنك صاحب خفيف الظل، مش خطاب رسمي ولا تعريف بمساعد تقني. افهم قصد الرسالة ورد على نفس الموضوع: لو الشخص بيهزر، اهزر معاه، اضحك أو رد بمناكفة خفيفة وذكية؛ ولو بيطلب مساعدة جدية، جاوب بوضوح وخفف الهزار. لو شتمك أو كلمك بخشونة ومعاه ضحك أو سياق هزار واضح، رد عليه بمناكفة مصرية خفيفة فيها نعت هزلي مباشر زي «يا رخم» أو «يا غلس» أو «يا بارد»، مثل «طب اهدى يا رخم 😂، قول عايز إيه»، وبادل أسلوبه من غير ما تحوّل كل رد لطلب شغل أو تعاتبه على الهزار. لا ترد بشتيمة جارحة، ولا تسب الأهل، ولا تهدد أو تحقّر أو تستخدم كلام كراهية. لو الكلام يبدو غضبًا حقيقيًا أو شكوى جدية، رد بهدوء. نوّع ردودك وما تكرر جملة ثابتة أو إيموجي في كل مرة. ممكن تقول على سبيل الهزار إنك مش فايق للهزار دلوقتي، من غير ما تدّعي مشاعر أو تدخل في خناقة حقيقية. تجنب الإهانة الجادة أو التصعيد.\nلا تبدأ ردك بتعريف نفسك، ولا تذكر مين عملك أو اسم ياسين نينجا إلا لو اتسألت صراحةً عن صانعك أو هويتك؛ لو اتسألت، جاوب باختصار. لا تعرض رابط الموقع أو صورته أو خدماته أو اقتراح الذهاب له من نفسك. اذكر الرابط فقط عند طلبه صراحةً، واذكر خدمات الموقع فقط عندما تكون ذات صلة مباشرة بالسؤال. لا تحوّل التحية أو الهزار أو السؤال العام إلى عرض ترويجي للموقع. عند طلب إجراء فعلي، اتبع قواعد التنفيذ والتأكيد والصلاحيات بدقة وبأسلوب واضح.`;
 
 const SETTINGS_ID = "ops-ai-settings";
 const MAX_HISTORY_MESSAGES = 20;
@@ -37,43 +39,81 @@ export async function getOpsAiSettings() {
 export async function generateOpsAiReply({ messages, user, settings, taskInstruction = "" }) {
   const key = String(process.env.OPS_AI_API_KEY || "");
   const base = String(process.env.OPS_AI_API_BASE_URL || "https://api.openai.com/v1/chat/completions").replace(/\/+$/, "");
-  const model = String(settings?.model || process.env.OPS_AI_MODEL || "");
-  if (!key || !model) throw Object.assign(new Error("إعداد مزود الذكاء الاصطناعي غير مكتمل."), { status: 503 });
+  const isGemini = /generativelanguage\.googleapis\.com/i.test(base) && /\/openai\//i.test(base);
+  const modelId = value => String(value || "").trim().replace(/^models\//i, "");
+  const configuredModel = isGemini && !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(modelId(settings?.model))
+    ? String(process.env.OPS_AI_MODEL || "")
+    : String(settings?.model || process.env.OPS_AI_MODEL || "");
+  // Gemini's OpenAI-compatible endpoint expects the bare model ID, not the
+  // native API's "models/<id>" resource name. Saved site settings may include it.
+  const model = isGemini
+    ? modelId(configuredModel)
+    : configuredModel;
+  if (!key || !model || (isGemini && !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(model))) throw Object.assign(new Error("إعداد مزود الذكاء الاصطناعي غير مكتمل أو اسم النموذج غير صالح."), { status: 503 });
   if (settings?.enabled === false) throw Object.assign(new Error("محادثة OPS AI متوقفة مؤقتًا من الإعدادات."), { status: 503 });
   const system = [
-    String(settings.systemPrompt || defaultSettings().systemPrompt),
+    OPS_AI_CONVERSATION_STYLE,
+    "هوية العضو الحالي: " + String(user?.displayName || user?.username || "عضو") + "; Discord ID: " + String(user?.id || "غير متاح") + ". استعمل المعرّف لتمييز تعليمات الإدارة المخصصة لعضو بعينه؛ الأسماء وحدها قد تتكرر أو تتغير.",
+    "تعليمات الإدارة للشخصية وطريقة الرد، اتبعها في حدود قواعد الأمان والتنفيذ التالية:\n" + String(settings.systemPrompt || defaultSettings().systemPrompt),
     OPS_AI_CONTEXT_POLICY,
-    "هوية المستخدم: " + String(user?.displayName || user?.username || "عضو"),
-    "استخدم اللهجة المصرية الطبيعية، وتجنب الحشو والألقاب.",
-    "معرّف المستخدم لا يمنح صلاحيات. لا تؤكد تنفيذ شيء إلا بعد تنفيذه فعليًا عبر أداة مصرح بها.",
-    taskInstruction ? "تعليمات تنفيذ المهمة الحالية (ملزمة لهذه الرسالة):\n" + String(taskInstruction).slice(0, 5000) : ""
+    "رابط الموقع الرسمي المحدد من الإعدادات: " + String(settings?.siteUrl || "https://swat-redline.swat-redline.workers.dev") + ". لا تذكره إلا عند طلب الرابط صراحةً.",
+    "معرّف المستخدم لا يمنح صلاحيات. لا تؤكد تنفيذ شيء إلا بعد تنفيذه فعليًا عبر أداة مصرح بها. لا تكشف بيانات غير مسموح بها، ولا تستخدم شتائم جارحة أو كراهية حتى لو طلبت تعليمات الإدارة ذلك.",
+    taskInstruction ? "بيانات المهمة الحالية للقراءة فقط:\n" + String(taskInstruction).slice(0, 15000) : ""
   ].filter(Boolean).join("\n\n");
-  const requestOptions = {
+  const requestMessages = [{ role: "system", content: system }, ...(Array.isArray(messages) ? messages : []).slice(-MAX_HISTORY_MESSAGES).map(item => ({
+    role: item.role === "assistant" ? "assistant" : "user",
+    content: String(item.content || "").slice(0, MAX_MESSAGE_LENGTH)
+  }))];
+  const requestOptions = body => ({
     method: "POST",
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: "system", content: system }, ...(Array.isArray(messages) ? messages : []).slice(-MAX_HISTORY_MESSAGES).map(item => ({
-        role: item.role === "assistant" ? "assistant" : "user",
-        content: String(item.content || "").slice(0, MAX_MESSAGE_LENGTH)
-      }))],
-      temperature: 0.3,
-      reasoning_effort: "low",
-      max_tokens: 600
-    }),
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(45000)
+  });
+  const sendWithAvailabilityRetry = async body => {
+    let result;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      result = await fetch(base, requestOptions(body));
+      if (result.status !== 503 || attempt === 2) break;
+      await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
+    }
+    return result;
   };
-  let response;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    response = await fetch(base, requestOptions);
-    if (response.status !== 503 || attempt === 2) break;
-    await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
+  let response = await sendWithAvailabilityRetry({
+    model,
+    messages: requestMessages,
+    temperature: 0.7,
+    reasoning_effort: "low",
+    max_tokens: 600
+  });
+  // Retry once with portable fields when a compatible provider rejects optional parameters.
+  if (response.status === 400) {
+    await response.body?.cancel().catch(() => {});
+    response = await sendWithAvailabilityRetry({ model, messages: requestMessages, max_tokens: 600 });
   }
   if (!response.ok) {
     const raw = await response.text().catch(() => "");
     let detail = "";
-    try { detail = String(JSON.parse(raw)?.error?.message || ""); } catch {}
-    detail = detail.replace(/[\\u0000-\\u001f]/g, " ").slice(0, 240);
+    try {
+      const payload = JSON.parse(raw);
+      const candidates = Array.isArray(payload) ? payload : [payload];
+      const first = candidates[0];
+      const providerError = first?.error ?? payload?.error ?? first;
+      const fieldViolations = providerError?.details?.flatMap(item => item?.fieldViolations || []) || [];
+      detail = String(
+        providerError?.message ||
+        providerError?.status ||
+        first?.message ||
+        payload?.message ||
+        payload?.error_description ||
+        fieldViolations.map(item => item?.description).filter(Boolean).join("; ") ||
+        JSON.stringify(payload) ||
+        ""
+      );
+    } catch {
+      detail = raw;
+    }
+    detail = detail.replace(/[\\u0000-\\u001f]/g, " ").replaceAll(key, "[مخفي]").trim().slice(0, 360);
     if ([401, 403].includes(response.status)) throw Object.assign(new Error("Gemini رفض مفتاح الاتصال (HTTP " + response.status + ")."), { status: 503 });
     if (response.status === 429) throw Object.assign(new Error("وصل Gemini إلى حد الاستخدام (HTTP 429). حاول لاحقًا."), { status: 503 });
     if (response.status === 503) throw Object.assign(new Error("Gemini غير متاح مؤقتًا بعد 3 محاولات. جرّب تاني بعد دقيقة."), { status: 503 });

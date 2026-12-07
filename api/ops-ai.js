@@ -66,7 +66,7 @@ export default async function handler(req,res){
     const canManage=user.isOwner||user.isWebsiteAdmin===true;
     if(req.method==="GET"){
       const settings=await getOpsAiSettings();
-      return res.status(200).json({ok:true,settings:{enabled:settings.enabled,model:settings.model,systemPrompt:canManage?settings.systemPrompt:undefined,maxHistoryMessages:settings.maxHistoryMessages,sessionTtlMinutes:settings.sessionTtlMinutes,allowedDiscordChannelId:settings.allowedDiscordChannelId},canManage,providerReady:Boolean(process.env.OPS_AI_API_KEY&&(settings.model||process.env.OPS_AI_MODEL))});
+      return res.status(200).json({ok:true,settings:{enabled:settings.enabled,model:settings.model,systemPrompt:canManage?settings.systemPrompt:undefined,siteUrl:canManage?settings.siteUrl:undefined,maxHistoryMessages:settings.maxHistoryMessages,sessionTtlMinutes:settings.sessionTtlMinutes,allowedDiscordChannelId:settings.allowedDiscordChannelId},canManage,providerReady:Boolean(process.env.OPS_AI_API_KEY&&(settings.model||process.env.OPS_AI_MODEL))});
     }
     const body=bodyOf(req);
     if(body.action==="settings"){
