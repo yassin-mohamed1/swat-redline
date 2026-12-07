@@ -1,6 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, PermissionFlagsBits } from "discord.js";
 import { createHash, createHmac } from "node:crypto";
 import { generateOpsAiReply, getOpsAiSettings } from "./ops-ai-provider.mjs";
+import { getOpsAiPublicKnowledge } from "./ops-ai-knowledge.mjs";
 
 const PANEL_BUTTON = "ops_ai_open_private";
 const sessions = new Map();
@@ -1415,7 +1416,8 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       }
       const settings=await getOpsAiSettings();
       const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:isAdmin};
-      const answer=await generateOpsAiReply({messages:session.messages,user,settings});
+      const taskInstruction=await getOpsAiPublicKnowledge(question,config);
+      const answer=await generateOpsAiReply({messages:session.messages,user,settings,taskInstruction});
       session.messages.push({role:"assistant",content:answer});
       if(session.messages.length>settings.maxHistoryMessages)session.messages=session.messages.slice(-settings.maxHistoryMessages);
       await interaction.editReply({content:answer.slice(0,1900),components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
