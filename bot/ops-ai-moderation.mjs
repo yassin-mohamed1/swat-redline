@@ -30,6 +30,44 @@ export function parseDiscordChannelHistoryClearRequest(text) {
   return { action: "clear-channel-history", targetId, useCurrentChannel: !targetId };
 }
 
+export function parseDiscordDirectMessageRequest(text) {
+  const value = String(text || "").trim();
+  if (/(?:ما\s*(?:تبعتش|ترسلش)|لا\s*(?:تبعت|ترسل)|مش\s+عايز|هل|تقدر|ممكن|ازاي|كيف)/i.test(value)) return null;
+  if (!/(?:ابعت|ابعث|أرسل|ارسل|إبعت|send|dm)/i.test(value) || !/(?:\bDM\b|دايركت|خاص(?:ة)?|direct\s+message)/i.test(value)) return null;
+  const targetId = value.match(/<@!?(\d{15,22})>/)?.[1] || value.match(/(?:^|\s)(\d{15,22})(?:\s|$)/)?.[1] || null;
+  const marker = /(?:في\s*)?(?:ال\s*)?(?:\bDM\b|دايركت|الخاص|خاص(?:ة)?|direct\s+message)\s*[:：،,؛;-]?\s*/i.exec(value);
+  let content = marker ? value.slice(marker.index + marker[0].length) : "";
+  content = content
+    .replace(/^(?:قوله|قول\s+له|قوليله|قول\s+لها|بلغه|ابلغه|ابعثله|ابعتله|اكتبله|اكتب\s+له|نص\s+الرسالة|الرسالة)\s*[:：،,؛;-]?\s*/i, "")
+    .trim();
+  return { action: "send-dm", targetId, content };
+}
+
+export async function prepareDiscordDirectMessage(interaction, request) {
+  if (!request.targetId) throw new Error("منشن الشخص المقصود أو اكتب Discord ID بتاعه عشان أحدد مستلم الرسالة.");
+  const content = String(request.content || "").trim();
+  if (!content) throw new Error("اكتب نص الرسالة بعد عبارة **في DM**، مثل: ابعت لـ @العضو في DM: السلام عليكم.");
+  if (content.length > 1750) throw new Error("نص الرسالة طويل؛ الحد الأقصى 1750 حرف.");
+  const member = await interaction.guild.members.fetch(request.targetId).catch(() => null);
+  if (!member) throw new Error("ما لقيتش العضو ده في السيرفر؛ استخدم منشن صحيح أو Discord ID صحيح.");
+  return { action: "send-dm", targetId: String(member.id), targetName: String(member.displayName || member.user?.globalName || member.user?.username || member.id), content };
+}
+
+export async function executeDiscordDirectMessage(interaction, draft) {
+  const member = await interaction.guild.members.fetch(draft.targetId).catch(() => null);
+  if (!member) throw new Error("العضو لم يعد موجودًا في السيرفر؛ ما اتبعتش الرسالة.");
+  const senderName = String(interaction.member?.displayName || interaction.user?.globalName || interaction.user?.username || "إدارة السيرفر").slice(0, 80);
+  try {
+    return await member.send({
+      content: "رسالة من **" + senderName + "** عبر OPS AI:\n" + String(draft.content || ""),
+      allowedMentions: { parse: [] }
+    });
+  } catch (error) {
+    if (String(error?.code || error?.status) === "50007") throw new Error("Discord رفض إرسال الـDM لهذا العضو؛ غالبًا رسائله الخاصة مقفولة أو البوت محظور عنده.");
+    throw new Error("تعذر إرسال الـDM لهذا العضو (Discord " + String(error?.code || error?.status || "رفض الطلب") + ").");
+  }
+}
+
 export async function prepareDiscordChannelHistoryClear(interaction, request) {
   const targetId = request.targetId || (request.useCurrentChannel ? interaction.channelId : null);
   if (!targetId) throw new Error("منشن الروم أو اكتب أمر مسح سجل الروم الحالية.");
