@@ -918,17 +918,23 @@ async function saveLawToPortal(interaction, config, law) {
 function isOperationCreationRequest(text) {
   const value=String(text||"");
   if(/(?:مش عايز|لا أريد|لا تنشئ|ما تعملش|متعملش|don't create|do not create).{0,50}(?:عملية|operation)/i.test(value))return false;
-  return /(?:عملية جديدة|إنشاء عملية|انشاء عملية|إضافة عملية|اضافة عملية|اعمل.{0,60}عملية|اعملي.{0,60}عملية|سجل.{0,60}عملية|أنشئ.{0,60}عملية|create.{0,60}operation|add.{0,60}operation)/i.test(value);
+  const mentionsOperation=/(?:عملية|العمليات|operation)/i.test(value);
+  const asksToCreate=/(?:عملية\s+جديدة|عايز(?:ك)?\s*(?:تعمل|تسجل|تنشئ|تضيف|عملية)|محتاج(?:ك)?\s*(?:تعمل|تسجل|تنشئ|تضيف|عملية)|اعمل(?:ي|لي)?|تعمل\s+لي|تعمللي|سجل|احفظ|ضيف|أضف|أنشئ|انشئ|إنشاء|إضافة|اضافة|create|add|save)/i.test(value);
+  return mentionsOperation&&asksToCreate;
 }
-function buildOperationDraft(interaction) {
+function buildOperationDraft(interaction,requestText) {
   const now=new Date();
   const salt=crypto.randomUUID().replace(/-/g,"").slice(0,6).toUpperCase();
   const label=String(interaction.member?.displayName||interaction.user.globalName||interaction.user.username||"عضو").slice(0,100);
+  const request=String(requestText||"").trim();
+  const namedTitle=request.match(/(?:بعنوان|عنوانها|اسم\s+العملية|اسمها)\s*[:：]?\s*([^\n.!؟?،]+)/i)?.[1]?.trim();
+  const name=cleanText(namedTitle||request,160).trim()||"عملية جديدة";
+  const description=cleanText(request,1200).trim()||"تفاصيل العملية غير محددة في الطلب.";
   return {
     id:"OP-"+now.getTime().toString().slice(-8)+"-"+salt,
-    name:"عملية ضبط مشتبه به | FiveM RP",
-    description:"سجل عملية داخل سيرفر FiveM RP للتعامل مع مشتبه به ضمن سيناريو لعب.",
-    details:"النطاق: FiveM RP داخل اللعبة فقط.\nالهدف: مشتبه به غير محدد الاسم.\nالموقع: يحدده المسؤول داخل اللعبة قبل بدء السيناريو.\nهذا سجل توثيقي ولا يتضمن عنوانًا واقعيًا أو تعليمات ميدانية حقيقية.",
+    name,
+    description,
+    details:"طلب المستخدم كما ورد: "+description+"\nالنطاق: سجل FiveM RP داخل اللعبة فقط. أي معلومات لم يذكرها المستخدم تظل غير محددة.",
     startMode:"now",
     startAt:now.toISOString(),
     scheduledAt:null,
@@ -1608,9 +1614,9 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       }
       if(isOperationCreationRequest(question)){
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إنشاء أو تعديل سجلات الموقع من OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.");
-        const operation=buildOperationDraft(interaction);
+        const operation=buildOperationDraft(interaction,question);
         session.pendingOperation=operation;
-        const preview="هحفظ سجل عملية **داخل FiveM RP فقط**:\n**الاسم:** "+operation.name+"\n**الحالة:** جارية\n**الموقع:** يتحدد داخل اللعبة بواسطة المسؤول.\nمش هيتضمن السجل أي عنوان واقعي أو تعليمات ميدانية حقيقية. اضغط تأكيد للحفظ في الموقع.";
+        const preview="**تأكيد تسجيل عملية**\n**الاسم:** "+cleanText(operation.name,160)+"\n**التفاصيل:** "+cleanText(operation.description,500)+"\n**الحالة:** جارية\n**القسم:** العمليات — FiveM RP.\nاضغط «تأكيد وحفظ في الموقع» لتنفيذ التسجيل.";
         await interaction.editReply({content:preview,components:operationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
         return true;
       }
