@@ -700,8 +700,11 @@ async function clearPendingResignationReason(config,userId){
   const base=String(config.supabaseUrl||"").replace(/\/+$/,""),key=String(config.supabaseServiceRoleKey||"");
   if(!base||!key)return;
   const id="ops-ai-resignation-reason-"+String(userId);
-  await fetch(base+"/rest/v1/app_state?"+new URLSearchParams({id:"eq."+id}),{
-    method:"DELETE",headers:{apikey:key,Authorization:"Bearer "+key},signal:AbortSignal.timeout(10000)
+  await fetch(base+"/rest/v1/app_state?on_conflict=id",{
+    method:"POST",
+    headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
+    body:JSON.stringify({id,data:{awaitingReason:false,expiresAt:0},updated_at:new Date().toISOString(),updated_by:"OPS AI"}),
+    signal:AbortSignal.timeout(10000)
   });
 }
 async function submitLeaveRequestToPortal(interaction, config, draft) {
@@ -896,13 +899,18 @@ async function submitResignationToPortal(interaction, config, draft) {
       source: "discord",
       avatar_url: profile.avatar_url || interaction.user.displayAvatarURL({ extension: "png", size: 256 }),
       discord_channel_id: String(interaction.channelId),
-      discord_interaction_id: String(interaction.id),
+      discord_interaction_id: /^[0-9]{15,22}$/.test(String(interaction.id || "")) ? String(interaction.id) : null,
+      discord_message_id: /^[0-9]{15,22}$/.test(String(interaction.sourceMessageId || "")) ? String(interaction.sourceMessageId) : null,
       submitted_at: now
     }),
     signal: AbortSignal.timeout(12000)
   });
   if (insert.status === 409) throw new Error("عندك بالفعل طلب استقالة قيد المراجعة.");
-  if (!insert.ok) throw new Error("تعذر حفظ طلب الاستقالة في سجل الموقع.");
+  if (!insert.ok) {
+    const failure=await insert.json().catch(()=>({}));
+    console.warn("ops_ai_resignation_insert_failed",{status:insert.status,code:failure.code||null});
+    throw new Error("تعذر حفظ طلب الاستقالة في سجل الموقع (HTTP "+insert.status+"). ما اتسجلش أي طلب؛ جرّب مرة أخرى.");
+  }
   const [request] = await insert.json();
   if (!request?.id) throw new Error("ماقدرتش أتأكد إن الطلب اتحفظ.");
   const actorName = cleanText(profile.display_name || interaction.user.username, 120);
@@ -1202,6 +1210,7 @@ export async function handleOpsAiMessage(message,{config,roleId,log=()=>{}}){
     let replyMessage;
     const adapter={
       customId:"ops_ai_submit:"+sessionId,
+      sourceMessageId:String(message.id||""),
       publicDialogue:dialogue,
       channelId:message.channelId,guildId:message.guildId,guild:message.guild,
       user:message.author,member:message.member,memberPermissions:message.member?.permissions,
