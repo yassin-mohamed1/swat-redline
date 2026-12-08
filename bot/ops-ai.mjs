@@ -1547,7 +1547,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         session.pendingLeaveRequest=null;
         await clearPendingLeaveDraft(config,interaction.user.id).catch(()=>{});
         if(!resignationRequested)session.pendingResignationReason=false;
-      }else if(!session.pendingLeaveDraft&&!session.pendingLeaveRequest){
+      }else if(!interaction.publicDialogue&&!session.pendingLeaveDraft&&!session.pendingLeaveRequest){
         session.pendingLeaveDraft=await loadPendingLeaveDraft(config,interaction.user.id).catch(()=>null);
       }
       const makeLeavePreview=async draft=>{
