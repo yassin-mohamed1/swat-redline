@@ -894,6 +894,15 @@ async function submitResignationToPortal(interaction, config, draft) {
   if (!audit?.ok) console.warn("ops_ai_resignation_audit_write_failed", { status: audit?.status || null });
   return request;
 }
+async function submitResignationAndConfirm(interaction,config,session,sessionId,draft,log){
+  const saved=await submitResignationToPortal(interaction,config,draft);
+  session.pendingResignation=null;
+  session.pendingResignationReason=false;
+  const confirmation="✅ تم تسجيل طلب الاستقالة باسم **"+cleanText(saved.member_name,100)+"** في الموقع كـ**قيد المراجعة**. السبب: **"+cleanText(saved.reason,500)+"**. رقم الطلب: `"+saved.id+"`.";
+  session.messages.push({role:"assistant",content:confirmation});
+  await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}});
+  log("ops_ai_resignation_request_saved",{requestId:saved.id,userId:interaction.user.id});
+}
 function parseLawContent(content) {
   const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
   let parsed;
@@ -1571,25 +1580,22 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       if(resignationRequested){
         const withoutReason=/(?:بدون|من غير)\s+سبب/i.test(question);
         const statedReason=question.match(/(?:بسبب|عشان|علشان|السبب\s*[:：])\s*(.+)$/i)?.[1]?.trim();
-        const reason=withoutReason?"بدون ذكر سبب":statedReason;
+        const reason=withoutReason?null:statedReason;
         if(!reason){
-          await interaction.editReply({content:"تمام، هجهز **طلب استقالة** باسمك. اكتب سبب الاستقالة عشان أقدر أسجله في الموقع، أو قل «بدون سبب» لو مش حابب تذكر سبب.",components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+          await interaction.editReply({content:"الموقع ما بيقبلش طلب استقالة من غير سبب. اكتب السبب برسالة تالية، مثل «مشاكل خاصة»، وهسجله مباشرة وأرجع لك برقم الطلب بعد تأكيد الحفظ.",components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
           session.pendingResignationReason=true;
           return true;
         }
         const draft=parseResignationDraft(JSON.stringify({reason}),interaction,question);
-        session.pendingResignation=draft;
         session.pendingResignationReason=false;
-        const preview="هسجل طلب استقالة باسم حسابك **"+cleanText(draft.memberName,100)+"**، والسبب: "+cleanText(draft.reason,900)+"\nالطلب هيتسجل **قيد المراجعة** بعد ما تضغط زر التأكيد؛ لسه ما اتحفظش في الموقع.";
-        await interaction.editReply({content:preview,components:resignationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        await submitResignationAndConfirm(interaction,config,session,sessionId,draft,log);
         return true;
       }
       if(session.pendingResignationReason&&!hasDifferentIntent){
         const reason=/(?:بدون|من غير)\s+سبب/i.test(question)?"بدون ذكر سبب":question;
         const draft=parseResignationDraft(JSON.stringify({reason}),interaction,question);
         session.pendingResignationReason=false;
-        session.pendingResignation=draft;
-        await interaction.editReply({content:"هسجل طلب استقالة باسم **"+cleanText(draft.memberName,100)+"**، والسبب: "+cleanText(draft.reason,900)+"\nاضغط تأكيد الإرسال لتسجيله في الموقع؛ لسه ما اتحفظش.",components:resignationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        await submitResignationAndConfirm(interaction,config,session,sessionId,draft,log);
         return true;
       }
 
