@@ -919,8 +919,14 @@ function isOperationCreationRequest(text) {
   const value=String(text||"");
   if(/(?:مش عايز|لا أريد|لا تنشئ|ما تعملش|متعملش|don't create|do not create).{0,50}(?:عملية|operation)/i.test(value))return false;
   const mentionsOperation=/(?:عملية|العمليات|operation)/i.test(value);
-  const asksToCreate=/(?:عملية\s+جديدة|عايز(?:ك)?\s*(?:تعمل|تسجل|تنشئ|تضيف|عملية)|محتاج(?:ك)?\s*(?:تعمل|تسجل|تنشئ|تضيف|عملية)|اعمل(?:ي|لي)?|تعمل\s+لي|تعمللي|سجل|احفظ|ضيف|أضف|أنشئ|انشئ|إنشاء|إضافة|اضافة|create|add|save)/i.test(value);
+  const asksToCreate=/(?:عملية\s+جديدة|عايزك\s*(?:تعمل|تسجل|تنشئ|تضيف|عملية)|عايز\s*(?:تعمل|تسجل|تنشئ|تضيف|عملية)|محتاجك\s*(?:تعمل|تسجل|تنشئ|تضيف|عملية)|محتاج\s*(?:تعمل|تسجل|تنشئ|تضيف|عملية)|اعمل(?:ي|لي)?|تعمل(?:\s+لي)?|تعمللي|تسجل|تنشئ|تضيف|سجل|احفظ|ضيف|أضف|أنشئ|انشئ|إنشاء|إضافة|اضافة|create|add|save)/i.test(value);
   return mentionsOperation&&asksToCreate;
+}
+function isOperationTextConfirmation(text) {
+  return /^(?:نفّذ|نفذ|نفّذها|نفذها|أكد(?:\s+الحفظ)?|اكد(?:\s+الحفظ)?|تأكيد|احفظها|سجلها|ابدأ(?:\s+العملية)?|تمام\s+نفّذ|يلا\s+نفّذ)[!.؟\s]*$/i.test(String(text||"").trim());
+}
+function isOperationTextCancellation(text) {
+  return /^(?:إلغاء|الغاء|ألغِ|الغي|إلغِ\s+العملية|الغِ\s+العملية|وقف|ألغيها|الغيها)[!.؟\s]*$/i.test(String(text||"").trim());
 }
 function buildOperationDraft(interaction,requestText) {
   const now=new Date();
@@ -1345,6 +1351,23 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const question=cleanText(interaction.fields.getTextInputValue("question"),2000).trim();
       if(!question)throw new Error("اكتب رسالتك أولًا.");
+      if(session.pendingOperation&&isOperationTextConfirmation(question)){
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("تأكيد حفظ العملية متاح لحاملي رتبة 👑 المصرّح بها فقط.");
+        const saved=await saveOperationToPortal(interaction,config,session.pendingOperation);
+        session.pendingOperation=null;
+        const confirmation="✅ تم حفظ العملية **"+cleanText(saved.name,160)+"** برقم `"+cleanText(saved.id,80)+"` في قسم **العمليات** بالموقع.";
+        session.messages.push({role:"user",content:question},{role:"assistant",content:confirmation});
+        await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        log("ops_ai_operation_saved",{operationId:saved.id,userId:interaction.user.id,confirmationMethod:"text"});
+        return true;
+      }
+      if(session.pendingOperation&&isOperationTextCancellation(question)){
+        session.pendingOperation=null;
+        const confirmation="تم إلغاء مسودة العملية. لم يُحفظ أي سجل.";
+        session.messages.push({role:"user",content:question},{role:"assistant",content:confirmation});
+        await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
       const clearHistory=parseDiscordChannelHistoryClearRequest(question);
       if(clearHistory){
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("مسح سجل رسائل Discord متاح لحاملي رتبة إدارة Discord أو Administrator فقط.");
