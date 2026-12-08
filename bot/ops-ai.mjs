@@ -918,8 +918,8 @@ async function saveLawToPortal(interaction, config, law) {
 function isOperationCreationRequest(text) {
   const value=String(text||"");
   if(/(?:مش عايز|لا أريد|لا تنشئ|ما تعملش|متعملش|don't create|do not create).{0,50}(?:عملية|operation)/i.test(value))return false;
-  const mentionsOperation=/(?:عملية|العمليات|operation)/i.test(value);
-  const asksToCreate=/(?:عملية\s+جديدة|عايزك\s*(?:تعمل|تسجل|تنشئ|تضيف|عملية)|عايز\s*(?:تعمل|تسجل|تنشئ|تضيف|عملية)|محتاجك\s*(?:تعمل|تسجل|تنشئ|تضيف|عملية)|محتاج\s*(?:تعمل|تسجل|تنشئ|تضيف|عملية)|اعمل(?:ي|لي)?|تعمل(?:\s+لي)?|تعمللي|تسجل|تنشئ|تضيف|سجل|احفظ|ضيف|أضف|أنشئ|انشئ|إنشاء|إضافة|اضافة|create|add|save)/i.test(value);
+  const mentionsOperation=/(?:عملي[ةه]|العمليات|operation)/i.test(value);
+  const asksToCreate=/(?:عملي[ةه]\s+جديدة|عايزك\s*(?:تعمل|تسجل|تنشئ|تضيف|عملي[ةه])|عايز\s*(?:تعمل|تسجل|تنشئ|تضيف|عملي[ةه])|محتاجك\s*(?:تعمل|تسجل|تنشئ|تضيف|عملي[ةه])|محتاج\s*(?:تعمل|تسجل|تنشئ|تضيف|عملي[ةه])|اعمل(?:ي|لي)?|تعمل(?:\s+لي)?|تعمللي|تسجل|تنشئ|تضيف|سجل|احفظ|ضيف|أضف|أنشئ|انشئ|إنشاء|إضافة|اضافة|create|add|save)/i.test(value);
   return mentionsOperation&&asksToCreate;
 }
 function isOperationTextConfirmation(text) {
