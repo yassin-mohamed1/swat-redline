@@ -316,11 +316,11 @@ function isPortalDailyCommandCreateRequest(text) {
 }
 
 function isPortalResignationRequest(text) {
-  const value = String(text || "").normalize("NFKC").replace(/[أإآٱ]/g,"ا").replace(/[ةه]/g,"ه").replace(/[\u064B-\u065F\u0670]/g,"");
+  const value = String(text || "").normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640\u200b-\u200f\ufeff]/g,"").replace(/[أإآٱ]/g,"ا").replace(/[ةه]/g,"ه").replace(/\s+/g," ").trim();
   if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+(?:نموذج|نص)|عايز\s+صيغة|لا\s+تسجل|من\s+غير\s+حفظ)/i.test(value)) return false;
   const resignationTerm = /(?:استقال|استئال|استقيل|resignation)/i;
   if (!resignationTerm.test(value)) return false;
-  const explicitAction = /(?:قدم|اقدم|اعمل|اعملي|تعملي|تعمل|سجل|ابعت|ابعث|ارسل|ارسال|نفذ|تنفيذ|submit|send|file)/i.test(value);
+  const explicitAction = /(?:قدم|قضم|اقدم|اعمل|اعملي|تعملي|تعمل|سجل|ابعت|ابعث|ارسل|ارسال|نفذ|تنفيذ|submit|send|file)/i.test(value);
   const asksToDo = /(?:عايز|عايزة|محتاج|محتاجة|ممكن|لو\s+سمحت|من\s+فضلك|please|want|need)/i.test(value);
   const negatedIntent = /(?:مش\s+عايز(?:ه)?\s+(?:استقيل|استقال)|مش\s+حابه?\s+(?:استقيل|استقال)|لا\s+اريد\s+الاستقاله)/i.test(value);
   if (explicitAction) return true;
@@ -669,6 +669,41 @@ async function clearPendingLeaveDraft(config, userId) {
     signal: AbortSignal.timeout(10000)
   });
 }
+async function savePendingResignationReason(config,userId){
+  const base=String(config.supabaseUrl||"").replace(/\/+$/,""),key=String(config.supabaseServiceRoleKey||"");
+  if(!base||!key)return false;
+  const id="ops-ai-resignation-reason-"+String(userId);
+  const response=await fetch(base+"/rest/v1/app_state?on_conflict=id",{
+    method:"POST",
+    headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
+    body:JSON.stringify({id,data:{awaitingReason:true,expiresAt:Date.now()+MAX_AGE_MS},updated_at:new Date().toISOString(),updated_by:"OPS AI"}),
+    signal:AbortSignal.timeout(10000)
+  });
+  return response.ok;
+}
+async function hasPendingResignationReason(config,userId){
+  const base=String(config.supabaseUrl||"").replace(/\/+$/,""),key=String(config.supabaseServiceRoleKey||"");
+  if(!base||!key)return false;
+  const id="ops-ai-resignation-reason-"+String(userId);
+  const response=await fetch(base+"/rest/v1/app_state?"+new URLSearchParams({id:"eq."+id,select:"data",limit:"1"}),{
+    headers:{apikey:key,Authorization:"Bearer "+key},signal:AbortSignal.timeout(10000)
+  });
+  if(!response.ok)return false;
+  const [row]=await response.json(),data=row?.data;
+  if(!data?.awaitingReason||Number(data.expiresAt||0)<=Date.now()){
+    if(row)await clearPendingResignationReason(config,userId).catch(()=>{});
+    return false;
+  }
+  return true;
+}
+async function clearPendingResignationReason(config,userId){
+  const base=String(config.supabaseUrl||"").replace(/\/+$/,""),key=String(config.supabaseServiceRoleKey||"");
+  if(!base||!key)return;
+  const id="ops-ai-resignation-reason-"+String(userId);
+  await fetch(base+"/rest/v1/app_state?"+new URLSearchParams({id:"eq."+id}),{
+    method:"DELETE",headers:{apikey:key,Authorization:"Bearer "+key},signal:AbortSignal.timeout(10000)
+  });
+}
 async function submitLeaveRequestToPortal(interaction, config, draft) {
   const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
   const key = String(config.supabaseServiceRoleKey || "");
@@ -896,6 +931,7 @@ async function submitResignationToPortal(interaction, config, draft) {
 }
 async function submitResignationAndConfirm(interaction,config,session,sessionId,draft,log){
   const saved=await submitResignationToPortal(interaction,config,draft);
+  await clearPendingResignationReason(config,interaction.user.id).catch(()=>{});
   session.pendingResignation=null;
   session.pendingResignationReason=false;
   const confirmation="✅ تم تسجيل طلب الاستقالة باسم **"+cleanText(saved.member_name,100)+"** في الموقع كـ**قيد المراجعة**. السبب: **"+cleanText(saved.reason,500)+"**. رقم الطلب: `"+saved.id+"`.";
@@ -1555,7 +1591,10 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         session.pendingLeaveDraft=null;
         session.pendingLeaveRequest=null;
         await clearPendingLeaveDraft(config,interaction.user.id).catch(()=>{});
-        if(!resignationRequested)session.pendingResignationReason=false;
+        if(!resignationRequested){
+          session.pendingResignationReason=false;
+          await clearPendingResignationReason(config,interaction.user.id).catch(()=>{});
+        }
       }else if(!interaction.publicDialogue&&!session.pendingLeaveDraft&&!session.pendingLeaveRequest){
         session.pendingLeaveDraft=await loadPendingLeaveDraft(config,interaction.user.id).catch(()=>null);
       }
@@ -1582,8 +1621,9 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         const statedReason=question.match(/(?:بسبب|عشان|علشان|السبب\s*[:：])\s*(.+)$/i)?.[1]?.trim();
         const reason=withoutReason?null:statedReason;
         if(!reason){
-          await interaction.editReply({content:"الموقع ما بيقبلش طلب استقالة من غير سبب. اكتب السبب برسالة تالية، مثل «مشاكل خاصة»، وهسجله مباشرة وأرجع لك برقم الطلب بعد تأكيد الحفظ.",components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
           session.pendingResignationReason=true;
+          const persisted=await savePendingResignationReason(config,interaction.user.id).catch(()=>false);
+          await interaction.editReply({content:"الموقع ما بيقبلش طلب استقالة من غير سبب. اكتب السبب برسالة تالية، مثل «مشاكل خاصة»، وهسجله مباشرة وأرجع لك برقم الطلب بعد تأكيد الحفظ."+(persisted?"":"\nتنبيه: تعذر حفظ انتظار السبب مؤقتًا؛ أرسل السبب في نفس المحادثة من غير إعادة تشغيل البوت."),components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
           return true;
         }
         const draft=parseResignationDraft(JSON.stringify({reason}),interaction,question);
@@ -1591,7 +1631,8 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         await submitResignationAndConfirm(interaction,config,session,sessionId,draft,log);
         return true;
       }
-      if(session.pendingResignationReason&&!hasDifferentIntent){
+      if(!session.pendingResignationReason&&!hasDifferentIntent)session.pendingResignationReason=await hasPendingResignationReason(config,interaction.user.id).catch(()=>false);
+      if(session.pendingResignationReason&&!hasDifferentIntent&&!/^(?:تمام|ماشي|اوكي|أوكي|حاضر|شكرا|شكرًا|ok|okay|thanks)[!.،\s]*$/i.test(question.trim())){
         const reason=/(?:بدون|من غير)\s+سبب/i.test(question)?"بدون ذكر سبب":question;
         const draft=parseResignationDraft(JSON.stringify({reason}),interaction,question);
         session.pendingResignationReason=false;
@@ -1679,19 +1720,17 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         return true;
       }
       if(isPortalResignationRequest(question)){
-        const settings=await getOpsAiSettings();
-        const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:hasWebsiteAdmin(interaction,roleId)};
-        const content=await generateOpsAiReply({
-          messages:[{role:"user",content:question}],
-          user,
-          settings,
-          taskInstruction:"استخرج سبب الاستقالة المذكور صراحةً في رسالة المستخدم فقط. لا تضف سببًا من عندك ولا تخترع تفاصيل. أخرج JSON صالحًا فقط بالمفتاح reason. إذا ذكر المستخدم أن هذا اختبار أو أنه لا يريد الاستقالة فعليًا، احتفظ بهذه المعلومة ضمن صياغة السبب كعلامة واضحة «اختبار OPS AI فقط — لا يعبّر عن رغبة حقيقية بالاستقالة، ولا يُعتمد». لا تقدم الطلب بنفسك ولا تكتب تحية أو شرحًا."
-        });
-        const draft=parseResignationDraft(content,interaction,question);
-        session.pendingResignation=draft;
-        const testNote=draft.isTest?"\n⚠️ ده **اختبار**؛ هيتسجل بعلامة واضحة «لا يُعتمد» ويظل قيد المراجعة.":"";
-        const preview="هسجل طلب استقالة باسم حسابك **"+cleanText(draft.memberName,100)+"**، والسبب: "+cleanText(draft.reason,900)+"\nهيتسجل **قيد المراجعة فقط**؛ مش هيتوافق عليه تلقائيًا."+testNote+"\nاضغط تأكيد الإرسال لو عايز تسجل الطلب.";
-        await interaction.editReply({content:preview,components:resignationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        const withoutReason=/(?:بدون|من غير)\s+سبب/i.test(question);
+        const statedReason=question.match(/(?:بسبب|عشان|علشان|السبب\s*[:：])\s*(.+)$/i)?.[1]?.trim();
+        const reason=withoutReason?null:statedReason;
+        if(!reason){
+          session.pendingResignationReason=true;
+          await savePendingResignationReason(config,interaction.user.id).catch(()=>false);
+          await interaction.editReply({content:"الموقع ما بيقبلش طلب استقالة من غير سبب. اكتب السبب برسالة تالية، وهسجله مباشرة وأرجع لك برقم الطلب بعد تأكيد الحفظ.",components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+          return true;
+        }
+        const draft=parseResignationDraft(JSON.stringify({reason}),interaction,question);
+        await submitResignationAndConfirm(interaction,config,session,sessionId,draft,log);
         return true;
       }
       if(isPortalDailyCommandCreateRequest(question)){
