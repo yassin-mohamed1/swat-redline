@@ -316,13 +316,13 @@ function isPortalDailyCommandCreateRequest(text) {
 }
 
 function isPortalResignationRequest(text) {
-  const value = String(text || "");
+  const value = String(text || "").normalize("NFKC").replace(/[أإآٱ]/g,"ا").replace(/[ةه]/g,"ه").replace(/[\u064B-\u065F\u0670]/g,"");
   if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+(?:نموذج|نص)|عايز\s+صيغة|لا\s+تسجل|من\s+غير\s+حفظ)/i.test(value)) return false;
-  const resignationTerm = /(?:طلب\s+استقال(?:ة|ه|تي)|استقال(?:ة|ه|تي)|استقيل|resignation)/i;
+  const resignationTerm = /(?:طلب\s+استقال|استقال|استقيل|resignation)/i;
   if (!resignationTerm.test(value)) return false;
-  const explicitAction = /(?:قدّم|قدم|أقدم|اقدم|اعمل|اعملي|تعملي|تعمل|سجل|ابعت|ابعث|إرسال|ارسال|نفذ|تنفيذ|submit|send|file)/i.test(value);
+  const explicitAction = /(?:قدم|اقدم|اعمل|اعملي|تعملي|تعمل|سجل|ابعت|ابعث|ارسل|ارسال|نفذ|تنفيذ|submit|send|file)/i.test(value);
   const asksToDo = /(?:عايز|عايزة|محتاج|محتاجة|ممكن|لو\s+سمحت|من\s+فضلك|please|want|need)/i.test(value);
-  const negatedIntent = /(?:مش\s+عايز(?:ة)?\s+(?:استقيل|أستقيل|استقال(?:ة|ه))|مش\s+حابه?\s+(?:أستقيل|استقيل)|لا\s+أريد\s+الاستقالة)/i.test(value);
+  const negatedIntent = /(?:مش\s+عايز(?:ه)?\s+(?:استقيل|استقال)|مش\s+حابه?\s+(?:استقيل|استقال)|لا\s+اريد\s+الاستقاله)/i.test(value);
   if (explicitAction) return true;
   return asksToDo && !negatedIntent && resignationTerm.test(value);
 }
@@ -1565,6 +1565,14 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         const preview="هسجل إجازة للعضو **"+cleanText(draft.targetQuery||interaction.member?.displayName||interaction.user.username,100)+"**، الاسم العسكري: **"+cleanText(draft.militaryName,100)+"**، المدة: **"+draft.durationDays+" يوم**، والسبب: "+cleanText(draft.reason,700)+"\n"+(draft.directGrant&&!draft.isTest?"دي **إجازة معتمدة تبدأ اليوم** بعد تأكيدك، بشرط تكون معاك صلاحية الإدارة.":"الطلب هيتسجل **قيد المراجعة فقط**؛ الإدارة هي اللي تقرر.")+testNote+"\nاضغط تأكيد الإرسال لو عايز أسجله.";
         await interaction.editReply({content:preview,components:leaveConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       };
+
+      // A new explicit resignation request must take precedence over an older
+      // leave draft, even if that draft is still cached for this chat session.
+      if(isPortalResignationRequest(question)){
+        session.pendingLeaveDraft=null;
+        session.pendingLeaveRequest=null;
+        await clearPendingLeaveDraft(config,interaction.user.id).catch(()=>{});
+      }
 
       if(isDisciplinaryCapabilityQuestion(question)){
         const message=hasWebsiteAdmin(interaction,config.websiteAdminRoleId)
