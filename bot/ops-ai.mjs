@@ -59,6 +59,12 @@ function operationConfirmButtons(sessionId) {
     new ButtonBuilder().setCustomId("ops_ai_opcancel:" + sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
   )];
 }
+function caseConfirmButtons(sessionId) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("ops_ai_caseconfirm:" + sessionId).setLabel("تأكيد وحفظ القضية").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("ops_ai_casecancel:" + sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
+  )];
+}
 function resignationConfirmButtons(sessionId) {
   return [new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("ops_ai_resignconfirm:" + sessionId).setLabel("تأكيد إرسال الطلب للمراجعة").setStyle(ButtonStyle.Success),
@@ -553,6 +559,7 @@ function isOtherExplicitOpsTask(text) {
     isPortalLawCreateRequest(text) ||
     isPortalDailyCommandCreateRequest(text) ||
     isOperationCreationRequest(text) ||
+    isCaseCreationRequest(text) ||
     isChannelCreationRequest(text);
 }
 function isPortalLeaveRequest(text) {
@@ -922,6 +929,41 @@ function isOperationCreationRequest(text) {
   const asksToCreate=/(?:عملي[ةه]\s+جديدة|عايزك\s*(?:تعمل|تسجل|تنشئ|تضيف|عملي[ةه])|عايز\s*(?:تعمل|تسجل|تنشئ|تضيف|عملي[ةه])|محتاجك\s*(?:تعمل|تسجل|تنشئ|تضيف|عملي[ةه])|محتاج\s*(?:تعمل|تسجل|تنشئ|تضيف|عملي[ةه])|اعمل(?:ي|لي)?|تعمل(?:\s+لي)?|تعمللي|تسجل|تنشئ|تضيف|سجل|احفظ|ضيف|أضف|أنشئ|انشئ|إنشاء|إضافة|اضافة|create|add|save)/i.test(value);
   return mentionsOperation&&asksToCreate;
 }
+function isCaseCreationRequest(text) {
+  const value=String(text||"");
+  if(/(?:لا ترفع|ما ترفعش|من غير حفظ|مجرد صياغة).{0,60}(?:قضي[ةه]|case)/i.test(value))return false;
+  return /(?:قضي[ةه]|قضايا|case)/i.test(value)&&/(?:ارفع|ترفع|رفع|سجل|تسجل|افتح|تفتح|انشئ|أنشئ|اعمل|تعمل|ضيف|أضف|احفظ|create|save)/i.test(value);
+}
+function buildCaseDraft(interaction,requestText) {
+  const now=new Date(),request=cleanText(requestText,3500).trim();
+  const unknown=/(?:مش\s+(?:عارف|معروف|معانا)\s+(?:اسمه|اسم)|مجهول|unknown)/i.test(request);
+  const stabbing=/(?:طعن|سكين|سكينة)/i.test(request),robbery=/(?:سرق|فلوس|سرقة)/i.test(request);
+  const title=stabbing&&robbery?"واقعة طعن وسرقة - مشتبه مجهول":cleanText(request.match(/(?:بعنوان|عنوانها|اسم القضية)\s*[:：]?\s*([^\n.!؟?،]+)/i)?.[1]||"قضية جنائية - "+(unknown?"مشتبه مجهول":"قيد التحقيق"),160);
+  const charge=stabbing&&robbery?"اشتباه في طعن وسرقة":stabbing?"اشتباه في طعن":robbery?"اشتباه في سرقة":"اتهام قيد التحقق";
+  const owner=String(interaction.member?.displayName||interaction.user.globalName||interaction.user.username||"عضو").slice(0,100);
+  return {id:"CASE-"+now.getTime().toString().slice(-8)+"-"+crypto.randomUUID().slice(0,6).toUpperCase(),title,caseType:"criminal",status:"مفتوحة",personId:"",personName:unknown?"شخص مجهول":"غير محدد",charge,priority:"متوسط",date:now.toISOString().slice(0,10),assignedTo:"",summary:request.slice(0,600),details:"البلاغ كما ورد من مقدم الطلب:\n"+request+"\n\nالهوية والأدلة غير المؤكدة تحتاج تحققًا؛ فتح القضية لا يعني ثبوت التهمة.",owner,createdByDiscordId:String(interaction.user.id),createdAt:now.toISOString(),updatedAt:now.toISOString()};
+}
+async function saveCaseToPortal(interaction,config,draft) {
+  const base=String(config.supabaseUrl||"").replace(/\/+$/,""),key=String(config.supabaseServiceRoleKey||"");
+  if(!base||!key)throw new Error("اتصال حفظ القضايا بالموقع غير مُعد.");
+  const headers={apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},endpoint=base+"/rest/v1/app_state";
+  for(let attempt=0;attempt<3;attempt++){
+    const read=await fetch(endpoint+"?id=eq.main&select=data,updated_at&limit=1",{headers,signal:AbortSignal.timeout(12000)});
+    if(!read.ok)throw new Error("تعذر قراءة سجل القضايا.");
+    const current=(await read.json())[0];if(!current?.updated_at)throw new Error("سجل الموقع غير متاح.");
+    const data=current.data&&typeof current.data==="object"?current.data:{},cases=Array.isArray(data.cases)?data.cases:[];
+    if(cases.some(item=>String(item?.id)===draft.id))return draft;
+    const filter=new URLSearchParams({id:"eq.main",updated_at:"eq."+current.updated_at});
+    const updatedAt=new Date(Math.max(Date.now(),Date.parse(current.updated_at)+1)).toISOString();
+    const write=await fetch(endpoint+"?"+filter,{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify({data:{...data,cases:[draft,...cases]},updated_at:updatedAt,updated_by:draft.owner}),signal:AbortSignal.timeout(12000)});
+    if(!write.ok)throw new Error("تعذر حفظ القضية في الموقع.");
+    if(!(await write.json()).length)continue;
+    const verify=await fetch(endpoint+"?id=eq.main&select=data&limit=1",{headers,signal:AbortSignal.timeout(12000)});
+    if(!verify.ok||!(await verify.json())[0]?.data?.cases?.some(item=>String(item?.id)===draft.id))throw new Error("لم يتم تأكيد حفظ القضية في الموقع.");
+    return draft;
+  }
+  throw new Error("تغيّرت بيانات الموقع أثناء الحفظ. القضية لم تُحفظ؛ جرّب مجددًا.");
+}
 function isOperationTextConfirmation(text) {
   return /^(?:نفّذ|نفذ|نفّذها|نفذها|أكد(?:\s+الحفظ)?|اكد(?:\s+الحفظ)?|تأكيد|احفظها|سجلها|ابدأ(?:\s+العملية)?|تمام\s+نفّذ|يلا\s+نفّذ)[!.؟\s]*$/i.test(String(text||"").trim());
 }
@@ -1099,7 +1141,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{await interaction.showModal(createQuestionModal(sessionId));}catch(error){sessions.delete(sessionId);log("ops_ai_modal_open_failed",{status:error?.code||error?.status||null});}
     return true;
   }
-  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel|resignconfirm|resigncancel|leaveconfirm|leavecancel|pointsconfirm|pointscancel|disciplineconfirm|disciplinecancel|modconfirm|modcancel|noticeconfirm|noticecancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
+  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel|caseconfirm|casecancel|resignconfirm|resigncancel|leaveconfirm|leavecancel|pointsconfirm|pointscancel|disciplineconfirm|disciplinecancel|modconfirm|modcancel|noticeconfirm|noticecancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
   if(!match)return false;
   const [,action,sessionId]=match,session=getSession(sessionId,interaction.user.id);
   if(action==="end"){
@@ -1262,6 +1304,15 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     }
     return true;
   }
+  if((action==="caseconfirm"||action==="casecancel")&&interaction.isButton()){
+    if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId)){await interaction.reply({content:"حفظ القضايا متاح للرتبة المصرّح بها فقط.",flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}
+    await interaction.deferUpdate().catch(()=>null);
+    if(action==="casecancel"){session.pendingCase=null;await interaction.editReply({content:"تم إلغاء مسودة القضية؛ لم يُحفظ شيء.",components:replyButtons(sessionId)}).catch(()=>{});return true;}
+    if(!session.pendingCase){await interaction.editReply({content:"انتهت مسودة القضية. أرسل الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});return true;}
+    try{const saved=await saveCaseToPortal(interaction,config,session.pendingCase);session.pendingCase=null;await interaction.editReply({content:"✅ تم حفظ القضية في مركز الملفات والقضايا برقم `"+saved.id+"`، والمشتبه به: **"+saved.personName+"**.",components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});log("ops_ai_case_saved",{caseId:saved.id,userId:interaction.user.id});}
+    catch(error){await interaction.editReply({content:cleanText(error?.message||"تعذر حفظ القضية.",1800),components:caseConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});}
+    return true;
+  }
   if((action==="opconfirm"||action==="opcancel")&&interaction.isButton()){
     if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId)){
       await interaction.reply({content:"تنفيذ تعديلات الموقع عبر OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.",flags:MessageFlags.Ephemeral}).catch(()=>{});
@@ -1351,6 +1402,13 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{
       const question=cleanText(interaction.fields.getTextInputValue("question"),2000).trim();
       if(!question)throw new Error("اكتب رسالتك أولًا.");
+      if(session.pendingCase&&isOperationTextConfirmation(question)){
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("حفظ القضايا متاح للرتبة المصرّح بها فقط.");
+        const saved=await saveCaseToPortal(interaction,config,session.pendingCase);session.pendingCase=null;
+        await interaction.editReply({content:"✅ تم حفظ القضية في مركز الملفات والقضايا برقم `"+saved.id+"`، والمشتبه به: **"+saved.personName+"**.",components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        log("ops_ai_case_saved",{caseId:saved.id,userId:interaction.user.id});return true;
+      }
+      if(session.pendingCase&&isOperationTextCancellation(question)){session.pendingCase=null;await interaction.editReply({content:"تم إلغاء مسودة القضية؛ لم يُحفظ شيء.",components:replyButtons(sessionId)}).catch(()=>{});return true;}
       if(session.pendingOperation&&isOperationTextConfirmation(question)){
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("تأكيد حفظ العملية متاح لحاملي رتبة 👑 المصرّح بها فقط.");
         const saved=await saveOperationToPortal(interaction,config,session.pendingOperation);
@@ -1642,6 +1700,12 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         const preview="**تأكيد تسجيل عملية**\n**الاسم:** "+cleanText(operation.name,160)+"\n**التفاصيل:** "+cleanText(operation.description,500)+"\n**الحالة:** جارية\n**القسم:** العمليات — FiveM RP.\nاضغط «تأكيد وحفظ في الموقع» لتنفيذ التسجيل.";
         await interaction.editReply({content:preview,components:operationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
         return true;
+      }
+      if(isCaseCreationRequest(question)){
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إنشاء القضايا متاح للرتبة المصرّح بها فقط.");
+        const draft=buildCaseDraft(interaction,question);session.pendingCase=draft;
+        const preview="**تأكيد تسجيل قضية**\n**العنوان:** "+draft.title+"\n**المشتبه به:** "+draft.personName+"\n**الاشتباه:** "+draft.charge+"\n**الملخص:** "+cleanText(draft.summary,350)+"\nالحالة: مفتوحة. أكّد الحفظ بالزر أو اكتب «نفذ».";
+        await interaction.editReply({content:preview,components:caseConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});return true;
       }
       const isAdmin=hasWebsiteAdmin(interaction,roleId);
       session.messages.push({role:"user",content:question});
