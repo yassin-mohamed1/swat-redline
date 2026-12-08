@@ -566,7 +566,7 @@ function isPortalLeaveRequest(text) {
   const value = String(text || "");
   if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+(?:نموذج|نص)|عايز\s+صيغة|لا\s+تسجل|من\s+غير\s+حفظ)/i.test(value)) return false;
   const leaveTerm = /(?:[إأا]جاز(?:ة|ه|ات)|[إأا]جازه|leave)/i.test(value);
-  const requestIntent = /(?:عايز|عايزة|محتاج|محتاجة|قدم|قدّم|اقدم|أقدم|اعمل|اعملي|تعمل|سجل|ابعت|طلب|نفذ|submit|send|need|want)/i.test(value);
+  const requestIntent = /(?:عايز|عايزة|محتاج|محتاجة|قدم|قدّم|اقدم|أقدم|اعمل|اعملي|تعمل|سجل|ابعت|طلب|نفذ|ادي|ادّي|إدي|اعطي|أعطي|امنح|إمنح|grant|submit|send|need|want)/i.test(value);
   return leaveTerm && requestIntent;
 }
 function isLeaveClarificationQuestion(text) {
@@ -575,8 +575,10 @@ function isLeaveClarificationQuestion(text) {
 }
 function parseLeaveRequestDetails(text, previous = {}) {
   const value = normalizeArabicDigits(text).trim();
-  const targetMatch=value.match(/(?:للعضو|للشخص|لعضو)\s+(.+?)\s+(?:(?:لمدة\s*)?\d{1,3}\s*(?:يوم|أيام|ايام)|بسبب|عشان|علشان|$)/i);
+  const mentionedTarget=value.match(/(?:للعضو|للشخص|لعضو|العضو|الشخص)\s+(<@!?\d{15,22}>)/i);
+  const targetMatch=mentionedTarget||value.match(/(?:للعضو|للشخص|لعضو|العضو|الشخص)\s+(.+?)\s+(?:(?:لمدة\s*)?\d{1,3}\s*(?:يوم|أيام|ايام)|بسبب|عشان|علشان|$)/i);
   const targetQuery=String(previous.targetQuery||targetMatch?.[1]||"").trim();
+  const directGrant=Boolean(previous.directGrant||/(?:ادي|ادّي|إدي|اعطي|أعطي|امنح|إمنح|grant)\s+(?:للعضو|للشخص|العضو|الشخص|لعضو)/i.test(value));
   const durationMatch = value.match(/(?:لمدة\s*)?(\d{1,3})\s*(?:يوم(?:ًا)?|أيام|ايام|day(?:s)?)/i);
   const writtenSeventeen = /(?:سبعتاشر|سبعتشر|سبعطاشر|سبعتاش|سبعة\s+عشر|سبع\s+عشر)\s*(?:يوم|أيام|ايام)?/i.test(value);
   const durationDays = durationMatch ? Number(durationMatch[1]) : writtenSeventeen ? 17 : Number(previous.durationDays || 0);
@@ -614,7 +616,7 @@ function parseLeaveRequestDetails(text, previous = {}) {
     militaryName = stripFiller(value.replace(/^(?:أنا\s+)?(?:اسمي\s+)?/i, ""));
   }
   const isTest = Boolean(previous.isTest || /(?:اختبار|تجربة|(?:^|\s)for\s+test(?:\s|$))/i.test(value));
-  return { durationDays, militaryName: cleanText(militaryName, 100), reason: cleanText(reason, 1000), targetQuery:cleanText(targetQuery,100), isTest };
+  return { durationDays, militaryName: cleanText(militaryName, 100), reason: cleanText(reason, 1000), targetQuery:cleanText(targetQuery,100), directGrant, isTest };
 }
 
 
@@ -711,15 +713,30 @@ async function submitLeaveRequestToPortal(interaction, config, draft) {
   if ((await pendingResponse.json()).length) throw new Error("عندك بالفعل طلب إجازة قيد المراجعة. راجعه من صفحة الإجازات بالموقع.");
   const memberName = cleanText(profile.display_name || profile.username || targetUser.username,100).trim();
   const now = new Date().toISOString();
+  const grant = Boolean(draft.directGrant && !draft.isTest);
+  if (grant && !hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId)) throw new Error("اعتماد إجازة عضو آخر متاح للرتبة الإدارية المصرّح بها فقط.");
+  const dateParts=grant?Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(part=>[part.type,part.value])):null;
+  const startDate=grant?dateParts.year+"-"+dateParts.month+"-"+dateParts.day:null;
+  const endDate = grant ? new Date(Date.parse(startDate+"T00:00:00Z")+(draft.durationDays-1)*86400000).toISOString().slice(0,10) : null;
+  if (grant) {
+    const overlapQuery=new URLSearchParams({discord_user_id:"eq."+String(targetUser.id),status:"eq.approved",start_date:"lte."+endDate,end_date:"gte."+startDate,or:"(cutoff_date.is.null,cutoff_date.gt."+startDate+")",select:"id",limit:"1"});
+    const overlap=await fetch(requestsUrl+"?"+overlapQuery,{headers,signal:AbortSignal.timeout(12000)});
+    if(!overlap.ok)throw new Error("تعذر التحقق من تعارض الإجازات؛ ما حفظتش إجازة جديدة.");
+    if((await overlap.json()).length)throw new Error("العضو عنده إجازة معتمدة بتتداخل مع المدة المطلوبة.");
+  }
   const record = {
     discord_user_id: String(targetUser.id),
     display_name: memberName,
     military_name: cleanText(draft.militaryName,100).trim(),
     reason: (draft.isTest ? "اختبار OPS AI فقط — لا يعتمد ولا يمثل طلب إجازة فعلي. السبب المذكور للاختبار: " : "") + cleanText(draft.reason,1000).trim(),
     requested_duration_days: draft.durationDays,
-    start_date: null,
-    end_date: null,
-    status: "pending",
+    start_date: startDate,
+    end_date: endDate,
+    approved_duration_days:grant?draft.durationDays:null,
+    status: grant?"approved":"pending",
+    reviewed_by_discord_id:grant?String(interaction.user.id):null,
+    reviewed_by_name:grant?String(interaction.member?.displayName||interaction.user.username):null,
+    reviewed_at:grant?now:null,
     source: "discord",
     avatar_url: targetUser.displayAvatarURL({ extension: "png", size: 256 }) || profile.avatar_url || null,
     discord_channel_id: String(interaction.channelId),
@@ -728,7 +745,7 @@ async function submitLeaveRequestToPortal(interaction, config, draft) {
     discord_interaction_id: String(interaction.id),
     submitted_at: now
   };
-  const insert = await fetch(requestsUrl + "?select=id,status,discord_user_id,requested_duration_days", {
+  const insert = await fetch(requestsUrl + "?select=id,status,discord_user_id,requested_duration_days,start_date,end_date", {
     method: "POST",
     headers: { ...headers, Prefer: "return=representation" },
     body: JSON.stringify(record),
@@ -1387,7 +1404,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       const draft=session.pendingLeaveRequest;
       await clearPendingLeaveDraft(config, interaction.user.id).catch(()=>{});
       session.pendingLeaveRequest=null;
-      const confirmation=(draft.isTest?"🧪 تم تسجيل **طلب إجازة للاختبار**":"✅ تم تسجيل طلب الإجازة")+" للعضو **"+cleanText(draft.targetQuery||interaction.member?.displayName||interaction.user.username,100)+"** لمدة **"+draft.durationDays+" يوم** كـ**قيد المراجعة**. ما اتوافقش عليه تلقائيًا.";
+      const confirmation=(saved.status==="approved"?"✅ تم اعتماد الإجازة":"✅ تم تسجيل طلب الإجازة")+" للعضو **"+cleanText(draft.targetQuery||interaction.member?.displayName||interaction.user.username,100)+"** لمدة **"+draft.durationDays+" يوم**"+(saved.status==="approved"?" من **"+saved.start_date+"** إلى **"+saved.end_date+"**.":" كـ**قيد المراجعة**.")+" رقم السجل: `"+saved.id+"`.";
       session.messages.push({role:"assistant",content:confirmation});
       await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       log("ops_ai_leave_request_saved",{requestId:saved.id,userId:interaction.user.id,durationDays:draft.durationDays,isTest:draft.isTest});
@@ -1545,7 +1562,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         session.pendingLeaveRequest=draft;
         await savePendingLeaveDraft(config,interaction.user.id,draft,"ready").catch(()=>false);
         const testNote=draft.isTest?"\n⚠️ هيتسجل بوضوح كاختبار، ومش هيُعتمد كطلب فعلي.":"";
-        const preview="هسجل طلب إجازة للعضو **"+cleanText(draft.targetQuery||interaction.member?.displayName||interaction.user.username,100)+"**، الاسم العسكري: **"+cleanText(draft.militaryName,100)+"**، المدة: **"+draft.durationDays+" يوم**، والسبب: "+cleanText(draft.reason,700)+"\nالطلب هيتسجل **قيد المراجعة فقط**؛ الإدارة هي اللي تقرر."+testNote+"\nاضغط تأكيد الإرسال لو عايز أسجله.";
+        const preview="هسجل إجازة للعضو **"+cleanText(draft.targetQuery||interaction.member?.displayName||interaction.user.username,100)+"**، الاسم العسكري: **"+cleanText(draft.militaryName,100)+"**، المدة: **"+draft.durationDays+" يوم**، والسبب: "+cleanText(draft.reason,700)+"\n"+(draft.directGrant&&!draft.isTest?"دي **إجازة معتمدة تبدأ اليوم** بعد تأكيدك، بشرط تكون معاك صلاحية الإدارة.":"الطلب هيتسجل **قيد المراجعة فقط**؛ الإدارة هي اللي تقرر.")+testNote+"\nاضغط تأكيد الإرسال لو عايز أسجله.";
         await interaction.editReply({content:preview,components:leaveConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       };
 
