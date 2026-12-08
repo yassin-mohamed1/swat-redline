@@ -575,6 +575,8 @@ function isLeaveClarificationQuestion(text) {
 }
 function parseLeaveRequestDetails(text, previous = {}) {
   const value = normalizeArabicDigits(text).trim();
+  const targetMatch=value.match(/(?:للعضو|للشخص|لعضو)\s+(.+?)\s+(?:(?:لمدة\s*)?\d{1,3}\s*(?:يوم|أيام|ايام)|بسبب|عشان|علشان|$)/i);
+  const targetQuery=String(previous.targetQuery||targetMatch?.[1]||"").trim();
   const durationMatch = value.match(/(?:لمدة\s*)?(\d{1,3})\s*(?:يوم(?:ًا)?|أيام|ايام|day(?:s)?)/i);
   const writtenSeventeen = /(?:سبعتاشر|سبعتشر|سبعطاشر|سبعتاش|سبعة\s+عشر|سبع\s+عشر)\s*(?:يوم|أيام|ايام)?/i.test(value);
   const durationDays = durationMatch ? Number(durationMatch[1]) : writtenSeventeen ? 17 : Number(previous.durationDays || 0);
@@ -602,14 +604,17 @@ function parseLeaveRequestDetails(text, previous = {}) {
     if (prefix.length >= 2 && prefix.length <= 100) militaryName = stripFiller(prefix);
   }
   if (!reasonMatch && !nameMatch && previous.militaryName && !previous.reason &&
+      !durationMatch && value.toLowerCase()!==String(previous.militaryName).toLowerCase() &&
       !isLeaveClarificationQuestion(value) && !/(?:إجاز(?:ة|ه)|أجاز(?:ة|ه)|اجاز(?:ة|ه)|عايز|محتاج|قدم|طلب)/i.test(value)) reason = value;
+  if(!reasonMatch&&!reason&&/(?:[إأا]جاز[ةه]\s+مرضية|مرضيه|مرضي[ةه])/i.test(value))reason="إجازة مرضية";
+  if(targetQuery&&!militaryName)militaryName=targetQuery;
   if (!nameMatch && !reasonMatch && !previous.militaryName &&
       !isLeaveClarificationQuestion(value) && value.length >= 2 && value.length <= 100 &&
       !/(?:إجاز(?:ة|ه)|أجاز(?:ة|ه)|اجاز(?:ة|ه)|عايز|محتاج|قدم|طلب|سبب)/i.test(value)) {
     militaryName = stripFiller(value.replace(/^(?:أنا\s+)?(?:اسمي\s+)?/i, ""));
   }
-  const isTest = Boolean(previous.isTest || /(?:اختبار|تجربة|test)/i.test(value));
-  return { durationDays, militaryName: cleanText(militaryName, 100), reason: cleanText(reason, 1000), isTest };
+  const isTest = Boolean(previous.isTest || /(?:اختبار|تجربة|(?:^|\s)for\s+test(?:\s|$))/i.test(value));
+  return { durationDays, militaryName: cleanText(militaryName, 100), reason: cleanText(reason, 1000), targetQuery:cleanText(targetQuery,100), isTest };
 }
 
 
@@ -667,8 +672,17 @@ async function submitLeaveRequestToPortal(interaction, config, draft) {
   const key = String(config.supabaseServiceRoleKey || "");
   if (!base || !key) throw new Error("اتصال تسجيل طلبات الإجازة غير مُعد. ما اتسجلش أي طلب.");
   const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
+  let targetMember=interaction.member,targetUser=interaction.user;
+  if(draft.targetQuery){
+    if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("تقديم إجازة لعضو آخر متاح للرتبة الإدارية المصرّح بها فقط.");
+    const query=String(draft.targetQuery).trim().toLowerCase(),members=await interaction.guild.members.fetch();
+    const directId=query.match(/^<@!?(\d{15,22})>$/)?.[1];
+    const matches=directId?[members.get(directId)].filter(Boolean):[...members.values()].filter(member=>[member.displayName,member.user?.username,member.user?.globalName].some(name=>String(name||"").trim().toLowerCase()===query));
+    if(matches.length!==1)throw new Error(matches.length?"اسم العضو يطابق أكثر من شخص؛ استخدم منشن العضو.":"ما لقيتش العضو بالاسم ده في السيرفر؛ استخدم منشن العضو.");
+    targetMember=matches[0];targetUser=targetMember.user;
+  }
   const profileQuery = new URLSearchParams({
-    discord_user_id: "eq." + String(interaction.user.id),
+    discord_user_id: "eq." + String(targetUser.id),
     select: "discord_user_id,display_name,username,avatar_url,is_active,is_banned",
     limit: "1"
   });
@@ -683,10 +697,10 @@ async function submitLeaveRequestToPortal(interaction, config, draft) {
       return normalized.includes("swat") && !/(warning|website|admin|manager|bot)/.test(normalized);
     })
     .map(role => String(role.id));
-  const memberRoles = Array.isArray(interaction.member?.roles) ? interaction.member.roles.map(String) : interaction.member?.roles?.cache ? [...interaction.member.roles.cache.keys()].map(String) : [];
+  const memberRoles = Array.isArray(targetMember?.roles) ? targetMember.roles.map(String) : targetMember?.roles?.cache ? [...targetMember.roles.cache.keys()].map(String) : [];
   if (!swatRoleIds.some(id => memberRoles.includes(id))) throw new Error("لازم تكون معاك رتبة S.W.A.T الحالية في Discord عشان تقدم طلب إجازة.");
   const pendingQuery = new URLSearchParams({
-    discord_user_id: "eq." + String(interaction.user.id),
+    discord_user_id: "eq." + String(targetUser.id),
     status: "eq.pending",
     select: "id",
     limit: "1"
@@ -695,10 +709,10 @@ async function submitLeaveRequestToPortal(interaction, config, draft) {
   const pendingResponse = await fetch(requestsUrl + "?" + pendingQuery.toString(), { headers, signal: AbortSignal.timeout(12000) });
   if (!pendingResponse.ok) throw new Error("تعذر التحقق من وجود طلب إجازة سابق.");
   if ((await pendingResponse.json()).length) throw new Error("عندك بالفعل طلب إجازة قيد المراجعة. راجعه من صفحة الإجازات بالموقع.");
-  const memberName = cleanText(profile.display_name || profile.username || interaction.user.username,100).trim();
+  const memberName = cleanText(profile.display_name || profile.username || targetUser.username,100).trim();
   const now = new Date().toISOString();
   const record = {
-    discord_user_id: String(interaction.user.id),
+    discord_user_id: String(targetUser.id),
     display_name: memberName,
     military_name: cleanText(draft.militaryName,100).trim(),
     reason: (draft.isTest ? "اختبار OPS AI فقط — لا يعتمد ولا يمثل طلب إجازة فعلي. السبب المذكور للاختبار: " : "") + cleanText(draft.reason,1000).trim(),
@@ -707,7 +721,7 @@ async function submitLeaveRequestToPortal(interaction, config, draft) {
     end_date: null,
     status: "pending",
     source: "discord",
-    avatar_url: interaction.user.displayAvatarURL({ extension: "png", size: 256 }) || profile.avatar_url || null,
+    avatar_url: targetUser.displayAvatarURL({ extension: "png", size: 256 }) || profile.avatar_url || null,
     discord_channel_id: String(interaction.channelId),
     discord_message_id: null,
     discord_message_url: "https://discord.com/channels/" + String(interaction.guildId) + "/" + String(interaction.channelId),
@@ -1373,7 +1387,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       const draft=session.pendingLeaveRequest;
       await clearPendingLeaveDraft(config, interaction.user.id).catch(()=>{});
       session.pendingLeaveRequest=null;
-      const confirmation=(draft.isTest?"🧪 تم تسجيل **طلب إجازة للاختبار**":"✅ تم تسجيل طلب الإجازة")+" باسمك **"+cleanText(interaction.member?.displayName||interaction.user.username,100)+"** لمدة **"+draft.durationDays+" يوم** كـ**قيد المراجعة**. ما اتوافقش عليه تلقائيًا.";
+      const confirmation=(draft.isTest?"🧪 تم تسجيل **طلب إجازة للاختبار**":"✅ تم تسجيل طلب الإجازة")+" للعضو **"+cleanText(draft.targetQuery||interaction.member?.displayName||interaction.user.username,100)+"** لمدة **"+draft.durationDays+" يوم** كـ**قيد المراجعة**. ما اتوافقش عليه تلقائيًا.";
       session.messages.push({role:"assistant",content:confirmation});
       await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       log("ops_ai_leave_request_saved",{requestId:saved.id,userId:interaction.user.id,durationDays:draft.durationDays,isTest:draft.isTest});
@@ -1531,7 +1545,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         session.pendingLeaveRequest=draft;
         await savePendingLeaveDraft(config,interaction.user.id,draft,"ready").catch(()=>false);
         const testNote=draft.isTest?"\n⚠️ هيتسجل بوضوح كاختبار، ومش هيُعتمد كطلب فعلي.":"";
-        const preview="هسجل طلب إجازة باسم **"+cleanText(interaction.member?.displayName||interaction.user.username,100)+"**، الاسم العسكري: **"+cleanText(draft.militaryName,100)+"**، المدة: **"+draft.durationDays+" يوم**، والسبب: "+cleanText(draft.reason,700)+"\nالطلب هيتسجل **قيد المراجعة فقط**؛ الإدارة هي اللي تقرر."+testNote+"\nاضغط تأكيد الإرسال لو عايز أسجله.";
+        const preview="هسجل طلب إجازة للعضو **"+cleanText(draft.targetQuery||interaction.member?.displayName||interaction.user.username,100)+"**، الاسم العسكري: **"+cleanText(draft.militaryName,100)+"**، المدة: **"+draft.durationDays+" يوم**، والسبب: "+cleanText(draft.reason,700)+"\nالطلب هيتسجل **قيد المراجعة فقط**؛ الإدارة هي اللي تقرر."+testNote+"\nاضغط تأكيد الإرسال لو عايز أسجله.";
         await interaction.editReply({content:preview,components:leaveConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       };
 
