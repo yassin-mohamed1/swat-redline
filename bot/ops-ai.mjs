@@ -934,14 +934,28 @@ function isCaseCreationRequest(text) {
   if(/(?:لا ترفع|ما ترفعش|من غير حفظ|مجرد صياغة).{0,60}(?:قضي[ةه]|case)/i.test(value))return false;
   return /(?:قضي[ةه]|قضايا|case)/i.test(value)&&/(?:ارفع|ترفع|رفع|سجل|تسجل|افتح|تفتح|انشئ|أنشئ|اعمل|تعمل|ضيف|أضف|احفظ|create|save)/i.test(value);
 }
-function buildCaseDraft(interaction,requestText) {
+async function buildCaseDraft(interaction,requestText) {
   const now=new Date(),request=cleanText(requestText,3500).trim();
   const unknown=/(?:مش\s+(?:عارف|معروف|معانا)\s+(?:اسمه|اسم)|مجهول|unknown)/i.test(request);
   const stabbing=/(?:طعن|سكين|سكينة)/i.test(request),robbery=/(?:سرق|فلوس|سرقة)/i.test(request);
   const title=stabbing&&robbery?"واقعة طعن وسرقة - مشتبه مجهول":cleanText(request.match(/(?:بعنوان|عنوانها|اسم القضية)\s*[:：]?\s*([^\n.!؟?،]+)/i)?.[1]||"قضية جنائية - "+(unknown?"مشتبه مجهول":"قيد التحقيق"),160);
   const charge=stabbing&&robbery?"اشتباه في طعن وسرقة":stabbing?"اشتباه في طعن":robbery?"اشتباه في سرقة":"اتهام قيد التحقق";
   const owner=String(interaction.member?.displayName||interaction.user.globalName||interaction.user.username||"عضو").slice(0,100);
-  return {id:"CASE-"+now.getTime().toString().slice(-8)+"-"+crypto.randomUUID().slice(0,6).toUpperCase(),title,caseType:"criminal",status:"مفتوحة",personId:"",personName:unknown?"شخص مجهول":"غير محدد",charge,priority:"متوسط",date:now.toISOString().slice(0,10),assignedTo:"",summary:request.slice(0,600),details:"البلاغ كما ورد من مقدم الطلب:\n"+request+"\n\nالهوية والأدلة غير المؤكدة تحتاج تحققًا؛ فتح القضية لا يعني ثبوت التهمة.",owner,createdByDiscordId:String(interaction.user.id),createdAt:now.toISOString(),updatedAt:now.toISOString()};
+  const fallback=[stabbing&&robbery?"ورد بلاغ عن تعرّض شخص للطعن وسرقة أمواله على يد مشتبه به مجهول الهوية.":"ورد بلاغ بشأن "+charge+"، وما زالت ملابسات الواقعة قيد التحقق."];
+  if(/(?:عشر[ةه]\s*بالليل|الساعة\s*10|الساعة\s*١٠)/i.test(request))fallback.push("وقعت الحادثة نحو الساعة العاشرة مساءً وفق الإفادة.");
+  if(/(?:اتناشر|اثنا\s*عشر|الساعة\s*12|الساعة\s*١٢)/i.test(request))fallback.push("ورد البلاغ وانتقلت القوة إلى الموقع قرابة منتصف الليل، حيث عُثر على الضحية دون الأموال المذكورة.");
+  if(/(?:كامير|ملامح|ماسك)/i.test(request))fallback.push("أظهرت الكاميرات ملامح المشتبه به، لكن اسمه وصورته غير متاحين في الملف حاليًا.");
+  if(/(?:جوانتي|بصمات)/i.test(request))fallback.push("لم تُرصد بصمات بحسب البلاغ، ويحتاج ذلك إلى توثيق فني.");
+  if(/(?:يجري|على رجله|ركبش عربية)/i.test(request))fallback.push("غادر المشتبه به الموقع سيرًا على الأقدام بحسب الإفادة.");
+  let summary=fallback.join(" ");
+  try{
+    const settings=await getOpsAiSettings();
+    const answer=await generateOpsAiReply({messages:[{role:"user",content:request}],user:{id:String(interaction.user.id),username:interaction.user.username,displayName:owner,isWebsiteAdmin:true},settings,taskInstruction:"أعد صياغة البلاغ التالي في ملخص قضية مهني بالعربية الفصحى، من 2 إلى 4 جمل وبحد أقصى 600 حرف. اكتب وصف الواقعة والتسلسل الزمني والمشتبه به والأدلة المتاحة فقط. لا تنسخ صياغة الطلب العامية أو أوامر المستخدم. لا تضف حقائق أو أسماء أو أدلة لم ترد. ميّز المعلومات المروية عن النتائج المؤكدة. أخرج JSON فقط بالشكل {\"summary\":\"...\"}."});
+    const parsed=JSON.parse(String(answer).match(/\{[\s\S]*\}/)?.[0]||"{}");
+    const candidate=String(parsed.summary||"").trim();
+    if(candidate.length>=50&&candidate.length<=600&&!/(?:شوف|عايزك|فاهم|تمام\؟)/i.test(candidate))summary=candidate;
+  }catch{}
+  return {id:"CASE-"+now.getTime().toString().slice(-8)+"-"+crypto.randomUUID().slice(0,6).toUpperCase(),title,caseType:"criminal",status:"مفتوحة",personId:"",personName:unknown?"شخص مجهول":"غير محدد",charge,priority:"متوسط",date:now.toISOString().slice(0,10),assignedTo:"",summary:cleanText(summary,600),details:"البلاغ كما ورد من مقدم الطلب:\n"+request+"\n\nالهوية والأدلة غير المؤكدة تحتاج تحققًا؛ فتح القضية لا يعني ثبوت التهمة.",owner,createdByDiscordId:String(interaction.user.id),createdAt:now.toISOString(),updatedAt:now.toISOString()};
 }
 async function saveCaseToPortal(interaction,config,draft) {
   const base=String(config.supabaseUrl||"").replace(/\/+$/,""),key=String(config.supabaseServiceRoleKey||"");
@@ -1703,7 +1717,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       }
       if(isCaseCreationRequest(question)){
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إنشاء القضايا متاح للرتبة المصرّح بها فقط.");
-        const draft=buildCaseDraft(interaction,question);session.pendingCase=draft;
+        const draft=await buildCaseDraft(interaction,question);session.pendingCase=draft;
         const preview="**تأكيد تسجيل قضية**\n**العنوان:** "+draft.title+"\n**المشتبه به:** "+draft.personName+"\n**الاشتباه:** "+draft.charge+"\n**الملخص:** "+cleanText(draft.summary,350)+"\nالحالة: مفتوحة. أكّد الحفظ بالزر أو اكتب «نفذ».";
         await interaction.editReply({content:preview,components:caseConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});return true;
       }
