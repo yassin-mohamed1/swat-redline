@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, PermissionFlagsBits } from "discord.js";
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { generateOpsAiReply, getOpsAiSettings } from "./ops-ai-provider.mjs";
 import { getOpsAiPublicKnowledge } from "./ops-ai-knowledge.mjs";
 import { isSevereOpsAiInsult, muteOpsAiChannelMember, reconcileOpsAiChannelMutes } from "./ops-ai-channel-mute.mjs";
@@ -367,6 +367,10 @@ function normalizePointsName(value) {
     .replace(/ياسين/g, "yassin").replace(/نينجا/g, "ninja")
     .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 }
+function fallbackSheriffPointsReference(interaction){
+  const sourceId=String(interaction.sourceMessageId||interaction.id||"");
+  return "OPS-AI-"+(/^[0-9]{15,22}$/.test(sourceId)?sourceId:randomUUID());
+}
 async function pointsDb(config, path, options = {}) {
   const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
   const key = String(config.supabaseServiceRoleKey || "");
@@ -433,13 +437,13 @@ async function prepareSheriffPointsDraft(question, interaction, config, settings
   const month=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit"}).format(now);
   const memberId=String(member.discord_user_id);
   const currentPoints=data.events.filter(e=>!e.voided&&e.memberId===memberId&&e.createdAt&&new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit"}).format(new Date(e.createdAt))===month).reduce((sum,e)=>sum+Number(e.points||0),0);
-  return {memberId,memberName:String(member.display_name||member.username),callsign:String(member.callsign||""),rank:(member.rank_role_names||[]).join("، "),reasonId:reason.id,reason:reason.label,points:reason.points,category:reason.category,severe:reason.severe,requestedPoints,evidence,reference:String(parsed.reference||"").trim()||("OPS-AI-"+String(interaction.id)),note:String(parsed.note||"").trim(),currentPoints,month,actorName:String(interaction.member?.displayName||interaction.user.globalName||interaction.user.username||"OPS AI")};
+  return {memberId,memberName:String(member.display_name||member.username),callsign:String(member.callsign||""),rank:(member.rank_role_names||[]).join("، "),reasonId:reason.id,reason:reason.label,points:reason.points,category:reason.category,severe:reason.severe,requestedPoints,evidence,reference:String(parsed.reference||"").trim()||fallbackSheriffPointsReference(interaction),note:String(parsed.note||"").trim(),currentPoints,month,actorName:String(interaction.member?.displayName||interaction.user.globalName||interaction.user.username||"OPS AI")};
 }
 async function saveSheriffPointsAward(interaction,config,draft) {
   const data=await loadSheriffPointsData(config);
   const member=data.members.find(m=>String(m.discord_user_id)===draft.memberId);
   if(!member)throw new Error("العضو لم يعد مسجلًا ضمن أفراد الشريف؛ ما اتغيرش أي رصيد.");
-  const reference=draft.reference||("OPS-AI-"+String(interaction.id));
+  const reference=draft.reference||fallbackSheriffPointsReference(interaction);
   const id=createHash("sha256").update(JSON.stringify([draft.memberId,draft.reasonId,reference.normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ")])).digest("hex");
   const createdAt=new Date().toISOString();
   const value={kind:"award",id,memberId:draft.memberId,memberName:member.display_name||member.username,rank:(member.rank_role_names||[]).join("، "),reasonId:draft.reasonId,reason:draft.reason,points:draft.points,category:draft.category,severe:draft.severe,reference,evidence:draft.evidence,note:draft.note,createdAt,actorId:String(interaction.user.id),actor:draft.actorName};
@@ -1399,7 +1403,15 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       log("ops_ai_sheriff_points_saved",{eventId:saved.id,userId:interaction.user.id,points:saved.points});
     }catch(error){
-      await interaction.editReply({content:cleanText(error?.message||"تعذر تسجيل النقاط.",1800),components:pointsConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+      if(error?.status===409){
+        session.pendingPoints=null;
+        session.pendingPointQuestion=null;
+        await interaction.editReply({content:"النقاط مسجلة بالفعل لهذا المرجع؛ ما أضفتش نسخة مكررة. ابعت الطلب من جديد لو ده نشاط جديد علشان ياخد مرجعًا مستقلًا.",components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        log("ops_ai_sheriff_points_duplicate_prevented",{userId:interaction.user.id});
+      }else{
+        log("ops_ai_sheriff_points_save_failed",{userId:interaction.user.id,status:error?.status||error?.code||null});
+        await interaction.editReply({content:cleanText(error?.message||"تعذر تسجيل النقاط.",1800),components:pointsConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+      }
     }
     return true;
   }
