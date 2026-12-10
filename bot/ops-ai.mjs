@@ -6,6 +6,7 @@ import { isSevereOpsAiInsult, muteOpsAiChannelMember, reconcileOpsAiChannelMutes
 import { buildOpsAiReplyDialogue } from "./ops-ai-dialogue.mjs";
 import { parseDiscordModerationRequest, prepareDiscordModeration, executeDiscordModeration, parseDiscordChannelDeleteRequest, prepareDiscordChannelDeletion, executeDiscordChannelDeletion, parseDiscordChannelHistoryClearRequest, prepareDiscordChannelHistoryClear, executeDiscordChannelHistoryClear, parseDiscordDirectMessageRequest, prepareDiscordDirectMessage, executeDiscordDirectMessage, parseDiscordVoiceRoundTripRequest, prepareDiscordVoiceRoundTrip, executeDiscordVoiceRoundTrip } from "./ops-ai-moderation.mjs";
 import { isSiteNoticeCreateRequest, buildSiteNoticeDraft, saveSiteNoticeDraft } from "./ops-ai-site-notice.mjs";
+import { CASE_EXTRACTION_INSTRUCTION, buildCaseRecord, formatCasePreview, formatCaseSaved, formatLawPreview, formatLawSaved, insertPortalRecord, isRuleIdTombstoned, newPortalRecordId, parseCaseExtraction } from "./ops-ai-portal-records.mjs";
 
 const PANEL_BUTTON = "ops_ai_open_private";
 const sessions = new Map();
@@ -45,6 +46,28 @@ function getSession(id, userId) {
 }
 function collectExpiredSessions() {
   for (const [id, entry] of sessions) if (entry.expiresAt <= Date.now()) sessions.delete(id);
+}
+// A confirm button can be pressed twice (double click, Discord retry) before the
+// first save finishes. Claim the draft synchronously so only one press saves it;
+// put it back if the save fails so the user can retry the same draft.
+function claimDraft(session,key){
+  const draft=session?.[key];
+  if(!draft)return null;
+  session[key]=null;
+  (session.inFlightDrafts||=new Set()).add(key);
+  return draft;
+}
+function releaseDraft(session,key,draft,{restore=false}={}){
+  session?.inFlightDrafts?.delete(key);
+  if(restore&&draft&&!session[key])session[key]=draft;
+}
+function draftInFlight(session,key){return Boolean(session?.inFlightDrafts?.has(key));}
+const DRAFT_IN_FLIGHT_MESSAGE="⏳ الطلب ده بيتنفذ دلوقتي من ضغطة سابقة. استنى النتيجة؛ مش هنفذه مرتين.";
+function lawConfirmButtons(sessionId) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("ops_ai_lawconfirm:" + sessionId).setLabel("تأكيد وحفظ القانون").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("ops_ai_lawcancel:" + sessionId).setLabel("إلغاء").setStyle(ButtonStyle.Secondary)
+  )];
 }
 function replyButtons(sessionId) {
   if (sessions.get(sessionId)?.isPublic) return [];
@@ -566,6 +589,9 @@ function isOtherExplicitOpsTask(text) {
     isCaseCreationRequest(text) ||
     isChannelCreationRequest(text);
 }
+function isResignationCancellation(text) {
+  return /^(?:إلغاء|الغاء|الغي|ألغي|الغيه|ألغيه|لغي|كنسل|cancel|لا\s+خلاص|خلاص\s+مش\s+عايز|مش\s+عايز\s+(?:استقيل|أستقيل|الاستقالة|استقالة))[!.،\s]*$/i.test(String(text||"").trim());
+}
 function isPortalLeaveRequest(text) {
   const value = String(text || "");
   if (/(?:مجرد\s+(?:اكتب|صياغة)|اكتب\s+(?:نموذج|نص)|عايز\s+صيغة|لا\s+تسجل|من\s+غير\s+حفظ)/i.test(value)) return false;
@@ -667,11 +693,18 @@ async function clearPendingLeaveDraft(config, userId) {
   const key = String(config.supabaseServiceRoleKey || "");
   if (!base || !key) return;
   const id = "ops-ai-leave-draft-" + String(userId);
-  await fetch(base + "/rest/v1/app_state?" + new URLSearchParams({ id: "eq." + id }), {
-    method: "DELETE",
-    headers: { apikey: key, Authorization: "Bearer " + key },
-    signal: AbortSignal.timeout(10000)
-  });
+  // A stale persisted draft makes later unrelated messages look like a leave
+  // request, so retry once and report the failure instead of hiding it.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await fetch(base + "/rest/v1/app_state?" + new URLSearchParams({ id: "eq." + id }), {
+      method: "DELETE",
+      headers: { apikey: key, Authorization: "Bearer " + key },
+      signal: AbortSignal.timeout(10000)
+    }).catch(() => null);
+    if (response?.ok) return;
+  }
+  console.warn("ops_ai_leave_draft_clear_failed", { userId: String(userId) });
+  throw new Error("leave_draft_clear_failed");
 }
 async function savePendingResignationReason(config,userId){
   const base=String(config.supabaseUrl||"").replace(/\/+$/,""),key=String(config.supabaseServiceRoleKey||"");
@@ -752,7 +785,7 @@ async function submitLeaveRequestToPortal(interaction, config, draft) {
   const requestsUrl = base + "/rest/v1/attendance_leave_requests";
   const pendingResponse = await fetch(requestsUrl + "?" + pendingQuery.toString(), { headers, signal: AbortSignal.timeout(12000) });
   if (!pendingResponse.ok) throw new Error("تعذر التحقق من وجود طلب إجازة سابق.");
-  if ((await pendingResponse.json()).length) throw new Error("عندك بالفعل طلب إجازة قيد المراجعة. راجعه من صفحة الإجازات بالموقع.");
+  if ((await pendingResponse.json()).length) throw new Error(String(targetUser.id) === String(interaction.user.id) ? "عندك بالفعل طلب إجازة قيد المراجعة. راجعه من صفحة الإجازات بالموقع؛ ما اتسجلش طلب جديد." : "العضو ده عنده بالفعل طلب إجازة قيد المراجعة؛ ما اتسجلش طلب جديد.");
   const memberName = cleanText(profile.display_name || profile.username || targetUser.username,100).trim();
   const now = new Date().toISOString();
   const grant = Boolean(draft.directGrant && !draft.isTest);
@@ -784,10 +817,10 @@ async function submitLeaveRequestToPortal(interaction, config, draft) {
     discord_channel_id: String(interaction.channelId),
     discord_message_id: null,
     discord_message_url: "https://discord.com/channels/" + String(interaction.guildId) + "/" + String(interaction.channelId),
-    discord_interaction_id: String(interaction.id),
+    discord_interaction_id: validSnowflake(interaction.id) ? String(interaction.id) : null,
     submitted_at: now
   };
-  const insert = await fetch(requestsUrl + "?select=id,status,discord_user_id,requested_duration_days,start_date,end_date", {
+  const insert = await fetch(requestsUrl + "?select=id,status,discord_user_id,display_name,military_name,requested_duration_days,start_date,end_date", {
     method: "POST",
     headers: { ...headers, Prefer: "return=representation" },
     body: JSON.stringify(record),
@@ -958,57 +991,15 @@ function parseLawContent(content) {
   const title = cleanText(parsed.title, 160).trim();
   const body = cleanText(parsed.body, 6000).trim();
   if (!title || !body) throw new Error("ما حفظتش القانون لأن الاسم أو نص القانون ناقص.");
-  return { id: "LAW-" + String(Date.now()).slice(-6), title, description: "", body, type: "law" };
+  return { id: newPortalRecordId("LAW"), title, description: "", body, type: "law", source: "ops_ai", createdAt: new Date().toISOString() };
 }
 async function saveLawToPortal(interaction, config, law) {
-  const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
-  const key = String(config.supabaseServiceRoleKey || "");
-  if (!base || !key) throw new Error("اتصال حفظ القوانين في الموقع غير مُعد. لم يتم حفظ القانون.");
-  const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
-  const endpoint = base + "/rest/v1/app_state";
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const read = await fetch(endpoint + "?id=eq.main&select=data,updated_at&limit=1", { headers, signal: AbortSignal.timeout(12000) });
-    if (!read.ok) throw new Error("تعذر قراءة سجل القوانين من الموقع.");
-    const current = (await read.json())[0];
-    if (!current?.updated_at) throw new Error("سجل بيانات الموقع الرئيسي غير متاح.");
-    const data = current.data && typeof current.data === "object" ? current.data : {};
-    const rules = Array.isArray(data.rules) ? data.rules : [];
-    if (rules.some(item => String(item?.id || "") === law.id)) return law;
-    const nextData = { ...data, rules: [law, ...rules] };
-    const filter = new URLSearchParams({ id: "eq.main", updated_at: "eq." + current.updated_at });
-    const updatedAt = new Date(Math.max(Date.now(), Date.parse(current.updated_at) + 1)).toISOString();
-    const write = await fetch(endpoint + "?" + filter.toString(), {
-      method: "PATCH",
-      headers: { ...headers, Prefer: "return=representation" },
-      body: JSON.stringify({ data: nextData, updated_at: updatedAt, updated_by: String(interaction.member?.displayName || interaction.user.username || "OPS AI") }),
-      signal: AbortSignal.timeout(12000)
-    });
-    if (!write.ok) throw new Error("تعذر حفظ القانون في قسم القوانين والأوامر بالموقع.");
-    if (!(await write.json()).length) continue;
-    const audit = await fetch(base + "/rest/v1/audit_logs", {
-      method: "POST",
-      headers: { ...headers, Prefer: "return=minimal" },
-      body: JSON.stringify({
-        actor_discord_id: String(interaction.user.id),
-        actor_name: String(interaction.member?.displayName || interaction.user.username || "OPS AI"),
-        action: "create",
-        entity_type: "portal_rules",
-        entity_id: law.id,
-        details: {
-          type: "إضافة قانون من OPS AI",
-          detail: "إضافة القانون «" + law.title.slice(0, 160) + "» إلى قسم القوانين والأوامر بالموقع.",
-          ref: law.id,
-          collection: "rules",
-          collection_label: "القوانين والأوامر",
-          target_name: law.title
-        }
-      }),
-      signal: AbortSignal.timeout(10000)
-    }).catch(() => null);
-    if (!audit?.ok) console.warn("ops_ai_law_audit_write_failed", { status: audit?.status || null });
-    return law;
-  }
-  throw new Error("تغيّرت بيانات الموقع أثناء الحفظ. القانون ما اتحفظش؛ جرّب تاني.");
+  const actorName = String(interaction.member?.displayName || interaction.user.username || "OPS AI");
+  return insertPortalRecord(config, {
+    collection: "rules", record: law, label: "القانون", actorName, actorId: interaction.user.id,
+    isBlockedId: isRuleIdTombstoned,
+    audit: { type: "إضافة قانون من OPS AI", detail: "إضافة القانون «" + law.title.slice(0, 160) + "» إلى قسم القوانين والأوامر بالموقع.", ref: law.id, collection: "rules", collection_label: "القوانين والأوامر", target_name: law.title }
+  });
 }
 function isOperationCreationRequest(text) {
   const value=String(text||"");
@@ -1023,48 +1014,21 @@ function isCaseCreationRequest(text) {
   return /(?:قضي[ةه]|قضايا|case)/i.test(value)&&/(?:ارفع|ترفع|رفع|سجل|تسجل|افتح|تفتح|انشئ|أنشئ|اعمل|تعمل|ضيف|أضف|احفظ|create|save)/i.test(value);
 }
 async function buildCaseDraft(interaction,requestText) {
-  const now=new Date(),request=cleanText(requestText,3500).trim();
-  const unknown=/(?:مش\s+(?:عارف|معروف|معانا)\s+(?:اسمه|اسم)|مجهول|unknown)/i.test(request);
-  const stabbing=/(?:طعن|سكين|سكينة)/i.test(request),robbery=/(?:سرق|فلوس|سرقة)/i.test(request);
-  const title=stabbing&&robbery?"واقعة طعن وسرقة - مشتبه مجهول":cleanText(request.match(/(?:بعنوان|عنوانها|اسم القضية)\s*[:：]?\s*([^\n.!؟?،]+)/i)?.[1]||"قضية جنائية - "+(unknown?"مشتبه مجهول":"قيد التحقيق"),160);
-  const charge=stabbing&&robbery?"اشتباه في طعن وسرقة":stabbing?"اشتباه في طعن":robbery?"اشتباه في سرقة":"اتهام قيد التحقق";
+  const request=cleanText(requestText,3500).trim();
   const owner=String(interaction.member?.displayName||interaction.user.globalName||interaction.user.username||"عضو").slice(0,100);
-  const fallback=[stabbing&&robbery?"ورد بلاغ عن تعرّض شخص للطعن وسرقة أمواله على يد مشتبه به مجهول الهوية.":"ورد بلاغ بشأن "+charge+"، وما زالت ملابسات الواقعة قيد التحقق."];
-  if(/(?:عشر[ةه]\s*بالليل|الساعة\s*10|الساعة\s*١٠)/i.test(request))fallback.push("وقعت الحادثة نحو الساعة العاشرة مساءً وفق الإفادة.");
-  if(/(?:اتناشر|اثنا\s*عشر|الساعة\s*12|الساعة\s*١٢)/i.test(request))fallback.push("ورد البلاغ وانتقلت القوة إلى الموقع قرابة منتصف الليل، حيث عُثر على الضحية دون الأموال المذكورة.");
-  if(/(?:كامير|ملامح|ماسك)/i.test(request))fallback.push("أظهرت الكاميرات ملامح المشتبه به، لكن اسمه وصورته غير متاحين في الملف حاليًا.");
-  if(/(?:جوانتي|بصمات)/i.test(request))fallback.push("لم تُرصد بصمات بحسب البلاغ، ويحتاج ذلك إلى توثيق فني.");
-  if(/(?:يجري|على رجله|ركبش عربية)/i.test(request))fallback.push("غادر المشتبه به الموقع سيرًا على الأقدام بحسب الإفادة.");
-  let summary=fallback.join(" ");
+  let extracted=null;
   try{
     const settings=await getOpsAiSettings();
-    const answer=await generateOpsAiReply({messages:[{role:"user",content:request}],user:{id:String(interaction.user.id),username:interaction.user.username,displayName:owner,isWebsiteAdmin:true},settings,taskInstruction:"أعد صياغة البلاغ التالي في ملخص قضية مهني بالعربية الفصحى، من 2 إلى 4 جمل وبحد أقصى 600 حرف. اكتب وصف الواقعة والتسلسل الزمني والمشتبه به والأدلة المتاحة فقط. لا تنسخ صياغة الطلب العامية أو أوامر المستخدم. لا تضف حقائق أو أسماء أو أدلة لم ترد. ميّز المعلومات المروية عن النتائج المؤكدة. أخرج JSON فقط بالشكل {\"summary\":\"...\"}."});
-    const parsed=JSON.parse(String(answer).match(/\{[\s\S]*\}/)?.[0]||"{}");
-    const candidate=String(parsed.summary||"").trim();
-    if(candidate.length>=50&&candidate.length<=600&&!/(?:شوف|عايزك|فاهم|تمام\؟)/i.test(candidate))summary=candidate;
+    const answer=await generateOpsAiReply({messages:[{role:"user",content:request}],user:{id:String(interaction.user.id),username:interaction.user.username,displayName:owner,isWebsiteAdmin:true},settings,taskInstruction:CASE_EXTRACTION_INSTRUCTION});
+    extracted=parseCaseExtraction(answer);
   }catch{}
-  return {id:"CASE-"+now.getTime().toString().slice(-8)+"-"+crypto.randomUUID().slice(0,6).toUpperCase(),title,caseType:"criminal",status:"مفتوحة",personId:"",personName:unknown?"شخص مجهول":"غير محدد",charge,priority:"متوسط",date:now.toISOString().slice(0,10),assignedTo:"",summary:cleanText(summary,600),details:"البلاغ كما ورد من مقدم الطلب:\n"+request+"\n\nالهوية والأدلة غير المؤكدة تحتاج تحققًا؛ فتح القضية لا يعني ثبوت التهمة.",owner,createdByDiscordId:String(interaction.user.id),createdAt:now.toISOString(),updatedAt:now.toISOString()};
+  return buildCaseRecord({report:request,extracted,owner,ownerId:String(interaction.user.id)});
 }
 async function saveCaseToPortal(interaction,config,draft) {
-  const base=String(config.supabaseUrl||"").replace(/\/+$/,""),key=String(config.supabaseServiceRoleKey||"");
-  if(!base||!key)throw new Error("اتصال حفظ القضايا بالموقع غير مُعد.");
-  const headers={apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},endpoint=base+"/rest/v1/app_state";
-  for(let attempt=0;attempt<3;attempt++){
-    const read=await fetch(endpoint+"?id=eq.main&select=data,updated_at&limit=1",{headers,signal:AbortSignal.timeout(12000)});
-    if(!read.ok)throw new Error("تعذر قراءة سجل القضايا.");
-    const current=(await read.json())[0];if(!current?.updated_at)throw new Error("سجل الموقع غير متاح.");
-    const data=current.data&&typeof current.data==="object"?current.data:{},cases=Array.isArray(data.cases)?data.cases:[];
-    if(cases.some(item=>String(item?.id)===draft.id))return draft;
-    const filter=new URLSearchParams({id:"eq.main",updated_at:"eq."+current.updated_at});
-    const updatedAt=new Date(Math.max(Date.now(),Date.parse(current.updated_at)+1)).toISOString();
-    const write=await fetch(endpoint+"?"+filter,{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify({data:{...data,cases:[draft,...cases]},updated_at:updatedAt,updated_by:draft.owner}),signal:AbortSignal.timeout(12000)});
-    if(!write.ok)throw new Error("تعذر حفظ القضية في الموقع.");
-    if(!(await write.json()).length)continue;
-    const verify=await fetch(endpoint+"?id=eq.main&select=data&limit=1",{headers,signal:AbortSignal.timeout(12000)});
-    if(!verify.ok||!(await verify.json())[0]?.data?.cases?.some(item=>String(item?.id)===draft.id))throw new Error("لم يتم تأكيد حفظ القضية في الموقع.");
-    return draft;
-  }
-  throw new Error("تغيّرت بيانات الموقع أثناء الحفظ. القضية لم تُحفظ؛ جرّب مجددًا.");
+  return insertPortalRecord(config,{
+    collection:"cases",record:draft,label:"القضية",actorName:draft.owner,actorId:interaction.user.id,
+    audit:{type:"إضافة",detail:"إضافة القضية «"+cleanText(draft.title,160)+"» من OPS AI",ref:draft.id,collection:"cases",collection_label:"القضايا",target_name:cleanText(draft.title,160)}
+  });
 }
 function isOperationTextConfirmation(text) {
   return /^(?:نفّذ|نفذ|نفّذها|نفذها|أكد(?:\s+الحفظ)?|اكد(?:\s+الحفظ)?|تأكيد|احفظها|سجلها|ابدأ(?:\s+العملية)?|تمام\s+نفّذ|يلا\s+نفّذ)[!.؟\s]*$/i.test(String(text||"").trim());
@@ -1244,7 +1208,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     try{await interaction.showModal(createQuestionModal(sessionId));}catch(error){sessions.delete(sessionId);log("ops_ai_modal_open_failed",{status:error?.code||error?.status||null});}
     return true;
   }
-  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel|caseconfirm|casecancel|resignconfirm|resigncancel|leaveconfirm|leavecancel|pointsconfirm|pointscancel|disciplineconfirm|disciplinecancel|modconfirm|modcancel|noticeconfirm|noticecancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
+  const match=/^ops_ai_(ask|end|submit|opconfirm|opcancel|caseconfirm|casecancel|lawconfirm|lawcancel|resignconfirm|resigncancel|leaveconfirm|leavecancel|pointsconfirm|pointscancel|disciplineconfirm|disciplinecancel|modconfirm|modcancel|noticeconfirm|noticecancel):([0-9a-f-]{36})$/i.exec(interaction.customId||"");
   if(!match)return false;
   const [,action,sessionId]=match,session=getSession(sessionId,interaction.user.id);
   if(action==="end"){
@@ -1268,19 +1232,22 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       await interaction.editReply({content:"تم إلغاء التعميم؛ ما اتحفظش شيء.",components:replyButtons(sessionId)}).catch(()=>{});
       return true;
     }
-    if(!session.pendingSiteNotice){
+    if(draftInFlight(session,"pendingSiteNotice")){await interaction.followUp?.({content:DRAFT_IN_FLIGHT_MESSAGE,flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}
+    const claimed=claimDraft(session,"pendingSiteNotice");
+    if(!claimed){
       await interaction.editReply({content:"انتهت مسودة التعميم. ابعت الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});
       return true;
     }
     try{
-      const draft=session.pendingSiteNotice;
+      const draft=claimed;
       await saveSiteNoticeDraft(config,draft,interaction.user.id);
-      session.pendingSiteNotice=null;
+      releaseDraft(session,"pendingSiteNotice",claimed);
       const answer="✅ حفظت التعميم **"+cleanText(draft.title,180)+"** في قسم **التنبيهات والتعاميم** بالموقع. لم يُنشر في Discord؛ النشر من صفحة التعميم في الموقع.";
       session.messages.push({role:"assistant",content:answer});
       await interaction.editReply({content:answer,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       log("ops_ai_site_notice_saved",{noticeId:draft.id,actorId:interaction.user.id});
     }catch(error){
+      releaseDraft(session,"pendingSiteNotice",claimed,{restore:true});
       await interaction.editReply({content:cleanText(error?.message||"تعذر حفظ التعميم.",1800),components:siteNoticeConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
     }
     return true;
@@ -1297,15 +1264,17 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       await interaction.editReply({content:"تم إلغاء الإجراء؛ ما اتغيرش شيء في Discord.",components:replyButtons(sessionId)}).catch(()=>{});
       return true;
     }
-    if(!session.pendingModeration){
+    if(draftInFlight(session,"pendingModeration")){await interaction.followUp?.({content:DRAFT_IN_FLIGHT_MESSAGE,flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}
+    const claimed=claimDraft(session,"pendingModeration");
+    if(!claimed){
       await interaction.editReply({content:"انتهى طلب الإجراء. ابعته من جديد.",components:replyButtons(sessionId)}).catch(()=>{});
       return true;
     }
     try{
-      const draft=session.pendingModeration;
+      const draft=claimed;
       if(draft.action==="clear-channel-history"){
         const cleared=await executeDiscordChannelHistoryClear(interaction,draft);
-        session.pendingModeration=null;
+        releaseDraft(session,"pendingModeration",claimed);
         const summary="✅ راجعت "+cleared.scanned+" رسالة، ومسحت "+cleared.deleted+" من **#"+cleanText(draft.targetName,100)+"**."+(cleared.failed?" تعذر مسح "+cleared.failed+" رسالة بسبب قيود Discord.":" السجل اتمسح بالكامل.");
         await interaction.editReply({content:summary,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
         log("ops_ai_discord_channel_history_cleared",{actorId:interaction.user.id,targetId:draft.targetId,deleted:cleared.deleted,failed:cleared.failed});
@@ -1313,7 +1282,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       }
       if(draft.action==="send-dm"){
         await executeDiscordDirectMessage(interaction,draft);
-        session.pendingModeration=null;
+        releaseDraft(session,"pendingModeration",claimed);
         const confirmation="✅ بعتّ DM إلى **"+cleanText(draft.targetName,100)+"**. لو Discord رافض استقبال رسائل خاصة من البوت، هقولك بدل ما أعتبرها اتبعتت.";
         session.messages.push({role:"assistant",content:confirmation});
         await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
@@ -1322,7 +1291,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       }
       if(draft.action==="voice-round-trip"){
         const result=await executeDiscordVoiceRoundTrip(interaction,draft);
-        session.pendingModeration=null;
+        releaseDraft(session,"pendingModeration",claimed);
         const confirmation=result.returned
           ?"✅ نقلت **"+cleanText(draft.targetName,100)+"** من **"+cleanText(draft.sourceChannelName,100)+"** إلى **"+cleanText(draft.destinationChannelName,100)+"** ورجعته مكانه."
           :result.reason==="return_failed"
@@ -1335,12 +1304,13 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       }
       if(draft.action==="delete-channel")await executeDiscordChannelDeletion(interaction,draft);
       else await executeDiscordModeration(interaction,draft);
-      session.pendingModeration=null;
+      releaseDraft(session,"pendingModeration",claimed);
       const result=draft.action==="ban"?"✅ تم حظر":"✅ تم إعطاء timeout لمدة 5 دقائق لـ";
       const confirmation=draft.action==="delete-channel"?"✅ اتحذفت الروم **#"+cleanText(draft.targetName,100)+"** من Discord.":result+" **"+cleanText(draft.targetName,100)+"** في Discord.";
       await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       log("ops_ai_discord_moderation_completed",{action:draft.action,actorId:interaction.user.id,targetId:draft.targetId});
     }catch(error){
+      releaseDraft(session,"pendingModeration",claimed,{restore:true});
       await interaction.editReply({content:cleanText(error?.message||"تعذر تنفيذ إجراء Discord.",1800),components:moderationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
     }
     return true;
@@ -1357,14 +1327,16 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       await interaction.editReply({content:"تم إلغاء الإجراء التأديبي؛ لم يتغير شيء في Discord أو الموقع.",components:replyButtons(sessionId)}).catch(()=>{});
       return true;
     }
-    if(!session.pendingDisciplinary){
+    if(draftInFlight(session,"pendingDisciplinary")){await interaction.followUp?.({content:DRAFT_IN_FLIGHT_MESSAGE,flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}
+    const claimed=claimDraft(session,"pendingDisciplinary");
+    if(!claimed){
       await interaction.editReply({content:"انتهت مسودة الإجراء. أرسل الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});
       return true;
     }
     try{
-      const draft=session.pendingDisciplinary;
+      const draft=claimed;
       const result=await submitDisciplinaryAction(interaction,config,draft);
-      session.pendingDisciplinary=null;session.pendingDisciplinaryQuestion=null;
+      releaseDraft(session,"pendingDisciplinary",claimed);session.pendingDisciplinaryQuestion=null;
       const message=draft.action==="dismiss"
         ?"✅ تم تنفيذ **الفصل** للعضو **"+cleanText(draft.memberName,100)+"** وتسجيله في النظام."
         :"✅ تم تسجيل **الإنذار "+draft.warningLevel+"** للعضو **"+cleanText(draft.memberName,100)+"** وتطبيقه في النظام.";
@@ -1374,6 +1346,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       log("ops_ai_disciplinary_action_completed",{actionId:result.action_id,userId:interaction.user.id,action:draft.action,level:draft.warningLevel,targetId:draft.memberId});
     }catch(error){
+      releaseDraft(session,"pendingDisciplinary",claimed,{restore:true});
       await interaction.editReply({content:cleanText(error?.message||"تعذر تنفيذ الإجراء التأديبي.",1800),components:disciplinaryConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
     }
     return true;
@@ -1418,10 +1391,47 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
   if((action==="caseconfirm"||action==="casecancel")&&interaction.isButton()){
     if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId)){await interaction.reply({content:"حفظ القضايا متاح للرتبة المصرّح بها فقط.",flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}
     await interaction.deferUpdate().catch(()=>null);
-    if(action==="casecancel"){session.pendingCase=null;await interaction.editReply({content:"تم إلغاء مسودة القضية؛ لم يُحفظ شيء.",components:replyButtons(sessionId)}).catch(()=>{});return true;}
-    if(!session.pendingCase){await interaction.editReply({content:"انتهت مسودة القضية. أرسل الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});return true;}
-    try{const saved=await saveCaseToPortal(interaction,config,session.pendingCase);session.pendingCase=null;await interaction.editReply({content:"✅ تم حفظ القضية في مركز الملفات والقضايا برقم `"+saved.id+"`، والمشتبه به: **"+saved.personName+"**.",components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});log("ops_ai_case_saved",{caseId:saved.id,userId:interaction.user.id});}
-    catch(error){await interaction.editReply({content:cleanText(error?.message||"تعذر حفظ القضية.",1800),components:caseConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});}
+    if(action==="casecancel"){
+      if(draftInFlight(session,"pendingCase")){await interaction.editReply({content:"الحفظ بدأ بالفعل ومش هقدر ألغيه. هقولك النتيجة الفعلية أول ما توصل.",components:[]}).catch(()=>{});return true;}
+      session.pendingCase=null;await interaction.editReply({content:"تم إلغاء مسودة القضية؛ لم يُحفظ شيء.",components:replyButtons(sessionId)}).catch(()=>{});return true;
+    }
+    if(draftInFlight(session,"pendingCase")){await interaction.followUp?.({content:DRAFT_IN_FLIGHT_MESSAGE,flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}
+    const draft=claimDraft(session,"pendingCase");
+    if(!draft){await interaction.editReply({content:"انتهت مسودة القضية أو اتحفظت بالفعل. راجع مركز القضايا قبل ما تبعت الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});return true;}
+    try{
+      const result=await saveCaseToPortal(interaction,config,draft);
+      releaseDraft(session,"pendingCase",draft);
+      const confirmation=formatCaseSaved(result.record,result.existed);
+      session.messages.push({role:"assistant",content:confirmation});
+      await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+      log("ops_ai_case_saved",{caseId:result.record.id,userId:interaction.user.id,existed:result.existed});
+    }catch(error){
+      releaseDraft(session,"pendingCase",draft,{restore:true});
+      await interaction.editReply({content:"❌ "+cleanText(error?.message||"تعذر حفظ القضية.",1700),components:caseConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+    }
+    return true;
+  }
+  if((action==="lawconfirm"||action==="lawcancel")&&interaction.isButton()){
+    if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId)){await interaction.reply({content:"إضافة القوانين للموقع عبر OPS AI متاحة لحاملي رتبة 👑 المصرّح بها فقط.",flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}
+    await interaction.deferUpdate().catch(()=>null);
+    if(action==="lawcancel"){
+      if(draftInFlight(session,"pendingLaw")){await interaction.editReply({content:"الحفظ بدأ بالفعل ومش هقدر ألغيه. هقولك النتيجة الفعلية أول ما توصل.",components:[]}).catch(()=>{});return true;}
+      session.pendingLaw=null;await interaction.editReply({content:"تم إلغاء مسودة القانون؛ ما اتحفظش شيء.",components:replyButtons(sessionId)}).catch(()=>{});return true;
+    }
+    if(draftInFlight(session,"pendingLaw")){await interaction.followUp?.({content:DRAFT_IN_FLIGHT_MESSAGE,flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}
+    const law=claimDraft(session,"pendingLaw");
+    if(!law){await interaction.editReply({content:"انتهت مسودة القانون أو اتحفظت بالفعل. راجع صفحة القوانين قبل ما تبعت الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});return true;}
+    try{
+      const result=await saveLawToPortal(interaction,config,law);
+      releaseDraft(session,"pendingLaw",law);
+      const confirmation=formatLawSaved(result.record,result.existed);
+      session.messages.push({role:"assistant",content:confirmation});
+      await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+      log("ops_ai_law_saved",{lawId:result.record.id,userId:interaction.user.id,existed:result.existed});
+    }catch(error){
+      releaseDraft(session,"pendingLaw",law,{restore:true});
+      await interaction.editReply({content:"❌ "+cleanText(error?.message||"تعذر حفظ القانون.",1700),components:lawConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+    }
     return true;
   }
   if((action==="opconfirm"||action==="opcancel")&&interaction.isButton()){
@@ -1435,18 +1445,21 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       await interaction.editReply({content:"تم إلغاء حفظ العملية.",components:replyButtons(sessionId)}).catch(()=>{});
       return true;
     }
-    if(!session.pendingOperation){
+    if(draftInFlight(session,"pendingOperation")){await interaction.followUp?.({content:DRAFT_IN_FLIGHT_MESSAGE,flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}
+    const claimed=claimDraft(session,"pendingOperation");
+    if(!claimed){
       await interaction.editReply({content:"انتهت مسودة العملية. أرسل الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});
       return true;
     }
     try{
-      const saved=await saveOperationToPortal(interaction,config,session.pendingOperation);
-      session.pendingOperation=null;
+      const saved=await saveOperationToPortal(interaction,config,claimed);
+      releaseDraft(session,"pendingOperation",claimed);
       const confirmation="✅ تم حفظ العملية **"+saved.name+"** في سجل العمليات بالموقع، وحالتها: **"+saved.status+"**. السجل خاص بسيناريو FiveM RP.";
       session.messages.push({role:"assistant",content:confirmation});
       await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       log("ops_ai_operation_saved",{operationId:saved.id,userId:interaction.user.id});
     }catch(error){
+      releaseDraft(session,"pendingOperation",claimed,{restore:true});
       const message=cleanText(error?.message||"تعذر حفظ العملية.",1800);
       await interaction.editReply({content:message,components:operationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
     }
@@ -1461,20 +1474,25 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       await interaction.editReply({content:"تم إلغاء طلب الإجازة قبل تسجيله.",components:replyButtons(sessionId)}).catch(()=>{});
       return true;
     }
-    if(!session.pendingLeaveRequest){
+    if(draftInFlight(session,"pendingLeaveRequest")){await interaction.followUp?.({content:DRAFT_IN_FLIGHT_MESSAGE,flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}
+    const claimed=claimDraft(session,"pendingLeaveRequest");
+    if(!claimed){
       await interaction.editReply({content:"انتهت مسودة طلب الإجازة. ابعت الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});
       return true;
     }
     try{
-      const saved=await submitLeaveRequestToPortal(interaction,config,session.pendingLeaveRequest);
-      const draft=session.pendingLeaveRequest;
+      const saved=await submitLeaveRequestToPortal(interaction,config,claimed);
+      const draft=claimed;
       await clearPendingLeaveDraft(config, interaction.user.id).catch(()=>{});
-      session.pendingLeaveRequest=null;
-      const confirmation=(saved.status==="approved"?"✅ تم اعتماد الإجازة":"✅ تم تسجيل طلب الإجازة")+" للعضو **"+cleanText(draft.targetQuery||interaction.member?.displayName||interaction.user.username,100)+"** لمدة **"+draft.durationDays+" يوم**"+(saved.status==="approved"?" من **"+saved.start_date+"** إلى **"+saved.end_date+"**.":" كـ**قيد المراجعة**.")+" رقم السجل: `"+saved.id+"`.";
+      releaseDraft(session,"pendingLeaveRequest",claimed);
+      const savedName=cleanText(saved.display_name||saved.military_name||draft.targetQuery||interaction.member?.displayName||interaction.user.username,100);
+      const forOther=String(saved.discord_user_id||"")!==String(interaction.user.id);
+      const confirmation=(saved.status==="approved"?"✅ اتسجلت الإجازة **معتمدة** في قاعدة البيانات":"✅ اتسجل طلب الإجازة في قاعدة البيانات كـ**قيد المراجعة**")+" للعضو **"+savedName+"**"+(forOther?" (<@"+saved.discord_user_id+">)":"")+" — الاسم العسكري: **"+cleanText(saved.military_name||draft.militaryName,100)+"**، المدة: **"+(saved.requested_duration_days||draft.durationDays)+" يوم**"+(saved.status==="approved"?" من **"+saved.start_date+"** إلى **"+saved.end_date+"**":"")+". رقم السجل: `"+saved.id+"`. الطلب ده **إجازة** ومنفصل تمامًا عن الاستقالات، وانتهى تدفق الإجازة في المحادثة.";
       session.messages.push({role:"assistant",content:confirmation});
       await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       log("ops_ai_leave_request_saved",{requestId:saved.id,userId:interaction.user.id,durationDays:draft.durationDays,isTest:draft.isTest});
     }catch(error){
+      releaseDraft(session,"pendingLeaveRequest",claimed,{restore:true});
       await interaction.editReply({content:cleanText(error?.message||"تعذر تسجيل طلب الإجازة.",1800),components:leaveConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
     }
     return true;
@@ -1486,19 +1504,22 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       await interaction.editReply({content:"تم إلغاء طلب الاستقالة قبل تسجيله.",components:replyButtons(sessionId)}).catch(()=>{});
       return true;
     }
-    if(!session.pendingResignation){
+    if(draftInFlight(session,"pendingResignation")){await interaction.followUp?.({content:DRAFT_IN_FLIGHT_MESSAGE,flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}
+    const claimed=claimDraft(session,"pendingResignation");
+    if(!claimed){
       await interaction.editReply({content:"انتهت مسودة طلب الاستقالة. أرسل الطلب من جديد.",components:replyButtons(sessionId)}).catch(()=>{});
       return true;
     }
     try{
-      const saved=await submitResignationToPortal(interaction,config,session.pendingResignation);
-      const isTest=session.pendingResignation.isTest;
-      session.pendingResignation=null;
+      const saved=await submitResignationToPortal(interaction,config,claimed);
+      const isTest=claimed.isTest;
+      releaseDraft(session,"pendingResignation",claimed);
       const confirmation=(isTest?"🧪 تم تسجيل **طلب اختبار** باسمك":"✅ تم تسجيل طلب الاستقالة باسمك")+" **"+cleanText(saved.member_name,100)+"** كـ**قيد المراجعة** في قسم الاستقالات. رقم الطلب: `"+saved.id+"`. ما اتوافقش عليه، ومش هيتنفذ أي إجراء قبل مراجعة الإدارة.";
       session.messages.push({role:"assistant",content:confirmation});
       await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
       log("ops_ai_resignation_request_saved",{requestId:saved.id,userId:interaction.user.id,isTest});
     }catch(error){
+      releaseDraft(session,"pendingResignation",claimed,{restore:true});
       const message=cleanText(error?.message||"تعذر تسجيل طلب الاستقالة.",1800);
       await interaction.editReply({content:message,components:resignationConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
     }
@@ -1515,11 +1536,32 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       if(!question)throw new Error("اكتب رسالتك أولًا.");
       if(session.pendingCase&&isOperationTextConfirmation(question)){
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("حفظ القضايا متاح للرتبة المصرّح بها فقط.");
-        const saved=await saveCaseToPortal(interaction,config,session.pendingCase);session.pendingCase=null;
-        await interaction.editReply({content:"✅ تم حفظ القضية في مركز الملفات والقضايا برقم `"+saved.id+"`، والمشتبه به: **"+saved.personName+"**.",components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
-        log("ops_ai_case_saved",{caseId:saved.id,userId:interaction.user.id});return true;
+        const draft=claimDraft(session,"pendingCase");
+        try{
+          const result=await saveCaseToPortal(interaction,config,draft);
+          releaseDraft(session,"pendingCase",draft);
+          const confirmation=formatCaseSaved(result.record,result.existed);
+          session.messages.push({role:"user",content:question},{role:"assistant",content:confirmation});
+          await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+          log("ops_ai_case_saved",{caseId:result.record.id,userId:interaction.user.id,confirmationMethod:"text"});
+        }catch(error){releaseDraft(session,"pendingCase",draft,{restore:true});throw error;}
+        return true;
       }
       if(session.pendingCase&&isOperationTextCancellation(question)){session.pendingCase=null;await interaction.editReply({content:"تم إلغاء مسودة القضية؛ لم يُحفظ شيء.",components:replyButtons(sessionId)}).catch(()=>{});return true;}
+      if(session.pendingLaw&&isOperationTextConfirmation(question)){
+        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إضافة القوانين للموقع عبر OPS AI متاحة لحاملي رتبة 👑 المصرّح بها فقط.");
+        const law=claimDraft(session,"pendingLaw");
+        try{
+          const result=await saveLawToPortal(interaction,config,law);
+          releaseDraft(session,"pendingLaw",law);
+          const confirmation=formatLawSaved(result.record,result.existed);
+          session.messages.push({role:"user",content:question},{role:"assistant",content:confirmation});
+          await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+          log("ops_ai_law_saved",{lawId:result.record.id,userId:interaction.user.id,confirmationMethod:"text"});
+        }catch(error){releaseDraft(session,"pendingLaw",law,{restore:true});throw error;}
+        return true;
+      }
+      if(session.pendingLaw&&isOperationTextCancellation(question)){session.pendingLaw=null;await interaction.editReply({content:"تم إلغاء مسودة القانون؛ ما اتحفظش شيء.",components:replyButtons(sessionId)}).catch(()=>{});return true;}
       if(session.pendingOperation&&isOperationTextConfirmation(question)){
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("تأكيد حفظ العملية متاح لحاملي رتبة 👑 المصرّح بها فقط.");
         const saved=await saveOperationToPortal(interaction,config,session.pendingOperation);
@@ -1607,7 +1649,13 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         return true;
       }
       const resignationRequested=isPortalResignationRequest(question);
+      const leaveRequested=!resignationRequested&&isPortalLeaveRequest(question);
       const hasDifferentIntent = resignationRequested || isOtherExplicitOpsTask(question);
+      if(leaveRequested){
+        // A leave request is never a resignation reason; drop any waiting resignation prompt.
+        session.pendingResignationReason=false;
+        await clearPendingResignationReason(config,interaction.user.id).catch(()=>{});
+      }
       if(hasDifferentIntent){
         session.pendingLeaveDraft=null;
         session.pendingLeaveRequest=null;
@@ -1652,8 +1700,21 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         await submitResignationAndConfirm(interaction,config,session,sessionId,draft,log);
         return true;
       }
-      if(!session.pendingResignationReason&&!hasDifferentIntent)session.pendingResignationReason=await hasPendingResignationReason(config,interaction.user.id).catch(()=>false);
-      if(session.pendingResignationReason&&!hasDifferentIntent&&!/^(?:تمام|ماشي|اوكي|أوكي|حاضر|شكرا|شكرًا|ok|okay|thanks)[!.،\s]*$/i.test(question.trim())){
+      if(!session.pendingResignationReason&&!hasDifferentIntent&&!leaveRequested)session.pendingResignationReason=await hasPendingResignationReason(config,interaction.user.id).catch(()=>false);
+      if(session.pendingResignationReason&&!hasDifferentIntent&&!leaveRequested&&isResignationCancellation(question)){
+        session.pendingResignationReason=false;
+        await clearPendingResignationReason(config,interaction.user.id).catch(()=>{});
+        const message="تمام، لغيت طلب الاستقالة قبل تسجيله؛ ما اتحفظش أي طلب.";
+        session.messages.push({role:"user",content:question},{role:"assistant",content:message});
+        await interaction.editReply({content:message,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
+      if(session.pendingResignationReason&&!hasDifferentIntent&&!leaveRequested&&/[?؟]\s*$/.test(question.trim())){
+        const message="لسه مستني **سبب الاستقالة** علشان أسجل الطلب. اكتب السبب في رسالة، أو اكتب «إلغاء» لو مش عايز تقدم استقالة. (الاستقالة مش محتاجة مدة ولا تاريخ عودة.)";
+        await interaction.editReply({content:message,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
+        return true;
+      }
+      if(session.pendingResignationReason&&!hasDifferentIntent&&!leaveRequested&&!/^(?:تمام|ماشي|اوكي|أوكي|حاضر|شكرا|شكرًا|ok|okay|thanks)[!.،\s]*$/i.test(question.trim())){
         const reason=/(?:بدون|من غير)\s+سبب/i.test(question)?"بدون ذكر سبب":question;
         const draft=parseResignationDraft(JSON.stringify({reason}),interaction,question);
         session.pendingResignationReason=false;
@@ -1784,13 +1845,12 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
           taskInstruction:"المستخدم يطلب إضافة قانون جديد داخل قسم «القوانين والأوامر» في موقع REDLINE OPS. أخرج JSON صالحًا فقط دون Markdown أو تحية، بمفتاحين فقط: title وbody. صغ عنوانًا رسميًا واضحًا ونصًا عربيًا منظمًا عن الواقعة التي وصفها المستخدم في رسالته الحالية فقط. استخرج السلوك الممنوع والواجب المقابل وطريقة المحاسبة التي ذكرها، ولا تنتقل إلى موضوع قانون آخر. هذا قانون لسيرفر FiveM RP وللسيناريوهات داخل اللعبة فقط. لا تضف عقوبات محددة أو إجراءات أو وقائع غير مذكورة."
         });
         const law=parseLawContent(content);
-        if(/(?:دوري[ةه]|صدم|خبط|قلبن|اتقلب)/i.test(question)&&!/(?:دوري[ةه]|صدم|خبط|مركب[ةه])/i.test(law.title+" "+law.body))throw new Error("مسودة القانون خرجت عن موضوع الدوريات الذي طلبته، فلم أحفظها. أعد الطلب وسألتزم بموضوعه.");
-        const saved=await saveLawToPortal(interaction,config,law);
-        const confirmation="✅ أضفت القانون **"+cleanText(saved.title,160)+"** إلى قسم **القوانين والأوامر** بالموقع. القانون خاص بسيناريوهات FiveM RP داخل اللعبة، وما اتبعتوش إلى أي روم ديسكورد.";
-        session.messages.push({role:"user",content:question},{role:"assistant",content:confirmation});
+        if(/(?:دوري[ةه]|صدم|خبط|قلبن|اتقلب)/i.test(question)&&!/(?:دوري[ةه]|صدم|خبط|مركب[ةه])/i.test(law.title+" "+law.body))throw new Error("مسودة القانون خرجت عن موضوع الدوريات الذي طلبته، فلم أعرضها للحفظ. أعد الطلب وسألتزم بموضوعه.");
+        session.pendingLaw=law;
+        const preview=formatLawPreview(law);
+        session.messages.push({role:"user",content:question},{role:"assistant",content:preview});
         if(session.messages.length>settings.maxHistoryMessages)session.messages=session.messages.slice(-settings.maxHistoryMessages);
-        await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
-        log("ops_ai_law_saved",{lawId:saved.id,userId:interaction.user.id});
+        await interaction.editReply({content:preview,components:lawConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
         return true;
       }
       if(isPortalReportDraftRequest(question)){
@@ -1843,8 +1903,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       if(isCaseCreationRequest(question)){
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إنشاء القضايا متاح للرتبة المصرّح بها فقط.");
         const draft=await buildCaseDraft(interaction,question);session.pendingCase=draft;
-        const preview="**تأكيد تسجيل قضية**\n**العنوان:** "+draft.title+"\n**المشتبه به:** "+draft.personName+"\n**الاشتباه:** "+draft.charge+"\n**الملخص:** "+cleanText(draft.summary,350)+"\nالحالة: مفتوحة. أكّد الحفظ بالزر أو اكتب «نفذ».";
-        await interaction.editReply({content:preview,components:caseConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});return true;
+        await interaction.editReply({content:formatCasePreview(draft),components:caseConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});return true;
       }
       const isAdmin=hasWebsiteAdmin(interaction,roleId);
       session.messages.push({role:"user",content:question});
