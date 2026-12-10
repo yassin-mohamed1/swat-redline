@@ -3051,7 +3051,7 @@ async function saveCase(event){
  const personId=document.getElementById('casePersonId').value||'',person=people.find(p=>String(p.id)===String(personId));
  if(personId&&!person){toast('ملف الشخص المرتبط لم يعد موجودًا.');return}
  const now=new Date(),old=editingCaseId?cases.find(x=>String(x.id)===String(editingCaseId)):null,previous=cases.slice();
- const item={...(old||{}),id:old?.id||'CASE-'+now.getTime().toString().slice(-8),title,caseType:document.getElementById('caseType').value,status:document.getElementById('caseStatus').value,personId,personName:person?.name||document.getElementById('caseSubjectName').value.trim(),charge,priority:document.getElementById('casePriority').value,date:document.getElementById('caseDate').value||now.toISOString().slice(0,10),assignedTo:document.getElementById('caseAssigned').value.trim(),summary,details:document.getElementById('caseDetails').value.trim(),owner:old?.owner||currentUser,createdByDiscordId:old?.createdByDiscordId||currentUserId,createdAt:old?.createdAt||now.toISOString(),updatedAt:now.toISOString()};
+ const item={...(old||{}),id:old?.id||'CASE-'+now.getTime().toString(36).toUpperCase()+'-'+crypto.randomUUID().slice(0,6).toUpperCase(),title,caseType:document.getElementById('caseType').value,status:document.getElementById('caseStatus').value,personId,personName:person?.name||document.getElementById('caseSubjectName').value.trim(),charge,priority:document.getElementById('casePriority').value,date:document.getElementById('caseDate').value||now.toISOString().slice(0,10),assignedTo:document.getElementById('caseAssigned').value.trim(),summary,details:document.getElementById('caseDetails').value.trim(),owner:old?.owner||currentUser,createdByDiscordId:old?.createdByDiscordId||currentUserId,createdAt:old?.createdAt||now.toISOString(),updatedAt:now.toISOString()};
  if(old)cases=cases.map(x=>String(x.id)===String(old.id)?item:x);else cases.unshift(item);
  save();renderSuspects();toast('جارٍ حفظ القضية في قاعدة البيانات المشتركة...');
  try{await flushSharedStateNow();log(old?'تعديل':'إضافة',(old?'تعديل القضية: ':'إنشاء القضية: ')+title,item.id);closeCaseModal();renderSuspects();toast(old?'تم تحديث القضية':'تم حفظ القضية بنجاح')}
@@ -3348,14 +3348,13 @@ async function saveAnnouncement(event){
  closeAnnouncementEditor();
  renderAnnouncements();
  log('إضافة','إنشاء '+item.typeLabel+': '+item.title,item.id);
- await pushSharedState();
- toast('تم حفظ الإعلان للجميع');
+ await confirmSharedSave('تم حفظ الإعلان للجميع');
 }
 function deleteAnnouncement(id){
  const item=announcements.find(x=>x.id===id);if(!item)return;
  if(!confirm('تأكيد حذف الإعلان «'+item.title+'»؟'))return;
  announcements=announcements.filter(x=>x.id!==id);
- save();log('حذف','حذف الإعلان '+item.title,item.id);renderAnnouncements();toast('تم حذف الإعلان');
+ save();log('حذف','حذف الإعلان '+item.title,item.id);renderAnnouncements();confirmSharedSave('تم حذف الإعلان');
 }
 function formatOperationStart(o){
  const raw=o.startAt||o.scheduledAt;
@@ -3458,7 +3457,7 @@ function saveReport(event){
  if(old)reports=reports.map(x=>String(x.id)===String(old.id)?item:x);else reports.unshift(item);
  save();log(old?'تعديل':'إضافة',(old?'تعديل التقرير: ':'إنشاء تقرير: ')+title,item.id);closeReportModal();renderReports();renderDashboard();toast(old?'تم تحديث التقرير':'تم حفظ التقرير بالتفاصيل والارتباطات');
 }
-function deleteReport(id){const r=reports.find(x=>String(x.id)===String(id));if(!r)return;if(!confirm('تأكيد حذف التقرير '+r.id+' — '+r.title+'؟'))return;reports=reports.filter(x=>String(x.id)!==String(id));save();log('حذف','حذف التقرير '+r.title,id);renderReports();renderDashboard();toast('تم حذف التقرير')}
+function deleteReport(id){const r=reports.find(x=>String(x.id)===String(id));if(!r)return;if(!confirm('تأكيد حذف التقرير '+r.id+' — '+r.title+'؟'))return;reports=reports.filter(x=>String(x.id)!==String(id));save();log('حذف','حذف التقرير '+r.title,id);renderReports();renderDashboard();confirmSharedSave('تم حذف التقرير')}
 function viewReport(id){
  const r=reports.find(x=>String(x.id)===String(id));if(!r)return;const related=reportLinkedLabel(r),overlay=document.createElement('div');overlay.id='reportViewOverlay';overlay.style.cssText='position:fixed;inset:0;z-index:2600;background:#000c;display:grid;place-items:center;padding:18px';overlay.onclick=e=>{if(e.target===overlay)overlay.remove()};
  const part=(label,value)=>value?'<section style="margin:18px 0"><h3 style="color:#eee;border-bottom:1px solid #343840;padding-bottom:7px">'+esc(label)+'</h3><p style="white-space:pre-wrap;line-height:1.9">'+esc(value)+'</p></section>':'';
@@ -3505,6 +3504,7 @@ function ruleMatchesSearch(rule,query){
 }
 function renderRules(){
  normalizeRules();
+ document.querySelectorAll('[onclick^="newRule("],[onclick="newDailyCommand()"]').forEach(button=>{button.hidden=!currentCanAdmin});
  const query=String(document.getElementById('rulesSearch')?.value||'').trim().toLocaleLowerCase();
  const notices=rules.map((r,i)=>({r,i})).filter(x=>x.r.type!=='law'&&ruleMatchesSearch(x.r,query));
  const laws=rules.map((r,i)=>({r,i})).filter(x=>x.r.type==='law'&&ruleMatchesSearch(x.r,query));
@@ -3512,29 +3512,29 @@ function renderRules(){
  const summary=document.getElementById('rulesLibraryStats');
  if(summary)summary.innerHTML='<span class="tag red">'+totalLaws+' قانون</span><span class="tag gray">'+totalNotices+' تعميم / دليل</span><span class="tag green">'+dailyCommands.length+' أمر يومي</span>';
  document.getElementById('rulesList').innerHTML=notices.map(({r,i})=>
-  '<div class="task" style="gap:8px;align-items:center;flex-wrap:wrap;padding:13px 0"><span class="tag red">'+esc(r.id||'CIRCULAR')+'</span><div style="flex:1;min-width:180px"><b>'+esc(r.title||'تعميم بدون عنوان')+'</b><div class="muted" style="margin-top:5px;white-space:pre-wrap">'+esc(r.description||r.body||'لا يوجد وصف إضافي.')+'</div></div><div class="actions"><button class="btn" onclick="editRule('+i+')">تعديل</button><button class="btn danger" onclick="deleteRule('+i+')">حذف</button></div></div>'
+  '<div class="task" style="gap:8px;align-items:center;flex-wrap:wrap;padding:13px 0"><span class="tag red">'+esc(r.id||'CIRCULAR')+'</span><div style="flex:1;min-width:180px"><b>'+esc(r.title||'تعميم بدون عنوان')+'</b><div class="muted" style="margin-top:5px;white-space:pre-wrap">'+esc(r.description||r.body||'لا يوجد وصف إضافي.')+'</div></div>'+(currentCanAdmin?'<div class="actions"><button class="btn" onclick="editRule('+i+')">تعديل</button><button class="btn danger" onclick="deleteRule('+i+')">حذف</button></div>':'')+'</div>'
  ).join('')||(query?'<div class="rules-empty-state">لا توجد تعاميم أو أدلة تطابق البحث.</div>':'<div class="rules-empty-state">لا توجد تعاميم أو أدلة محفوظة حتى الآن.</div>');
  document.getElementById('lawsList').innerHTML=laws.map(({r,i})=>{
   const sendButtons=currentCanAdmin?'<button type="button" class="btn rule-send-button" onclick="sendRuleToDiscord('+jsArg(r.id)+',\'city\',this)">Send to City Rules</button><button type="button" class="btn rule-send-button" onclick="sendRuleToDiscord('+jsArg(r.id)+',\'server\',this)">Send to Server Rules</button>':'';
   return '<article class="law-card rule-law-card"><div class="rule-card-heading"><div><div class="rule-card-kicker"><span class="tag red">قانون رسمي</span><span class="muted">'+esc(r.id||'بدون رقم مرجعي')+'</span></div><h4>'+esc(r.title||'قانون بدون عنوان')+'</h4></div></div>'+
    
    '<section class="rule-card-section"><div class="rule-card-section-label">القانون</div><p class="'+(r.body?'':'rule-card-empty')+'">'+esc(r.body||r.description||'لم تتم إضافة نص لهذا القانون.')+'</p></section>'+
-   '<div class="rule-card-actions"><button type="button" class="btn" onclick="editRule('+i+')">تعديل</button>'+sendButtons+'<button type="button" class="btn danger" onclick="deleteRule('+i+')">حذف</button></div></article>';
+   (currentCanAdmin?'<div class="rule-card-actions"><button type="button" class="btn" onclick="editRule('+i+')">تعديل</button>'+sendButtons+'<button type="button" class="btn danger" onclick="deleteRule('+i+')">حذف</button></div>':'')+'</article>';
  }).join('')||(query?'<div class="rules-empty-state">لا توجد قوانين تطابق البحث. جرّب كلمة أخرى أو رقم القانون.</div>':'<div class="rules-empty-state">لا توجد قوانين مضافة حتى الآن. استخدم «إضافة قانون» لإنشاء أول قانون رسمي.</div>');
  renderDailyCommands();
 }
-function renderDailyCommands(){let el=document.getElementById('dailyCommandsList');if(!el)return;el.innerHTML=dailyCommands.map((c,i)=>'<div class="daily-command-row"><span class="tag red">'+String(i+1).padStart(2,'0')+'</span><div class="daily-command-text">'+esc(c.text)+'</div><button class="btn" onclick="editDailyCommand('+i+')">تعديل</button><button class="btn danger" onclick="deleteDailyCommand('+i+')">حذف</button></div>').join('')||'<div class="empty">لا توجد أوامر لليوم. اضغط إضافة أمر لكتابة أول أمر.</div>'}
+function renderDailyCommands(){let el=document.getElementById('dailyCommandsList');if(!el)return;el.innerHTML=dailyCommands.map((c,i)=>'<div class="daily-command-row"><span class="tag red">'+String(i+1).padStart(2,'0')+'</span><div class="daily-command-text">'+esc(c.text)+'</div>'+(currentCanAdmin?'<button class="btn" onclick="editDailyCommand('+i+')">تعديل</button><button class="btn danger" onclick="deleteDailyCommand('+i+')">حذف</button>':'')+'</div>').join('')||'<div class="empty">لا توجد أوامر لليوم. اضغط إضافة أمر لكتابة أول أمر.</div>'}
 let ruleEditorType='law',editingRuleIndex=null;
 function openRuleEditor(type,index=null){ruleEditorType=type;editingRuleIndex=index;let item=index===null?null:rules[index];let law=type==='law';document.getElementById('ruleEditorHeading').textContent=(index===null?'إضافة ':'تعديل ')+(law?'قانون':'تعميم أو دليل');document.getElementById('ruleTitleLabel').textContent=law?'اسم القانون':'اسم التعميم أو الدليل';document.getElementById('ruleTitle').placeholder=law?'مثال: قانون استخدام القوة':'مثال: دليل إجراءات القسم';document.getElementById('ruleBodyLabel').textContent=law?'القانون':'نص التعميم أو الدليل';document.getElementById('ruleBody').placeholder=law?'اكتب نص القانون كاملًا هنا...':'اكتب التعميم أو الدليل كاملًا هنا...';document.getElementById('ruleSaveButton').textContent=law?'حفظ القانون':'حفظ التعميم أو الدليل';document.getElementById('ruleTitle').value=item?.title||'';document.getElementById('ruleBody').value=item?.body||(item?.description||'');document.getElementById('ruleTitle').required=false;document.getElementById('ruleBody').required=false;document.getElementById('ruleEditorBack').hidden=false}
 function closeRuleEditor(){document.getElementById('ruleEditorBack').hidden=true;document.getElementById('ruleEditorForm').reset();editingRuleIndex=null}
-function newRule(type='notice'){openRuleEditor(type)}
+function newRule(type='notice'){if(!currentCanAdmin){toast('إدارة القوانين والتعاميم وأوامر اليوم متاحة لمالك الموقع وWebsite Admin فقط.');return}openRuleEditor(type)}
 document.getElementById('ruleEditorForm').addEventListener('submit',async e=>{
  e.preventDefault();
  const title=document.getElementById('ruleTitle').value.trim(),body=document.getElementById('ruleBody').value.trim(),description='';
  if(!sharedSyncReady){toast('انتظر اكتمال المزامنة قبل الحفظ.');return}
  const previous=rules.slice(),isNew=editingRuleIndex===null;
  let item,action;
- if(isNew){item={id:(ruleEditorType==='law'?'LAW-':'CIR-')+String(Date.now()).slice(-6),title,description,body,type:ruleEditorType};rules.unshift(item);action='إضافة'}
+ if(isNew){item={id:(ruleEditorType==='law'?'LAW-':'CIR-')+Date.now().toString(36).toUpperCase()+'-'+crypto.randomUUID().slice(0,6).toUpperCase(),title,description,body,type:ruleEditorType};rules.unshift(item);action='إضافة'}
  else{const old=rules[editingRuleIndex];item={...old,title,description,body,type:ruleEditorType};rules[editingRuleIndex]=item;action='تعديل'}
  save();renderRules();toast('جارٍ حفظ التعديل في قاعدة البيانات المشتركة...');
  try{
@@ -3545,7 +3545,14 @@ document.getElementById('ruleEditorForm').addEventListener('submit',async e=>{
   rules=previous;save();renderRules();toast(error.message||'لم يتم تأكيد الحفظ؛ تمت استعادة النسخة السابقة.');
  }
 });
-function editRule(i){if(!rules[i])return;openRuleEditor(rules[i].type||'notice',i)}
+function editRule(i){if(!currentCanAdmin){toast('إدارة القوانين والتعاميم وأوامر اليوم متاحة لمالك الموقع وWebsite Admin فقط.');return}if(!rules[i])return;openRuleEditor(rules[i].type||'notice',i)}
+// Show success only after /api/state confirms the shared write; a local
+// save alone must never be reported as saved.
+function confirmSharedSave(message){
+ if(!sharedSyncReady){toast('⚠️ التغيير محفوظ على هذا الجهاز فقط؛ المزامنة المشتركة غير جاهزة. حدّث الصفحة قبل الاعتماد عليه.');return Promise.resolve(false)}
+ toast('جارٍ الحفظ في قاعدة البيانات المشتركة...');
+ return flushSharedStateNow().then(()=>{toast('✅ '+message);return true}).catch(error=>{toast('❌ لم يؤكد السيرفر الحفظ: '+(error?.message||'خطأ غير معروف')+' — حدّث الصفحة وتأكد قبل إعادة المحاولة.');return false});
+}
 async function flushSharedStateNow(){
  if(!sharedSyncReady)throw new Error('المزامنة المشتركة لم تجهز بعد. حدّث الصفحة وانتظر اكتمال التحميل.');
  clearTimeout(sharedSaveTimer);
@@ -3559,6 +3566,7 @@ async function flushSharedStateNow(){
  return true;
 }
 async function deleteRule(i){
+ if(!currentCanAdmin){toast('إدارة القوانين والتعاميم وأوامر اليوم متاحة لمالك الموقع وWebsite Admin فقط.');return}
  if(!rules[i])return;
  if(!sharedSyncReady){toast('انتظر اكتمال مزامنة البيانات قبل الحذف.');return}
  const r=rules[i];if(!confirm('تأكيد حذف «'+r.title+'»؟'))return;
@@ -3576,13 +3584,13 @@ async function deleteRule(i){
   toast(error.message||'لم يؤكد السيرفر الحذف؛ تم استرجاع العنصر.');
  }
 }
-function newDailyCommand(){let text=prompt('اكتب نص الأمر الجديد:');if(!text||!text.trim())return;dailyCommands.push({text:text.trim()});save();log('إضافة','إضافة أمر يومي: '+text.trim(),'DAILY-COMMAND');renderDailyCommands();toast('تمت إضافة الأمر')}
-function editDailyCommand(i){if(!dailyCommands[i])return;let text=prompt('عدّل نص الأمر:',dailyCommands[i].text);if(text===null||!text.trim())return;let old=dailyCommands[i].text;dailyCommands[i]={...dailyCommands[i],text:text.trim()};save();log('تعديل','تعديل الأمر اليومي: '+old+' ← '+text.trim(),'DAILY-COMMAND-'+(i+1));renderDailyCommands();toast('تم تعديل الأمر')}
-function deleteDailyCommand(i){if(!dailyCommands[i])return;let c=dailyCommands[i];if(!confirm('حذف الأمر «'+c.text+'»؟'))return;dailyCommands.splice(i,1);save();log('حذف','حذف الأمر اليومي: '+c.text,'DAILY-COMMAND-'+(i+1));renderDailyCommands();toast('تم حذف الأمر')}
+async function newDailyCommand(){if(!currentCanAdmin){toast('إدارة القوانين والتعاميم وأوامر اليوم متاحة لمالك الموقع وWebsite Admin فقط.');return}let text=prompt('اكتب نص الأمر الجديد:');if(!text||!text.trim())return;dailyCommands.push({text:text.trim()});save();log('إضافة','إضافة أمر يومي: '+text.trim(),'DAILY-COMMAND');renderDailyCommands();confirmSharedSave('تمت إضافة الأمر')}
+async function editDailyCommand(i){if(!currentCanAdmin){toast('إدارة القوانين والتعاميم وأوامر اليوم متاحة لمالك الموقع وWebsite Admin فقط.');return}if(!dailyCommands[i])return;let text=prompt('عدّل نص الأمر:',dailyCommands[i].text);if(text===null||!text.trim())return;let old=dailyCommands[i].text;dailyCommands[i]={...dailyCommands[i],text:text.trim()};save();log('تعديل','تعديل الأمر اليومي: '+old+' ← '+text.trim(),'DAILY-COMMAND-'+(i+1));renderDailyCommands();confirmSharedSave('تم تعديل الأمر')}
+async function deleteDailyCommand(i){if(!currentCanAdmin){toast('إدارة القوانين والتعاميم وأوامر اليوم متاحة لمالك الموقع وWebsite Admin فقط.');return}if(!dailyCommands[i])return;let c=dailyCommands[i];if(!confirm('حذف الأمر «'+c.text+'»؟'))return;dailyCommands.splice(i,1);save();log('حذف','حذف الأمر اليومي: '+c.text,'DAILY-COMMAND-'+(i+1));renderDailyCommands();confirmSharedSave('تم حذف الأمر')}
 function renderAudit(){let q=(document.getElementById('auditSearch')?.value||'').toLowerCase(),type=document.getElementById('auditType')?.value||'all';let arr=audit.filter(a=>(a.user+' '+a.detail+' '+a.ref).toLowerCase().includes(q)&&(type==='all'||a.type===type));document.getElementById('auditRows').innerHTML=arr.map(a=>`<tr><td>${fmtTime(a.time)}</td><td>${esc(a.user)}</td><td><span class="tag ${a.type==='قبض'?'green':a.type==='إضافة'?'red':'gray'}">${esc(a.type)}</span></td><td>${esc(a.detail)}</td><td>${esc(a.ref)}</td></tr>`).join('')||'<tr><td colspan="5">لا توجد أحداث</td></tr>'}
 function renderActivity(){let el=document.getElementById('dashboardActivity');if(el)el.innerHTML=audit.slice(0,4).map(a=>`<div class="activityRow"><div class="time">${fmtTime(a.time)}</div><div class="event"><b>${esc(a.user)}</b> — ${esc(a.detail)}<small>${esc(a.ref)}</small></div></div>`).join('')}
 function renderTasks(){document.getElementById('taskList').innerHTML=tasks.map((t,i)=>`<div class="task ${t.done?'done':''}" style="display:flex;align-items:center;gap:10px"><input type="checkbox" ${t.done?'checked':''} onchange="toggleTask(${i},this.checked)"><span style="flex:1">${esc(t.text)}</span>${portalNotificationButton('task',i,'تنبيه','btn','padding:6px 10px;font-size:12px')}<button type="button" class="btn danger" style="padding:6px 10px;font-size:12px" onclick="deleteTask(${i})" aria-label="حذف المهمة">حذف</button></div>`).join('')||'<div class="empty">لا توجد مهام لليوم. اضغط إضافة لإضافة مهمة.</div>'}
-function deleteTask(i){if(!tasks[i])return;const task=tasks[i];if(!confirm('هل تريد حذف مهمة «'+task.text+'»؟'))return;tasks.splice(i,1);save();log('حذف','حذف مهمة اليوم: '+task.text,'TASK-'+(i+1));renderTasks();toast('تم حذف المهمة وتسجيل العملية')}
+function deleteTask(i){if(!tasks[i])return;const task=tasks[i];if(!confirm('هل تريد حذف مهمة «'+task.text+'»؟'))return;tasks.splice(i,1);save();log('حذف','حذف مهمة اليوم: '+task.text,'TASK-'+(i+1));renderTasks();confirmSharedSave('تم حذف المهمة وتسجيل العملية')}
 
 let investigationDraftImages=[],editingInvestigationId=null;
 function investigationStatusClass(status){return status==='أُحيل إلى قضية'?'green':status==='أُغلق التحري'?'gray':status==='معلومات إضافية مطلوبة'?'orange':'red'}
@@ -3616,7 +3624,7 @@ const H=pad*2+blocks.reduce((sum,b)=>sum+b.height,0)+40;const canvas=document.cr
 for(const b of blocks){if(b.type==='brand'){ctx.font='bold 46px Arial';ctx.fillStyle='#ed2635';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(b.text,pad,y);ctx.fillRect(pad,y+58,inner,4)}else if(b.type==='heading'){ctx.font='bold 42px Arial';ctx.fillStyle='#fff';ctx.textAlign='right';ctx.textBaseline='top';ctx.fillText(b.text,W-pad,y,inner)}else if(b.type==='label'||b.type==='evidenceTitle'){ctx.font='bold 28px Arial';ctx.fillStyle='#ff5965';ctx.textAlign='right';ctx.textBaseline='top';ctx.fillText(b.text,W-pad,y,inner)}else if(b.type==='text'){ctx.font='30px Arial';ctx.fillStyle='#f0f0f0';ctx.textAlign='right';ctx.textBaseline='top';ctx.fillText(b.text,W-pad,y,inner)}else if(b.type==='image'){const pic=b.img;const scale=Math.min(inner/pic.width,(b.height-24)/pic.height);const iw=pic.width*scale,ih=pic.height*scale;ctx.fillStyle='#22252b';ctx.fillRect(pad,y,inner,b.height-10);ctx.drawImage(pic,pad+(inner-iw)/2,y+7,iw,ih)}else if(b.type==='footer'){ctx.font='22px Arial';ctx.fillStyle='#999';ctx.textAlign='right';ctx.textBaseline='top';ctx.fillText(b.text,W-pad,y,inner)}y+=b.height}
 canvas.toBlob(blob=>{if(!blob){toast('تعذر إنشاء الصورة');return}downloadBlob(blob,'investigation-'+id+'.png','image/png');log('تصدير','تنزيل صورة ملف التحري '+x.name,id);toast('تم تنزيل صورة الملف مع الأدلة')},'image/png')
 }
-function deleteInvestigation(id){const x=investigations.find(v=>v.id===id);if(!x)return;if(!confirm('تأكيد حذف ملف التحري '+x.id+' الخاص بـ '+x.name+'؟'))return;investigations=investigations.filter(v=>v.id!==id);save();log('حذف','حذف ملف تحرٍّ '+x.name,id);renderInvestigations();toast('تم حذف ملف التحري')}
+function deleteInvestigation(id){const x=investigations.find(v=>v.id===id);if(!x)return;if(!confirm('تأكيد حذف ملف التحري '+x.id+' الخاص بـ '+x.name+'؟'))return;investigations=investigations.filter(v=>v.id!==id);save();log('حذف','حذف ملف تحرٍّ '+x.name,id);renderInvestigations();confirmSharedSave('تم حذف ملف التحري')}
 
 function renderAll(){renderDashboard();renderWanted();renderSuspects();renderOps();renderAnnouncements();renderInvestigations();renderReports();renderRules();renderAudit();if(currentCanAdmin||currentCanManageAssignments)renderPersonnel();applySiteSettings()}
 
@@ -7251,7 +7259,7 @@ function go(page){
  if(page==='gallery')renderSiteGallery();applySiteSettings();window.scrollTo({top:0,behavior:'smooth'})
 }document.getElementById('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b)go(b.dataset.page)});
 function openModal(){document.getElementById('viewContent')?.remove();document.getElementById('editContent')?.remove();document.getElementById('personForm').style.display='';document.getElementById('personForm').reset();pendingImages=[];document.getElementById('imagePreview').innerHTML='';document.getElementById('modalTitle').textContent='إضافة ملف شخص / قضية';document.getElementById('modalBack').classList.add('open')}function closeModal(){document.getElementById('modalBack').classList.remove('open')}document.getElementById('fImages').addEventListener('change',async e=>{pendingImages=[];pendingImageDescriptions=[];let files=[...e.target.files];for(let f of files){if(!f.type.startsWith('image/'))continue;if(f.size>1.5*1024*1024){toast('الصورة أكبر من 1.5MB في النموذج التجريبي');continue}let data=await new Promise(res=>{let r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(f)});pendingImages.push(data);pendingImageDescriptions.push('')}document.getElementById('imagePreview').innerHTML=pendingImages.map((src,i)=>'<div style="display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;align-items:start;width:100%;margin:8px 0;padding:8px;border:1px solid #30343b;border-radius:8px"><img src="'+src+'" alt="صورة '+(i+1)+'" style="width:76px;height:76px;object-fit:cover;border-radius:6px"><div><label for="fImageDesc'+i+'" style="display:block;margin-bottom:6px">وصف الصورة '+(i+1)+'</label><textarea id="fImageDesc'+i+'" rows="2" placeholder="اكتب وصف هذه الصورة أو الدليل..." style="width:100%;min-height:60px"></textarea></div></div>').join('')});
-document.getElementById('personForm').addEventListener('submit',e=>{e.preventDefault();let id=document.getElementById('fId').value.trim();if(people.some(p=>p.id.toLowerCase()===id.toLowerCase())){toast('رقم الملف موجود بالفعل');return}let p={id,name:document.getElementById('fName').value.trim(),priority:document.getElementById('fPriority').value,status:document.getElementById('fStatus').value,charges:document.getElementById('fCharges').value.trim(),notes:document.getElementById('fNotes').value.trim(),images:pendingImages,imageDescriptions:pendingImages.map((_,i)=>document.getElementById('fImageDesc'+i)?.value.trim()||''),created:new Date().toISOString()};people.unshift(p);save();log('إضافة','تم إنشاء ملف '+p.name,p.id);closeModal();renderAll();toast('تم حفظ الملف في النسخة التجريبية');go('wanted')});
+document.getElementById('personForm').addEventListener('submit',e=>{e.preventDefault();let id=document.getElementById('fId').value.trim();if(people.some(p=>p.id.toLowerCase()===id.toLowerCase())){toast('رقم الملف موجود بالفعل');return}let p={id,name:document.getElementById('fName').value.trim(),priority:document.getElementById('fPriority').value,status:document.getElementById('fStatus').value,charges:document.getElementById('fCharges').value.trim(),notes:document.getElementById('fNotes').value.trim(),images:pendingImages,imageDescriptions:pendingImages.map((_,i)=>document.getElementById('fImageDesc'+i)?.value.trim()||''),created:new Date().toISOString()};people.unshift(p);save();log('إضافة','تم إنشاء ملف '+p.name,p.id);closeModal();renderAll();confirmSharedSave('تم حفظ الملف في البيانات المشتركة');go('wanted')});
 function viewPerson(id){
   const p=people.find(x=>x.id===id);if(!p)return;
   p.images=Array.isArray(p.images)?p.images:[];
@@ -7272,11 +7280,11 @@ function viewPerson(id){
   modal.appendChild(div);document.getElementById('modalBack').classList.add('open');
 }
 function restoreForm(){document.getElementById('viewContent')?.remove();document.getElementById('editContent')?.remove();document.getElementById('personForm').style.display='block'}const closeOriginal=closeModal;closeModal=function(){closeEvidenceViewer();document.getElementById('modalBack').classList.remove('open');restoreForm()};
-function arrestPerson(id){let p=people.find(x=>x.id===id);if(!p||!confirm('تأكيد تسجيل القبض على '+p.name+'؟'))return;p.status='arrested';p.arrestedAt=new Date().toISOString();p.arrestedBy=currentUser||'Discord user';save();log('قبض','تم تغيير حالة '+p.name+' إلى تم القبض عليه',id);closeModal();renderAll();toast('تم تحديث الحالة وحفظ السجل')}
-function reopenPerson(id){let p=people.find(x=>x.id===id);if(!p)return;p.status='wanted';save();log('تعديل','إعادة فتح ملف '+p.name,id);closeModal();renderAll();toast('تمت إعادة فتح الملف')}
-function archivePerson(id){let p=people.find(x=>x.id===id);if(!p)return;if(!confirm('أرشفة الملف دون حذفه؟'))return;p.status='archived';save();log('تعديل','تمت أرشفة ملف '+p.name,id);closeModal();renderAll();toast('تمت أرشفة الملف')}
-function deletePerson(id){let p=people.find(x=>x.id===id);if(!p)return;if(!confirm('حذف ملف '+p.name+' ('+p.id+') نهائيًا من هذه النسخة التجريبية؟ سيتم حذف ارتباطه من قائمة المطلوبين والمتهمين.'))return;people=people.filter(x=>x.id!==id);save();log('حذف','حذف ملف الشخص '+p.name,id);closeModal();renderAll();toast('تم حذف الملف من بيانات هذه النسخة التجريبية')}
-function deleteOperation(id){let o=operations.find(x=>x.id===id);if(!o)return;if(!confirm('تأكيد حذف العملية '+o.id+' — '+o.name+'؟'))return;operations=operations.filter(x=>x.id!==id);save();log('حذف','حذف العملية '+o.name,id);renderOps();renderDashboard();toast('تم حذف العملية')}
+function arrestPerson(id){let p=people.find(x=>x.id===id);if(!p||!confirm('تأكيد تسجيل القبض على '+p.name+'؟'))return;p.status='arrested';p.arrestedAt=new Date().toISOString();p.arrestedBy=currentUser||'Discord user';save();log('قبض','تم تغيير حالة '+p.name+' إلى تم القبض عليه',id);closeModal();renderAll();confirmSharedSave('تم تحديث الحالة وحفظ السجل')}
+function reopenPerson(id){let p=people.find(x=>x.id===id);if(!p)return;p.status='wanted';save();log('تعديل','إعادة فتح ملف '+p.name,id);closeModal();renderAll();confirmSharedSave('تمت إعادة فتح الملف')}
+function archivePerson(id){let p=people.find(x=>x.id===id);if(!p)return;if(!confirm('أرشفة الملف دون حذفه؟'))return;p.status='archived';save();log('تعديل','تمت أرشفة ملف '+p.name,id);closeModal();renderAll();confirmSharedSave('تمت أرشفة الملف')}
+function deletePerson(id){let p=people.find(x=>x.id===id);if(!p)return;if(!confirm('حذف ملف '+p.name+' ('+p.id+') نهائيًا من البيانات المشتركة؟ سيتم حذف ارتباطه من قائمة المطلوبين والمتهمين.'))return;people=people.filter(x=>x.id!==id);save();log('حذف','حذف ملف الشخص '+p.name,id);closeModal();renderAll();confirmSharedSave('تم حذف الملف من البيانات المشتركة')}
+function deleteOperation(id){let o=operations.find(x=>x.id===id);if(!o)return;if(!confirm('تأكيد حذف العملية '+o.id+' — '+o.name+'؟'))return;operations=operations.filter(x=>x.id!==id);save();log('حذف','حذف العملية '+o.name,id);renderOps();renderDashboard();confirmSharedSave('تم حذف العملية')}
 function editPerson(id){
 let p=people.find(x=>x.id===id);if(!p)return;
 document.getElementById('modalTitle').textContent='تعديل ملف '+p.id;document.getElementById('personForm').style.display='none';document.getElementById('modalBack').classList.add('open');
@@ -7299,7 +7307,7 @@ let additions=await Promise.all(newFiles.map(f=>new Promise((resolve,reject)=>{l
 additions.forEach((src,i)=>{keepImages.push(src);keepDescriptions.push(document.getElementById('epNewDesc'+i)?.value.trim()||'')});
 let beforeName=p.name;let oldId=p.id;
 p.name=document.getElementById('epName').value.trim();p.id=nextId;p.priority=document.getElementById('epPriority').value;p.status=document.getElementById('epStatus').value;p.charges=document.getElementById('epCharges').value.trim();p.notes=document.getElementById('epNotes').value.trim();p.images=keepImages;p.imageDescriptions=keepDescriptions;
-save();log('تعديل','تعديل شامل لملف '+beforeName+' ('+oldId+') — تحديث البيانات والصور والأوصاف',p.id);closeModal();renderAll();toast('تم حفظ تعديلات الملف والصور وسجل التدقيق')
+save();log('تعديل','تعديل شامل لملف '+beforeName+' ('+oldId+') — تحديث البيانات والصور والأوصاف',p.id);closeModal();renderAll();confirmSharedSave('تم حفظ تعديلات الملف والصور وسجل التدقيق')
 });
 }
 
@@ -7355,7 +7363,7 @@ let y=pad;for(let b of blocks){ctx.textBaseline='top';if(b.type==='brand'){ctx.f
 let a=document.createElement('a');a.download='case-file-'+String(p.id).replace(/[^a-z0-9_-]/gi,'_')+'.png';a.href=temp.toDataURL('image/png');a.click();log('تصدير','تنزيل صورة كاملة للملف '+p.name,p.id);toast('تم تنزيل صورة الملف كاملة')
 }
 function exportAll(){const bundle={exportedAt:new Date().toISOString(),people,cases,investigations,operations,reports,announcements,siteNotices,rules,tasks,dailyCommands};downloadBlob(JSON.stringify(bundle,null,2),'swat-redline-records.json','application/json');log('تصدير','تم تصدير جميع سجلات البوابة','ALL');toast('تم تنزيل نسخة JSON الكاملة')}function downloadAudit(){downloadBlob(JSON.stringify(audit,null,2),'redline-audit-log.json','application/json');toast('تم تنزيل سجل النشاط')}
-function toggleTask(i,v){tasks[i].done=v;save();log('تعديل',(v?'إكمال':'إعادة فتح')+' المهمة: '+tasks[i].text,'TASK-'+(i+1));renderTasks()}function addTask(){let t=prompt('اكتب المهمة الجديدة:');if(!t)return;tasks.unshift({text:t,done:false});save();log('إضافة','إضافة مهمة: '+t,'TASK-NEW');renderTasks();toast('تمت إضافة المهمة')}
+function toggleTask(i,v){tasks[i].done=v;save();log('تعديل',(v?'إكمال':'إعادة فتح')+' المهمة: '+tasks[i].text,'TASK-'+(i+1));renderTasks()}function addTask(){let t=prompt('اكتب المهمة الجديدة:');if(!t)return;tasks.unshift({text:t,done:false});save();log('إضافة','إضافة مهمة: '+t,'TASK-NEW');renderTasks();confirmSharedSave('تمت إضافة المهمة')}
 function newOperation(){
  const form=document.getElementById('operationForm');if(!form)return;
  form.reset();
@@ -7409,7 +7417,7 @@ async function saveOperation(event){
   ? now.toLocaleString('ar-SA',{timeZone:'Asia/Riyadh',dateStyle:'medium',timeStyle:'short'})+' (الرياض)'
   : new Date(startAt).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh',dateStyle:'medium',timeStyle:'short'})+' (الرياض)';
  const operation={
-  id:'OP-'+now.getTime().toString().slice(-8),
+  id:'OP-'+now.getTime().toString(36).toUpperCase()+'-'+crypto.randomUUID().slice(0,6).toUpperCase(),
   name,
   description,
   details,
@@ -7425,7 +7433,7 @@ async function saveOperation(event){
  operations.unshift(operation);
  save();log('إضافة','إنشاء عملية: '+name+' — '+status,operation.id);
  renderOps();renderDashboard();closeOperationModal();
- toast('تم حفظ العملية ومزامنتها مع البوابة.');
+ confirmSharedSave('تم حفظ العملية ومزامنتها مع البوابة.');
 }async function logoutFromPortal(){
   const button=document.getElementById('logoutButton');
   if(button){button.disabled=true;button.textContent='جارٍ حفظ البيانات وتسجيل الخروج...';}

@@ -300,6 +300,43 @@ export default async function handler(req, res) {
         safeData.rules = safeData.rules.filter(rule => !deleted.has(String(rule?.id || "")));
       }
 
+      // Laws, circulars and daily commands are an official library: only the
+      // owner or Website Admin may change them, enforced here and not only by
+      // hiding buttons. The comparison is normalized so a member's tab that
+      // merely re-serialises the same rules can still save other collections.
+      const normalizeRule = rule => Array.isArray(rule)
+        ? { id: String(rule[0] || ""), title: String(rule[1] || ""), description: String(rule[2] || ""), body: "", type: "notice" }
+        : { id: String(rule?.id || ""), title: String(rule?.title || ""), description: String(rule?.description || ""), body: String(rule?.body || ""), type: String(rule?.type || "notice") };
+      const normalizeCommand = command => String(typeof command === "string" ? command : command?.text || "");
+      const libraryOf = source => JSON.stringify({
+        rules: (Array.isArray(source?.rules) ? source.rules : [])
+          .map(normalizeRule)
+          .filter(rule => !deletedRuleIds.includes(rule.id))
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        dailyCommands: (Array.isArray(source?.dailyCommands) ? source.dailyCommands : []).map(normalizeCommand)
+      });
+      const libraryChanged = libraryOf(current.data) !== libraryOf(safeData) ||
+        deletedRuleIds.length !== currentDeleted.filter(value => typeof value === "string" && value.trim()).length;
+      if (libraryChanged) {
+        let canManageLibrary = Boolean(user.isOwner);
+        try {
+          if (!canManageLibrary) {
+            canManageLibrary = await isWebsiteAdmin(user);
+            if (canManageLibrary) await requireActivePortalStaff(user);
+          }
+        } catch (error) {
+          return res.status(error.status || 503).json({
+            error: error.message || "تعذر التحقق من صلاحية إدارة القوانين والأوامر. لم يُحفظ أي تعديل."
+          });
+        }
+        if (!canManageLibrary) {
+          return res.status(403).json({
+            error: "إضافة أو تعديل أو حذف القوانين والتعاميم وأوامر اليوم متاحة لمالك الموقع وWebsite Admin فقط. لم يُحفظ أي تعديل.",
+            code: "rules_admin_required"
+          });
+        }
+      }
+
       // Preserve the legacy audit history without accepting client-supplied replacements.
       if (Array.isArray(current.data?.audit)) safeData.audit = current.data.audit;
 
