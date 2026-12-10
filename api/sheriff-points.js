@@ -376,15 +376,29 @@ async function sheriffPointsHandler(req, res) {
     if(typeof body.reference!=="string"||body.reference.length>160)return res.status(400).json({error:"مرجع النشاط يجب ألا يزيد عن 160 حرفًا."});
     if(typeof body.evidence!=="string"||body.evidence.length>1000||typeof body.note!=="string"||body.note.length>1000)return res.status(400).json({error:"لا يمكن أن يتجاوز التوثيق أو ملاحظات القيادة 1000 حرف."});
     const now=new Date().toISOString(), ref=body.reference.normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ");
+    const requestKey=typeof body.requestId==="string"&&/^[0-9a-f-]{36}$/i.test(body.requestId)?body.requestId.toLowerCase():"";
     const rows=reasons.map(r=>{
-      const id=crypto3.createHash("sha256").update(JSON.stringify([String(body.memberId),r.id,ref||crypto3.randomUUID()])).digest("hex");
+      // Without a user reference, the browser's per-dialog request id makes a resent
+      // request (double submit, network retry) map to the same ledger key.
+      const id=crypto3.createHash("sha256").update(JSON.stringify([String(body.memberId),r.id,ref||(requestKey?"request:"+requestKey:crypto3.randomUUID())])).digest("hex");
       return {key:"sheriffLedger.event."+id,value:{kind:"award",id,memberId:String(body.memberId),memberName:member.display_name||member.username,rank:(member.rank_role_names||[]).join(" • "),reasonId:r.id,reason:r.label,points:r.points,category:r.category,severe:r.severe,reference:body.reference.trim(),evidence:body.evidence.trim(),note:body.note.trim(),createdAt:now,actorId:user.id,actor:user.displayName||user.username}};
     });
     // Plain INSERT is atomic for a batch; the existing primary key prevents duplicate awards.
-    await db("site_settings",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(rows.map(row=>({...row,updated_by:user.id,updated_at:now})))});
-    try{await refreshSheriffPointsBoard();}catch(e){console.error("Points board refresh after award failed",e.message);}
+    try{
+      await db("site_settings",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(rows.map(row=>({...row,updated_by:user.id,updated_at:now})))});
+    }catch(error){
+      if(error.status===409){
+        const duplicate=ref
+          ?"النقاط دي متسجلة بالفعل لنفس العسكري ونفس النشاط بنفس المرجع «"+body.reference.trim().slice(0,80)+"»؛ ما اتضافتش نسخة مكررة. لو ده نشاط جديد فعلًا، اكتب مرجعًا مختلفًا (مثلاً رقم الاجتماع أو التاريخ) أو سيب المرجع فاضي."
+          :"الطلب ده اتسجل بالفعل من ضغطة سابقة؛ ما اتضافتش نسخة مكررة. حدّث السجل للتأكد.";
+        return res.status(409).json({error:duplicate,duplicate:true});
+      }
+      throw error;
+    }
+    let boardRefreshed=true;
+    try{await refreshSheriffPointsBoard();}catch(e){boardRefreshed=false;console.error("Points board refresh after award failed",e.message);}
     let dmSent=false;try{await notifyPoints(member.discord_user_id,reasons.reduce((s,r)=>s+r.points,0),reasons.map(r=>r.label).join("، "));dmSent=true;}catch(e){console.error("Points DM failed",e.message);}
-    return res.status(200).json({ok:true,total:reasons.reduce((s,r)=>s+r.points,0),count:rows.length,dmSent});
+    return res.status(200).json({ok:true,total:reasons.reduce((s,r)=>s+r.points,0),count:rows.length,ids:rows.map(row=>row.value.id),dmSent,boardRefreshed});
   } catch(error){return res.status(error.status||502).json({error:error.message||"تعذّر تنفيذ الطلب."});}
 }
 
