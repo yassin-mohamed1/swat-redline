@@ -7,11 +7,13 @@ import { buildCaseRecord, nameAppearsInReport } from "./ops-ai-portal-records.mj
 
 const botId = "111111111111111111";
 const adminRoleId = "666666666666666666";
+const websiteAdminRoleId = "666666666666666667";
 const swatRoleId = "777777777777777770";
 const config = {
   guildId: "1561480198325543052",
   opsAiChannelId: "1579041553656057928",
   discordAiAdminRoleId: adminRoleId,
+  websiteAdminRoleId,
   supabaseUrl: "https://db.example.test",
   supabaseServiceRoleKey: "test-key"
 };
@@ -108,7 +110,7 @@ async function withDb(db, run) {
 
 let messageCounter = 400000000000000000n;
 function member(userId, { admin = false } = {}) {
-  const roles = admin ? [adminRoleId, swatRoleId] : [swatRoleId];
+  const roles = admin ? [adminRoleId, websiteAdminRoleId, swatRoleId] : [swatRoleId];
   return { id: userId, displayName: "Member " + userId.slice(-4), user: { id: userId, username: "u" + userId.slice(-4), displayAvatarURL: () => null }, roles, permissions: { has: () => false } };
 }
 function makeMessage(userId, content, { admin = false } = {}) {
@@ -250,6 +252,18 @@ test("law cancel saves nothing and a non-admin cannot confirm someone's law", as
   });
 });
 
+test("the OPS AI admin role alone (without Website Admin) cannot add laws", async () => {
+  const db = createDb({ ai: () => JSON.stringify({ title: "قانون", body: "نص قانون للتجربة." }) });
+  const user = "200000000000000010";
+  await withDb(db, async () => {
+    const { message, replies } = makeMessage(user, "ضيف قانون جديد في الموقع عن احترام الأوامر");
+    message.member.roles = [adminRoleId, swatRoleId];
+    assert.equal(await handleOpsAiMessage(message, { config }), true);
+    assert.match(replies.at(-1).content, /Website Admin فقط/);
+    assert.equal(db.main.data.rules.length, 0);
+  });
+});
+
 test("scenario 7: a member without the admin role cannot create a case or law through OPS AI", async () => {
   const db = createDb({ ai: () => caseExtraction });
   const member = "200000000000000005";
@@ -257,7 +271,7 @@ test("scenario 7: a member without the admin role cannot create a case or law th
     const caseTry = await say(member, anonymousReport);
     assert.match(caseTry.last.content, /متاح للرتبة المصرّح بها فقط/);
     const lawTry = await say(member, "ضيف قانون جديد في الموقع عن الدوريات");
-    assert.match(lawTry.last.content, /متاحة لحاملي رتبة/);
+    assert.match(lawTry.last.content, /Website Admin فقط/);
     assert.equal(db.main.data.cases.length + db.main.data.rules.length, 0);
   });
 });
@@ -326,4 +340,21 @@ test("case builder keeps a name only when the reporter wrote it", () => {
   assert.equal(fallback.summarySource, "fallback");
   assert.equal(fallback.personName, "شخص مجهول الهوية");
   assert.ok(!fallback.summary.includes("ارفع"));
+});
+
+test("a daily command is confirmed only after it is read back, and only Website Admin may add it", async () => {
+  const db = createDb({ ai: () => JSON.stringify({ text: "الالتزام بالتواجد في الدوريات المسائية." }) });
+  db.main.data.dailyCommands = [];
+  const admin = "200000000000000011";
+  await withDb(db, async () => {
+    db.failWrites = true;
+    const failed = await say(admin, "ضيف أمر يومي جديد في الموقع: الالتزام بالدوريات المسائية", { admin: true });
+    assert.doesNotMatch(failed.last.content, /✅/);
+    assert.equal(db.main.data.dailyCommands.length, 0);
+    db.failWrites = false;
+    const ok = await say(admin, "ضيف أمر يومي جديد في الموقع: الالتزام بالدوريات المسائية", { admin: true });
+    assert.equal(db.main.data.dailyCommands.length, 1);
+    assert.match(db.main.data.dailyCommands[0].id, /^CMD-/);
+    assert.match(ok.last.content, /إعادة القراءة/);
+  });
 });

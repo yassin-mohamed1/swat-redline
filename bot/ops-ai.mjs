@@ -29,6 +29,11 @@ function hasDiscordAiAdminRole(interaction, roleId) {
   const roleIds = Array.isArray(roles) ? roles.map(String) : roles?.cache ? [...roles.cache.keys()].map(String) : [];
   return Boolean(roleId && roleIds.includes(String(roleId)));
 }
+// Laws, circulars and daily commands: owner (Administrator) or Website Admin only,
+// matching the portal's server-side rule in api/state.js.
+function canManageRulesLibrary(interaction, config) {
+  return hasWebsiteAdmin(interaction, config.websiteAdminRoleId);
+}
 function newSession(userId, isPublic = false) {
   const id = crypto.randomUUID();
   sessions.set(id, { userId: String(userId), isPublic, messages: [], createdAt: Date.now(), expiresAt: Date.now() + MAX_AGE_MS });
@@ -260,58 +265,11 @@ function parseAnnouncementContent(content, interaction) {
   };
 }
 async function saveAnnouncementToPortal(interaction, config, announcement) {
-  const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
-  const key = String(config.supabaseServiceRoleKey || "");
-  if (!base || !key) throw new Error("اتصال حفظ الإعلانات في الموقع غير مُعد. الإعلان لم يُحفظ.");
-  const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
-  const endpoint = base + "/rest/v1/app_state";
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const read = await fetch(endpoint + "?id=eq.main&select=data,updated_at&limit=1", {
-      headers,
-      signal: AbortSignal.timeout(12000)
-    });
-    if (!read.ok) throw new Error("تعذر قراءة سجل الإعلانات من الموقع.");
-    const current = (await read.json())[0];
-    if (!current?.updated_at) throw new Error("سجل بيانات الموقع الرئيسي غير متاح.");
-    const data = current.data && typeof current.data === "object" ? current.data : {};
-    const announcements = Array.isArray(data.announcements) ? data.announcements : [];
-    if (announcements.some(item => String(item?.id || "") === announcement.id)) return announcement;
-    const nextData = { ...data, announcements: [announcement, ...announcements] };
-    const filter = new URLSearchParams({ id: "eq.main", updated_at: "eq." + current.updated_at });
-    const nextUpdatedAt = new Date(Math.max(Date.now(), Date.parse(current.updated_at) + 1)).toISOString();
-    const write = await fetch(endpoint + "?" + filter.toString(), {
-      method: "PATCH",
-      headers: { ...headers, Prefer: "return=representation" },
-      body: JSON.stringify({ data: nextData, updated_at: nextUpdatedAt, updated_by: announcement.owner }),
-      signal: AbortSignal.timeout(12000)
-    });
-    if (!write.ok) throw new Error("تعذر حفظ الإعلان في قسم الإعلانات بالموقع.");
-    const saved = await write.json();
-    if (!saved.length) continue;
-    const audit = await fetch(base + "/rest/v1/audit_logs", {
-      method: "POST",
-      headers: { ...headers, Prefer: "return=minimal" },
-      body: JSON.stringify({
-        actor_discord_id: String(interaction.user.id),
-        actor_name: announcement.owner,
-        action: "create",
-        entity_type: "portal_announcements",
-        entity_id: announcement.id,
-        details: {
-          type: "إضافة إعلان من OPS AI",
-          detail: "حفظ إعلان «" + announcement.title.slice(0, 160) + "» في قسم الإعلانات بالموقع دون إرسال تنبيه.",
-          ref: announcement.id,
-          collection: "announcements",
-          collection_label: "الإعلانات والاجتماعات",
-          target_name: announcement.title
-        }
-      }),
-      signal: AbortSignal.timeout(10000)
-    }).catch(() => null);
-    if (!audit?.ok) console.warn("ops_ai_announcement_audit_write_failed", { status: audit?.status || null });
-    return announcement;
-  }
-  throw new Error("تغيّرت بيانات الموقع أثناء الحفظ. الإعلان ما اتحفظش؛ جرّب تاني.");
+  const result = await insertPortalRecord(config, {
+    collection: "announcements", record: announcement, label: "الإعلان", actorName: announcement.owner, actorId: interaction.user.id,
+    audit: { type: "إضافة إعلان من OPS AI", detail: "إضافة الإعلان «" + announcement.title.slice(0, 160) + "» إلى قسم الإعلانات بالموقع.", ref: announcement.id, collection: "announcements", collection_label: "الإعلانات والاجتماعات", target_name: announcement.title }
+  });
+  return result.record;
 }
 function isPortalLawCreateRequest(text) {
   const value = String(text || "");
@@ -838,55 +796,15 @@ function parseDailyCommandContent(content) {
   try { parsed = JSON.parse(value); } catch { throw new Error("ما حفظتش الأمر لأن محتواه ما وصلش بالتنسيق المطلوب. جرّب الطلب تاني."); }
   const text = cleanText(parsed.text, 2500).trim();
   if (!text) throw new Error("ما حفظتش الأمر لأن نصه ناقص.");
-  return { text };
+  return { id: newPortalRecordId("CMD"), text };
 }
 async function saveDailyCommandToPortal(interaction, config, command) {
-  const base = String(config.supabaseUrl || "").replace(/\/+$/, "");
-  const key = String(config.supabaseServiceRoleKey || "");
-  if (!base || !key) throw new Error("اتصال حفظ الأوامر في الموقع غير مُعد. لم يتم حفظ الأمر.");
-  const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
-  const endpoint = base + "/rest/v1/app_state";
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const read = await fetch(endpoint + "?id=eq.main&select=data,updated_at&limit=1", { headers, signal: AbortSignal.timeout(12000) });
-    if (!read.ok) throw new Error("تعذر قراءة سجل الأوامر من الموقع.");
-    const current = (await read.json())[0];
-    if (!current?.updated_at) throw new Error("سجل بيانات الموقع الرئيسي غير متاح.");
-    const data = current.data && typeof current.data === "object" ? current.data : {};
-    const dailyCommands = Array.isArray(data.dailyCommands) ? data.dailyCommands : [];
-    const nextData = { ...data, dailyCommands: [command, ...dailyCommands] };
-    const filter = new URLSearchParams({ id: "eq.main", updated_at: "eq." + current.updated_at });
-    const updatedAt = new Date(Math.max(Date.now(), Date.parse(current.updated_at) + 1)).toISOString();
-    const write = await fetch(endpoint + "?" + filter.toString(), {
-      method: "PATCH",
-      headers: { ...headers, Prefer: "return=representation" },
-      body: JSON.stringify({ data: nextData, updated_at: updatedAt, updated_by: String(interaction.member?.displayName || interaction.user.username || "OPS AI") }),
-      signal: AbortSignal.timeout(12000)
-    });
-    if (!write.ok) throw new Error("تعذر حفظ الأمر في قائمة أوامر اليوم بالموقع.");
-    if (!(await write.json()).length) continue;
-    const audit = await fetch(base + "/rest/v1/audit_logs", {
-      method: "POST",
-      headers: { ...headers, Prefer: "return=minimal" },
-      body: JSON.stringify({
-        actor_discord_id: String(interaction.user.id),
-        actor_name: String(interaction.member?.displayName || interaction.user.username || "OPS AI"),
-        action: "create",
-        entity_type: "portal_daily_commands",
-        entity_id: "DAILY-COMMAND",
-        details: {
-          type: "إضافة أمر يومي من OPS AI",
-          detail: "إضافة أمر يومي إلى قسم القوانين والأوامر بالموقع.",
-          collection: "dailyCommands",
-          collection_label: "أوامر اليوم",
-          target_name: command.text.slice(0, 160)
-        }
-      }),
-      signal: AbortSignal.timeout(10000)
-    }).catch(() => null);
-    if (!audit?.ok) console.warn("ops_ai_daily_command_audit_write_failed", { status: audit?.status || null });
-    return command;
-  }
-  throw new Error("تغيّرت بيانات الموقع أثناء الحفظ. الأمر ما اتحفظش؛ جرّب تاني.");
+  const actorName = String(interaction.member?.displayName || interaction.user.username || "OPS AI");
+  const result = await insertPortalRecord(config, {
+    collection: "dailyCommands", record: command, label: "الأمر اليومي", actorName, actorId: interaction.user.id,
+    audit: { type: "إضافة أمر يومي من OPS AI", detail: "إضافة أمر يومي إلى قسم القوانين والأوامر بالموقع.", ref: command.id, collection: "dailyCommands", collection_label: "أوامر اليوم", target_name: command.text.slice(0, 160) }
+  });
+  return result.record;
 }
 function parseResignationDraft(content, interaction, question) {
   const value = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
@@ -1060,33 +978,11 @@ function buildOperationDraft(interaction,requestText) {
   };
 }
 async function saveOperationToPortal(interaction,config,operation) {
-  const base=String(config.supabaseUrl||"").replace(/\/+$/,"");
-  const key=String(config.supabaseServiceRoleKey||"");
-  if(!base||!key)throw new Error("اتصال حفظ العمليات في الموقع غير مُعد. لم يتم حفظ العملية.");
-  const headers={apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"};
-  const endpoint=base+"/rest/v1/app_state";
-  for(let attempt=0;attempt<3;attempt++){
-    const read=await fetch(endpoint+"?id=eq.main&select=data,updated_at&limit=1",{headers,signal:AbortSignal.timeout(12000)});
-    if(!read.ok)throw new Error("تعذر قراءة سجل العمليات من الموقع.");
-    const rows=await read.json(),current=rows[0];
-    if(!current||!current.updated_at)throw new Error("سجل بيانات الموقع الرئيسي غير متاح.");
-    const data=current.data&&typeof current.data==="object"?current.data:{};
-    const operations=Array.isArray(data.operations)?data.operations:[];
-    const existing=operations.find(item=>String(item?.id||"")===String(operation.id));
-    if(existing)return existing;
-    const nextData={...data,operations:[operation,...operations]};
-    const filter=new URLSearchParams({id:"eq.main",updated_at:"eq."+current.updated_at});
-    const nextUpdatedAt=new Date(Math.max(Date.now(),Date.parse(current.updated_at)+1)).toISOString();
-    const write=await fetch(endpoint+"?"+filter.toString(),{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify({data:nextData,updated_at:nextUpdatedAt,updated_by:operation.owner}),signal:AbortSignal.timeout(12000)});
-    if(!write.ok)throw new Error("تعذر حفظ العملية في الموقع.");
-    const saved=await write.json();
-    if(!saved.length)continue;
-    const auditEvent={actor_discord_id:String(interaction.user.id),actor_name:operation.owner,action:"create",entity_type:"portal_operations",entity_id:operation.id,details:{type:"إضافة",detail:"إضافة «"+operation.name+"» إلى العمليات",ref:operation.id,collection:"operations",collection_label:"العمليات",target_name:operation.name}};
-    const audit=await fetch(base+"/rest/v1/audit_logs",{method:"POST",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify(auditEvent),signal:AbortSignal.timeout(12000)}).catch(()=>null);
-    if(!audit?.ok)console.warn("ops_ai_operation_audit_write_failed",{status:audit?.status||null});
-    return operation;
-  }
-  throw new Error("تغيّرت بيانات الموقع أثناء الحفظ. العملية لم تُحفظ؛ جرّب مرة أخرى.");
+  const result=await insertPortalRecord(config,{
+    collection:"operations",record:operation,label:"العملية",actorName:operation.owner,actorId:interaction.user.id,
+    audit:{type:"إضافة",detail:"إضافة «"+operation.name+"» إلى العمليات",ref:operation.id,collection:"operations",collection_label:"العمليات",target_name:operation.name}
+  });
+  return result.record;
 }
 async function createPrivateChannel(interaction, name) {
   const guild = interaction.guild;
@@ -1412,7 +1308,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
     return true;
   }
   if((action==="lawconfirm"||action==="lawcancel")&&interaction.isButton()){
-    if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId)){await interaction.reply({content:"إضافة القوانين للموقع عبر OPS AI متاحة لحاملي رتبة 👑 المصرّح بها فقط.",flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}
+    if(!canManageRulesLibrary(interaction,config)){await interaction.reply({content:"إضافة القوانين للموقع عبر OPS AI متاحة لمالك السيرفر وWebsite Admin فقط.",flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}
     await interaction.deferUpdate().catch(()=>null);
     if(action==="lawcancel"){
       if(draftInFlight(session,"pendingLaw")){await interaction.editReply({content:"الحفظ بدأ بالفعل ومش هقدر ألغيه. هقولك النتيجة الفعلية أول ما توصل.",components:[]}).catch(()=>{});return true;}
@@ -1549,7 +1445,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       }
       if(session.pendingCase&&isOperationTextCancellation(question)){session.pendingCase=null;await interaction.editReply({content:"تم إلغاء مسودة القضية؛ لم يُحفظ شيء.",components:replyButtons(sessionId)}).catch(()=>{});return true;}
       if(session.pendingLaw&&isOperationTextConfirmation(question)){
-        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إضافة القوانين للموقع عبر OPS AI متاحة لحاملي رتبة 👑 المصرّح بها فقط.");
+        if(!canManageRulesLibrary(interaction,config))throw new Error("إضافة القوانين للموقع عبر OPS AI متاحة لمالك السيرفر وWebsite Admin فقط.");
         const law=claimDraft(session,"pendingLaw");
         try{
           const result=await saveLawToPortal(interaction,config,law);
@@ -1816,7 +1712,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         return true;
       }
       if(isPortalDailyCommandCreateRequest(question)){
-        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إضافة الأوامر اليومية للموقع عبر OPS AI متاحة لحاملي رتبة 👑 المصرّح بها فقط.");
+        if(!canManageRulesLibrary(interaction,config))throw new Error("إضافة الأوامر اليومية للموقع عبر OPS AI متاحة لمالك السيرفر وWebsite Admin فقط.");
         const settings=await getOpsAiSettings();
         const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:hasWebsiteAdmin(interaction,roleId)};
         const content=await generateOpsAiReply({
@@ -1827,7 +1723,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         });
         const command=parseDailyCommandContent(content);
         const saved=await saveDailyCommandToPortal(interaction,config,command);
-        const confirmation="✅ أضفت الأمر اليومي إلى **أوامر اليوم** في قسم **القوانين والأوامر** بالموقع. ما اتبعتوش لديسكورد.";
+        const confirmation="✅ اتحفظ الأمر اليومي في **أوامر اليوم** (قسم **القوانين والأوامر**) واتأكدت من ظهوره عند إعادة القراءة. النص المحفوظ:\n> "+cleanText(saved.text,1200)+"\nما اتبعتش لديسكورد.";
         session.messages.push({role:"user",content:question},{role:"assistant",content:confirmation});
         if(session.messages.length>settings.maxHistoryMessages)session.messages=session.messages.slice(-settings.maxHistoryMessages);
         await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
@@ -1835,7 +1731,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         return true;
       }
       if(isPortalLawCreateRequest(question)){
-        if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("إضافة القوانين للموقع عبر OPS AI متاحة لحاملي رتبة 👑 المصرّح بها فقط.");
+        if(!canManageRulesLibrary(interaction,config))throw new Error("إضافة القوانين للموقع عبر OPS AI متاحة لمالك السيرفر وWebsite Admin فقط.");
         const settings=await getOpsAiSettings();
         const user={id:String(interaction.user.id),username:interaction.user.username,displayName:interaction.member?.displayName||interaction.user.globalName||interaction.user.username,isWebsiteAdmin:hasWebsiteAdmin(interaction,roleId)};
         const content=await generateOpsAiReply({
@@ -1885,7 +1781,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         });
         const record=parseAnnouncementContent(content,interaction);
         const saved=await saveAnnouncementToPortal(interaction,config,record);
-        const confirmation="✅ أضفت الإعلان **"+cleanText(saved.title,180)+"** في قسم **الإعلانات** بالموقع، وحالته محفوظ. ما اتبعتش أي تنبيه للديسكورد؛ تقدر تفتحه من الموقع وتضغط **إرسال تنبيه** لما تكون جاهز.";
+        const confirmation="✅ اتحفظ الإعلان **"+cleanText(saved.title,180)+"** برقم `"+cleanText(saved.id,80)+"` في قسم **الإعلانات** واتأكدت من ظهوره عند إعادة القراءة. ما اتبعتش أي تنبيه لديسكورد؛ النشر من صفحة الإعلانات لو محتاجه.";
         session.messages.push({role:"user",content:question},{role:"assistant",content:confirmation});
         if(session.messages.length>settings.maxHistoryMessages)session.messages=session.messages.slice(-settings.maxHistoryMessages);
         await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
