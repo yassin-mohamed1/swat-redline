@@ -5,6 +5,8 @@ const staticFiles = [
   "index.html",
   "ops-ai-ui.js",
   "sheriff-points-ui.js",
+  "redline-design-v4.css",
+  "redline-design-v4.js",
   "swat-redline-logo.svg",
   "redline-command-identity.png",
   "redline-command-icon-32-v2.png",
