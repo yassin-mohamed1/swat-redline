@@ -120,3 +120,19 @@ test("no session means no write at all", async () => {
     assert.equal(db.writes, 0);
   } finally { globalThis.fetch = savedFetch; }
 });
+
+test("a full tombstone archive cannot hide a staff deletion of a law", async () => {
+  const savedFetch = globalThis.fetch;
+  try {
+    const db = setup(structuredClone(storedRules));
+    db.data.deletedRuleIds = Array.from({ length: 5000 }, (_, index) => "OLD-" + index);
+    const result = await put(STAFF, { ...db.data, deletedRuleIds: [...db.data.deletedRuleIds, "LAW-1"] }, db);
+    assert.equal(result.status, 403, JSON.stringify(result.body));
+    assert.equal(result.body.code, "rules_admin_required");
+    assert.equal(db.writes, 0);
+    assert.ok(db.data.rules.some(rule => rule.id === "LAW-1"));
+    // A staff tab with the same full archive can still save other collections.
+    const ok = await put(STAFF, { ...db.data, cases: [{ id: "CASE-2", title: "قضية" }] }, db);
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  } finally { globalThis.fetch = savedFetch; }
+});

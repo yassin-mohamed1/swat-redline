@@ -308,15 +308,21 @@ export default async function handler(req, res) {
         ? { id: String(rule[0] || ""), title: String(rule[1] || ""), description: String(rule[2] || ""), body: "", type: "notice" }
         : { id: String(rule?.id || ""), title: String(rule?.title || ""), description: String(rule?.description || ""), body: String(rule?.body || ""), type: String(rule?.type || "notice") };
       const normalizeCommand = command => String(typeof command === "string" ? command : command?.text || "");
-      const libraryOf = source => JSON.stringify({
+      // Each snapshot is filtered by its own tombstones, so a new tombstone
+      // always shows up as a library change instead of being masked.
+      const currentDeletedSet = new Set(currentDeleted
+        .filter(value => typeof value === "string" && value.trim())
+        .map(value => value.trim()));
+      const libraryOf = (source, tombstones) => JSON.stringify({
         rules: (Array.isArray(source?.rules) ? source.rules : [])
           .map(normalizeRule)
-          .filter(rule => !deletedRuleIds.includes(rule.id))
+          .filter(rule => !tombstones.has(rule.id))
           .sort((a, b) => a.id.localeCompare(b.id)),
         dailyCommands: (Array.isArray(source?.dailyCommands) ? source.dailyCommands : []).map(normalizeCommand)
       });
-      const libraryChanged = libraryOf(current.data) !== libraryOf(safeData) ||
-        deletedRuleIds.length !== currentDeleted.filter(value => typeof value === "string" && value.trim()).length;
+      const addedTombstone = deletedRuleIds.some(id => !currentDeletedSet.has(id));
+      const libraryChanged = addedTombstone ||
+        libraryOf(current.data, currentDeletedSet) !== libraryOf(safeData, new Set(deletedRuleIds));
       if (libraryChanged) {
         let canManageLibrary = Boolean(user.isOwner);
         try {
