@@ -109,6 +109,48 @@ try {
   await staff.page.screenshot({ path: out + "/rules-staff-ar.png" });
   await staff.context.close();
 
+  // ---- Resignation: member submits, it shows in "my requests" and the admin list; admin rejects ----
+  const member = await openPortal(browser, STAFF, { viewport: { width: 1366, height: 900 } });
+  await goto(member.page, "leaves");
+  await member.page.waitForTimeout(1500);
+  const leaveFieldsInResignationForm = await member.page.evaluate(() => {
+    const form = document.getElementById("resignationReason")?.closest("form,section,div.panel,div");
+    return form ? [...form.querySelectorAll("input,select,textarea")].map(el => el.id).filter(id => /duration|days|return|مدة/i.test(id)) : null;
+  });
+  check("resignation form asks for no leave duration or return date", Array.isArray(leaveFieldsInResignationForm) && leaveFieldsInResignationForm.length === 0, JSON.stringify(leaveFieldsInResignationForm));
+  await member.page.evaluate(() => window.openLeaveHubSubpage?.("resignation"));
+  await member.page.waitForTimeout(800);
+  await member.page.evaluate(() => document.getElementById("resignationNewRequestButton")?.click());
+  await member.page.waitForTimeout(600);
+  await member.page.fill("#resignationMemberName", "Falcon Test");
+  await member.page.fill("#resignationReason", "ظروف دراسة - طلب اختباري");
+  await member.page.evaluate(() => document.getElementById("resignationSubmitButton")?.click());
+  await member.page.waitForTimeout(2500);
+  let tables = await (await fetch(BASE + "/__test/tables")).json();
+  const resignation = (tables.resignation_requests || []).find(row => row.reason === "ظروف دراسة - طلب اختباري");
+  check("portal resignation is stored with the member's own Discord id", resignation?.discord_user_id === STAFF, JSON.stringify(resignation || {}).slice(0, 120));
+  check("no leave request was created by the resignation", !(tables.attendance_leave_requests || []).length);
+  await member.page.reload({ waitUntil: "domcontentloaded" }); await member.page.waitForTimeout(3000);
+  await goto(member.page, "leaves"); await member.page.evaluate(() => window.openLeaveHubSubpage?.("resignation")); await member.page.waitForTimeout(2000);
+  check("resignation appears in the member's own requests after reload", (await member.page.locator("#myResignationRows").innerText().catch(() => "")).includes("ظروف دراسة"));
+  const ownerView = await openPortal(browser, OWNER, { viewport: { width: 1366, height: 900 } });
+  await goto(ownerView.page, "leaves"); await ownerView.page.evaluate(() => window.openLeaveHubSubpage?.("resignation")); await ownerView.page.waitForTimeout(2500);
+  const adminText = await ownerView.page.locator("#resignationAdminRows").innerText().catch(() => "");
+  check("resignation appears in the admin review list", adminText.includes("ظروف دراسة"), adminText.slice(0, 120));
+  await ownerView.page.evaluate(() => { window.prompt = () => "طلب اختباري مرفوض"; });
+  const rejectButton = ownerView.page.locator("#resignationAdminRows button", { hasText: "رفض" }).first();
+  if (await rejectButton.count()) await rejectButton.click();
+  await ownerView.page.waitForTimeout(2500);
+  tables = await (await fetch(BASE + "/__test/tables")).json();
+  const reviewed = (tables.resignation_requests || []).find(row => row.id === resignation?.id);
+  check("admin rejection updates only that request", reviewed?.status === "rejected" && reviewed?.review_note === "طلب اختباري مرفوض" && tables.resignation_requests.length === 1, JSON.stringify(reviewed || {}).slice(0, 160));
+  await member.page.reload({ waitUntil: "domcontentloaded" }); await member.page.waitForTimeout(3000);
+  await goto(member.page, "leaves"); await member.page.evaluate(() => window.openLeaveHubSubpage?.("resignation")); await member.page.waitForTimeout(2000);
+  const memberRows = await member.page.locator("#myResignationRows").innerText().catch(() => "");
+  check("member sees the decision and reason", /مرفوض|رفض/.test(memberRows) && memberRows.includes("طلب اختباري مرفوض"), memberRows.slice(0, 160));
+  await member.page.screenshot({ path: out + "/resignations-member-ar.png" });
+  await ownerView.context.close(); await member.context.close();
+
   // ---- Language / direction / phone --------------------------------------------------
   const phone = await openPortal(browser, OWNER, { ...devices["iPhone 13"] });
   check("Arabic layout is RTL", (await phone.page.evaluate(() => document.documentElement.dir || getComputedStyle(document.body).direction)) === "rtl");
