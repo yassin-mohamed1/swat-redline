@@ -1,7 +1,7 @@
 import { discordApiRequest } from "../lib/discord-rest.js";
 import { syncPointsBoard } from "./sheriff-points-discord.mjs";
 // Refresh the published board using stored Sheriff assignments and ledger entries.
-async function refreshSheriffPointsBoard() {
+export async function refreshSheriffPointsBoard() {
   const base = process.env.SUPABASE_URL?.replace(/\/+$/, "");
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const bot = process.env.DISCORD_BOT_TOKEN;

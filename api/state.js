@@ -173,13 +173,13 @@ export default async function handler(req, res) {
 
   const user = readSession(req);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
-  if (!await isActiveStaff(user)) return res.status(403).json({ error: "Account inactive or could not be verified" });
+  if (!await isActiveStaff(user)) return res.status(403).json({ error: "الحساب غير نشط أو تعذّر التحقق منه." });
 
   if (req.method === "PUT" && !requireSameOrigin(req, res)) return;
 
   const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, "");
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceKey) return res.status(503).json({ error: "Shared storage is not configured yet." });
+  if (!supabaseUrl || !serviceKey) return res.status(503).json({ error: "قاعدة البيانات المشتركة غير مُعدّة بعد." });
 
   const endpoint = supabaseUrl + "/rest/v1/app_state";
   const headers = {
@@ -195,7 +195,7 @@ export default async function handler(req, res) {
       });
       if (!response.ok) {
         await logSupabaseFailure("read", response);
-        return res.status(502).json({ error: "Could not read shared data." });
+        return res.status(502).json({ error: "تعذّر قراءة البيانات المشتركة من قاعدة البيانات." });
       }
       const rows = await response.json();
       if (!rows.length) return res.status(200).json({ data: null, updated_at: null });
@@ -212,17 +212,17 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: "A valid data object is required." });
       }
       if (!expectedUpdatedAt || !Number.isFinite(Date.parse(expectedUpdatedAt))) {
-        return res.status(400).json({ error: "A current shared-data version is required. Reload the page and try again." });
+        return res.status(400).json({ error: "نسخة البيانات الحالية مطلوبة. حدّث الصفحة وحاول مرة أخرى." });
       }
 
       // The audit feed is append-only through /api/audit/log; clients cannot rewrite it
       // by submitting a stale copy of the whole shared-state document.
       const allowed = ["people", "cases", "investigations", "tasks", "operations", "reports", "announcements", "siteNotices", "rules", "dailyCommands", "deletedRuleIds"];
       const current = await readCurrentState(endpoint, serviceKey);
-      if (!current) return res.status(503).json({ error: "The shared data record is unavailable." });
+      if (!current) return res.status(503).json({ error: "سجل البيانات المشتركة غير متاح حاليًا. لم يُحفظ التعديل." });
       if (current.updated_at !== expectedUpdatedAt) {
         return res.status(409).json({
-          error: "The shared data changed in another session. Reload the page before saving to avoid overwriting another member's changes.",
+          error: "تغيّرت البيانات المشتركة من جلسة أخرى. حدّث الصفحة قبل الحفظ حتى لا تستبدل تعديلات عضو آخر. لم يُحفظ تعديلك.",
           current_updated_at: current.updated_at
         });
       }
@@ -356,13 +356,13 @@ export default async function handler(req, res) {
       });
       if (!response.ok) {
         await logSupabaseFailure("write", response);
-        return res.status(502).json({ error: "Could not save shared data." });
+        return res.status(502).json({ error: "تعذّر حفظ البيانات في قاعدة البيانات المشتركة. لم يُحفظ التعديل؛ حاول مرة أخرى بعد قليل." });
       }
       const rows = await response.json();
       if (!rows.length) {
         const latest = await readCurrentState(endpoint, serviceKey);
         return res.status(409).json({
-          error: "The shared data changed in another session. Reload the page before saving to avoid overwriting another member's changes.",
+          error: "تغيّرت البيانات المشتركة من جلسة أخرى. حدّث الصفحة قبل الحفظ حتى لا تستبدل تعديلات عضو آخر. لم يُحفظ تعديلك.",
           current_updated_at: latest?.updated_at || null
         });
       }
@@ -381,6 +381,6 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   } catch (error) {
     console.error("Supabase app_state request failed:", error?.message || "Unknown error");
-    return res.status(500).json({ error: "Shared storage request failed." });
+    return res.status(500).json({ error: "فشل طلب قاعدة البيانات المشتركة. لم يُحفظ التعديل." });
   }
 }
