@@ -1,0 +1,191 @@
+/* RL | O.P.S — DESIGN LAYER V4
+   Loaded last (after index.html styles and every worker-overlay patch), so it can
+   unify what the stacked earlier layers left inconsistent. It keeps the V3 identity
+   (dark navy, REDLINE red, steel blue) and does not move or hide any control.
+   Scope: tokens, form controls, buttons, empty states, tables, typography,
+   section headers, sheriff points page, mobile fixes. */
+
+:root{
+ --rl-red:#f12835;
+ --rl-red-soft:rgba(241,40,53,.16);
+ --rl-blue:#4b8fff;
+ --rl-ink:#f4f7fc;
+ --rl-ink-2:#c9d4e3;
+ --rl-muted:#93a3b8;
+ --rl-line:rgba(151,178,216,.19);
+ --rl-line-strong:rgba(151,178,216,.34);
+ --rl-field:#0d1520;
+ --rl-field-hover:#111b29;
+ --rl-r-sm:8px;
+ --rl-r-md:12px;
+ --rl-r-lg:18px;
+ --rl-ring:0 0 0 3px rgba(241,40,53,.24);
+ --rl-focus:#77adff;
+ --rl-font-ar:"Tajawal","Noto Kufi Arabic",Arial,sans-serif;
+ --rl-font-head:"Noto Kufi Arabic","Tajawal",sans-serif;
+ --rl-font-en:"Inter","Tajawal",Arial,sans-serif;
+}
+html[dir="ltr"]{--rl-font-ar:"Inter","Tajawal",Arial,sans-serif;--rl-font-head:"Inter","Noto Kufi Arabic",sans-serif}
+
+/* ---------- 1. Keyboard focus: one visible ring everywhere ---------- */
+html body :is(button,a,[role="button"],[tabindex]):focus-visible{
+ outline:2px solid var(--rl-focus)!important;
+ outline-offset:2px!important;
+}
+html body :is(button,a,[role="button"]):focus:not(:focus-visible){outline:none!important}
+
+/* ---------- 2. Form controls: same surface, radius, size and focus ---------- */
+html body :is(
+ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),
+ select,textarea){
+ background-color:var(--rl-field)!important;
+ border:1px solid var(--rl-line)!important;
+ border-radius:var(--rl-r-md)!important;
+ color:var(--rl-ink)!important;
+ font-family:var(--rl-font-ar)!important;
+ font-size:13px!important;
+ font-weight:600;
+ line-height:1.5;
+ box-sizing:border-box;
+ transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease!important;
+}
+html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),select){
+ min-height:44px;
+ text-overflow:ellipsis;
+}
+html body textarea{padding:12px 14px!important;min-height:96px;resize:vertical}
+html body select{padding-block:10px!important;cursor:pointer}
+html body :is(input,select,textarea)::placeholder{color:#6f8098!important;opacity:1!important}
+html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea):hover:not(:disabled):not(:focus){
+ border-color:var(--rl-line-strong)!important;
+ background-color:var(--rl-field-hover)!important;
+}
+html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea):focus{
+ outline:none!important;
+ border-color:rgba(241,40,53,.75)!important;
+ box-shadow:var(--rl-ring)!important;
+}
+html body :is(input,select,textarea):disabled{opacity:.55;cursor:not-allowed}
+html body :is(input[type="checkbox"],input[type="radio"],input[type="range"]){accent-color:var(--rl-red)}
+html body input[type="date"]::-webkit-calendar-picker-indicator,
+html body input[type="month"]::-webkit-calendar-picker-indicator{filter:invert(.8);cursor:pointer}
+html body .field label,html body .resignation-field label,html body .sp-field label{
+ font-size:12px!important;font-weight:800!important;color:var(--rl-ink-2)!important;
+}
+
+/* ---------- 3. Buttons: one font, clear hover / pressed / disabled ---------- */
+html body .btn{
+ font-family:var(--rl-font-ar)!important;
+ line-height:1.25!important;
+ cursor:pointer;
+}
+html body .btn:not(:disabled):active{transform:translateY(1px) scale(.99)!important}
+html body .btn:disabled,html body .btn[disabled],html body .sp-btn:disabled{
+ opacity:.45!important;cursor:not-allowed!important;transform:none!important;filter:saturate(.55)!important;box-shadow:none!important;
+}
+/* Rows of buttons in section headers and toolbars never touch each other */
+html body .sectionhead>div:not(:first-child),
+html body .sectionhead .actions,
+html body .assignment-toolbar,
+html body .assignment-actions,
+html body .modalactions{
+ display:flex!important;flex-wrap:wrap;align-items:center;gap:8px!important;
+}
+
+/* ---------- 4. Typography: readable secondary text ---------- */
+html body .content .muted{font-size:12px!important;color:var(--rl-muted)!important;line-height:1.75}
+html body .content .sub{font-size:12.5px!important;color:var(--rl-muted)!important;line-height:1.75!important}
+html body .sectionhead h2{letter-spacing:0!important}
+html body .panelhead h3{line-height:1.5!important}
+
+/* ---------- 5. Empty states: one shape, full width, centered ---------- */
+html body .content :is(.empty,.rules-empty-state,.resignation-empty,.attendance-leave-empty,.droles-empty){
+ grid-column:1/-1!important;
+ width:auto!important;
+ max-width:none!important;
+ box-sizing:border-box;
+ display:flex!important;
+ align-items:center;
+ justify-content:center;
+ text-align:center;
+ min-height:112px;
+ padding:26px 20px!important;
+ margin:0!important;
+ font-size:13px!important;
+ line-height:1.8!important;
+ color:var(--rl-muted)!important;
+ border:1px dashed rgba(151,178,216,.22)!important;
+ border-radius:14px!important;
+ background:rgba(255,255,255,.015)!important;
+}
+html body .panelbody>.empty:only-child{margin:0!important}
+/* "no rows" lines inside tables */
+html body .content table tbody tr:only-child>td[colspan]{
+ text-align:center!important;
+ color:var(--rl-muted)!important;
+ font-size:13px!important;
+ padding:26px 16px!important;
+}
+
+/* ---------- 6. Tables: scroll instead of squeezing on narrow screens ---------- */
+html body .tablewrap{overflow-x:auto!important;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+html body .content table td{vertical-align:middle}
+html body .content table td .btn{white-space:nowrap}
+html body .tablewrap::-webkit-scrollbar{height:8px}
+html body .tablewrap::-webkit-scrollbar-thumb{background:rgba(241,40,53,.45);border-radius:8px}
+html body .tablewrap::-webkit-scrollbar-track{background:rgba(255,255,255,.03)}
+/* wide registers (attendance) fit a desktop screen instead of hiding the last column */
+@media (min-width:1101px){
+ html body .content .attendance-table{min-width:100%!important}
+ html body .content .attendance-table :is(th,td){padding:12px 10px!important}
+ html body .content .attendance-table th{white-space:normal!important;line-height:1.5}
+ html body .content .attendance-table .attendance-badge{white-space:normal!important}
+}
+
+/* ---------- 7. Small fixes ---------- */
+/* hero clock: "01:00 AM", not "AM 01:00", in Arabic */
+#clock{direction:ltr!important;unicode-bidi:isolate!important;display:inline-block}
+/* the global search keeps its icon space; long placeholders end with … */
+html body .search input{text-overflow:ellipsis}
+
+/* ---------- 8. Sheriff points page: match the portal system ---------- */
+html body #page-sheriff-points .sp{font-family:var(--rl-font-ar)}
+html body #page-sheriff-points .sp-head small{
+ display:inline-flex;align-items:center;gap:10px;
+ color:#ff5a66!important;font-size:10px!important;font-weight:900;letter-spacing:3px;text-transform:uppercase;
+}
+html body #page-sheriff-points .sp-head small::after{content:"";width:28px;height:1px;background:linear-gradient(90deg,var(--rl-red),var(--rl-blue))}
+html body #page-sheriff-points .sp-head h2{font-family:var(--rl-font-head);font-size:22px!important;font-weight:900;line-height:1.5;margin-top:6px!important}
+html body #page-sheriff-points .sp-head p{font-size:12.5px!important;margin:4px 0 0!important}
+html body .sp .sp-btn{
+ font-family:var(--rl-font-ar)!important;font-size:12px!important;font-weight:900!important;
+ min-height:42px;padding:10px 16px!important;border-radius:11px!important;
+ transition:transform .15s ease,border-color .15s ease,filter .15s ease;
+}
+html body .sp .sp-btn:not(.primary):hover:not(:disabled){border-color:rgba(119,173,255,.55)!important}
+html body .sp .sp-btn.primary:hover:not(:disabled){filter:brightness(1.08)}
+html body .sp .sp-btn:not(:disabled):active{transform:translateY(1px)}
+html body .sp .sp-input{min-height:44px;font-size:13px!important}
+html body #page-sheriff-points .sp-stat{border-radius:var(--rl-r-lg)!important}
+html body #page-sheriff-points .sp-panel{border-radius:var(--rl-r-lg)!important;font-size:13px}
+html body #page-sheriff-points .sp-rules{font-size:13px!important;line-height:1.9!important}
+html body .sp .sp-reason{border-radius:var(--rl-r-md)!important;transition:border-color .15s ease,background-color .15s ease}
+html body .sp .sp-reason:hover{border-color:var(--rl-line-strong)!important}
+html body .sp .sp-reason[aria-pressed="true"]{border-color:rgba(241,40,53,.8)!important;box-shadow:var(--rl-ring)}
+
+/* ---------- 9. Mobile ---------- */
+@media (max-width:760px){
+ html body .topbar .btn{white-space:nowrap;padding-inline:12px!important}
+ html body .sectionhead{gap:12px!important}
+ html body .sectionhead>div:not(:first-child){width:100%}
+ html body .sectionhead>div:not(:first-child)>.btn{flex:1 1 auto}
+ html body .content table{min-width:620px}
+ html body .content .attendance-table{min-width:760px}
+ html body .content table:has(>tbody>tr:only-child>td[colspan]){min-width:0!important}
+ html body .modal{max-height:calc(100dvh - 24px)!important;overflow:auto!important}
+ html body .content :is(.empty,.rules-empty-state,.resignation-empty,.attendance-leave-empty,.droles-empty){min-height:96px}
+ #page-sheriff-points .sp-head h2{font-size:19px!important}
+}
+@media (prefers-reduced-motion:reduce){
+ html body *,html body *::before,html body *::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+}

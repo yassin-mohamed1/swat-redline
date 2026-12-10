@@ -21,7 +21,7 @@ const env = {
     const file = join(repo, "dist", path === "/" || path === "/_redline-command" ? "index.html" : path);
     try {
       const body = await readFile(file);
-      const type = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json", ".ico": "image/x-icon" }[extname(file)] || "application/octet-stream";
+      const type = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json", ".ico": "image/x-icon" }[extname(file)] || "application/octet-stream";
       return new Response(body, { headers: { "content-type": type } });
     } catch { return new Response("not found", { status: 404 }); }
   } }

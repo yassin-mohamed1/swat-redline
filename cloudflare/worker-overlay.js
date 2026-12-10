@@ -187,6 +187,8 @@ const CITY_RANK_RUNTIME_PATCH = `<script id="redlineCityRankRuntimePatch">
  },true);
 })();
 </script>`;
+// Design layer V4 (redline-design-v4.css/js): injected after every other patch so it is last in the cascade.
+const REDLINE_DESIGN_LAYER_TAGS = '<link rel="stylesheet" id="redlineDesignV4" href="/redline-design-v4.css?v=4.0.0"><script src="/redline-design-v4.js?v=4.0.0" defer></script>';
 const REDLINE_CARD_MANAGER_RUNTIME_PATCH = `<script id="redlineCardManagerRuntimePatch">
 (function(){
   const nodeIds=["redlineDepartmentTabs","redlineDepartmentNotice","redlineDepartmentWorkspace"];
@@ -3639,7 +3641,7 @@ export async function transformUpdatedIndexResponse(response) {
   const orderSaveButton='<button class="btn primary" id="saveUnitCardOrderButton" type="button" onclick="saveUnitCardOrder()" disabled>حفظ الترتيب</button>';
   const bodyEnd=html.toLowerCase().lastIndexOf("</body>");
   if(bodyEnd<0)return new Response(html,{status:response.status,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
-  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\\n"+RESIGNATION_RUNTIME_PATCH+"\\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+FBI_DEPARTMENT_RUNTIME_PATCH+"\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH+"\n"+REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH+"\n"+REDLINE_UNIT_CARD_WORKFLOW_RUNTIME_PATCH+"\n"+html.slice(bodyEnd);
+  html=html.slice(0,bodyEnd)+CITY_RANK_RUNTIME_PATCH+"\n"+REDLINE_CARD_MANAGER_RUNTIME_PATCH+"\n"+SWAT_UNIT_BANNER_RUNTIME_PATCH+"\n"+RESIGNATION_RUNTIME_PATCH+"\n"+ASSIGNMENT_HUB_RUNTIME_PATCH+"\n"+SWAT_DEPARTMENT_RUNTIME_PATCH+"\n"+SHERIFF_DEPARTMENT_RUNTIME_PATCH+"\n"+FBI_DEPARTMENT_RUNTIME_PATCH+"\n"+SWAT_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+SHERIFF_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+FBI_ASSIGNMENT_EXPERIENCE_RUNTIME_PATCH+"\n"+REDLINE_STARTUP_AND_DISCORD_ROLES_RUNTIME_PATCH+"\n"+REDLINE_TRIPLE_CARD_EDITOR_RUNTIME_PATCH+"\n"+REDLINE_UNIT_CARD_WORKFLOW_RUNTIME_PATCH+"\n"+REDLINE_DESIGN_LAYER_TAGS+"\n"+html.slice(bodyEnd);
   // Keep the original portal assignment controller from the ASSETS page. Do not override its handlers.
   const headers=new Headers(response.headers);
   headers.delete("content-length");
