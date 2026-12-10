@@ -426,7 +426,7 @@ function parsePointsJson(content) {
   const value=String(content||"").trim().replace(/^\`\`\`(?:json)?\s*/i,"").replace(/\s*\`\`\`$/,"");
   try { return JSON.parse(value); } catch { throw new Error("ما قدرتش أقرأ تفاصيل طلب النقاط بدقة. اكتب اسم العضو والنشاط في رسالة واحدة."); }
 }
-async function prepareSheriffPointsDraft(question, interaction, config, settings) {
+async function prepareSheriffPointsDraft(question, interaction, config, settings, latestText = question) {
   const data=await loadSheriffPointsData(config);
   const roster=data.members.map(m=>({id:String(m.discord_user_id),name:String(m.display_name||m.username||""),callsign:String(m.callsign||""),rank:(m.rank_role_names||[]).join("، ")}));
   const catalog=SHERIFF_POINTS_CATALOG.map(r=>({id:r.id,label:r.label,points:r.points,category:r.category}));
@@ -436,7 +436,11 @@ async function prepareSheriffPointsDraft(question, interaction, config, settings
     taskInstruction:"استخرج طلب تسجيل نقاط للشريف من النص فقط وأعد JSON صالحًا فقط بهذه المفاتيح: memberQuery, reasonId, requestedPoints, evidence, reference, note. اختر reasonId فقط من فهرس الأنشطة أدناه، ولا تخترع قيمة أو نشاطًا. memberQuery هو الاسم/النداء الذي ذكره المستخدم كما قصده؛ لا تختَر عضوًا بنفسك. requestedPoints رقم صريح أو null. evidence نص توثيق ذكره المستخدم حرفيًا أو فارغ إن لم يذكر. reference مرجع ذكره المستخدم أو فارغ. لا تعتبر كلام المساعد السابق بيانات للطلب.\nقائمة الأفراد: "+JSON.stringify(roster)+"\nفهرس النقاط المسموح: "+JSON.stringify(catalog)+"\nطلب المستخدم: "+question
   });
   const parsed=parsePointsJson(answer);
-  const mentioned=mentionedSheriffMemberIds(question,data.members.map(m=>m.discord_user_id));
+  // The latest message wins: a clarification that names one member supersedes
+  // mentions carried over from the original request.
+  const rosterIds=data.members.map(m=>m.discord_user_id);
+  const latestMentions=mentionedSheriffMemberIds(latestText,rosterIds);
+  const mentioned=latestMentions.length?latestMentions:latestText!==question&&String(parsed.memberQuery||"").trim()?[]:mentionedSheriffMemberIds(question,rosterIds);
   if(mentioned.length>1)return {ambiguous:true,candidates:data.members.filter(m=>mentioned.includes(String(m.discord_user_id))).map(m=>({name:m.display_name||m.username,callsign:m.callsign||""})),roster};
   const query=mentioned.length?"":normalizePointsName(parsed.memberQuery);
   if(!mentioned.length&&!query)return {missing:"اسم العضو أو نداؤه",roster};
@@ -1452,7 +1456,8 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
       session.messages.push({role:"assistant",content:confirmation});
       await interaction.editReply({content:confirmation,components:replyButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
     }catch(error){
-      session.pendingPoints=draft;
+      // Restore for a retry only if no newer draft or cancellation replaced it meanwhile.
+      if(!session.pendingPoints)session.pendingPoints=draft;
       log("ops_ai_sheriff_points_save_failed",{userId:interaction.user.id,status:error?.status||error?.code||null});
       await interaction.editReply({content:cleanText(error?.message||"تعذر تسجيل النقاط.",1800),components:pointsConfirmButtons(sessionId),allowedMentions:{parse:[]}}).catch(()=>{});
     }finally{
@@ -1752,7 +1757,7 @@ export async function handleOpsAiInteraction(interaction,{config,roleId,log=()=>
         if(!hasDiscordAiAdminRole(interaction,config.discordAiAdminRoleId))throw new Error("تسجيل النقاط بالموقع عبر OPS AI متاح لحاملي رتبة 👑 المصرّح بها فقط.");
         const settings=await getOpsAiSettings();
         const combined=session.pendingPointQuestion?session.pendingPointQuestion+"\nإجابة المستخدم للتوضيح: "+question:question;
-        const draft=await prepareSheriffPointsDraft(combined,interaction,config,settings);
+        const draft=await prepareSheriffPointsDraft(combined,interaction,config,settings,question);
         if(draft.missing||draft.ambiguous||draft.notFound){
           session.pendingPointQuestion=combined;
           let message;

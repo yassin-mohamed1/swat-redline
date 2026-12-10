@@ -190,3 +190,22 @@ test("reference and mention helpers", () => {
   assert.equal(userStatedSheriffPointsReference("MEET-9", "اجتماع المرجع MEET-7"), "");
   assert.deepEqual(mentionedSheriffMemberIds(`<@${botId}> <@!${memberId}> <@${memberId}>`, [memberId]), [memberId]);
 });
+
+test("two mentioned members ask once, and a follow-up mention picks one", async () => {
+  const other = "333333333333333333";
+  const env = setupEnvironment([
+    { memberQuery: "", reasonId: "r2", requestedPoints: 10, evidence: "", reference: "", note: "" },
+    { memberQuery: "", reasonId: "r2", requestedPoints: 10, evidence: "", reference: "", note: "" }
+  ]);
+  try {
+    const chat = makeChannel();
+    await chat.send(`التواجد في اجتماع رسمي ١٠ نقط اديها ل <@${memberId}> و <@${other}>`);
+    assert.match(chat.replies.at(-1).content, /أكتر من عضو/);
+    await chat.send(`<@${memberId}>`);
+    const preview = chat.replies.at(-1);
+    assert.match(preview.content, /YASSIN'S TEST/);
+    await chat.press(confirmId(preview));
+    assert.equal(env.ledger.size, 1);
+    assert.equal([...env.ledger.values()][0].value.memberId, memberId);
+  } finally { env.restore(); }
+});
